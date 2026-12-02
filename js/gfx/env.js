@@ -666,7 +666,8 @@ function farTreeImage(health) {
   const cam = new THREE.OrthographicCamera(-side / 2, side / 2, side / 2, -side / 2, 1, 1000); cam.position.set(c.x, c.y, 500); cam.lookAt(c.x, c.y, 0);
   const rt = new THREE.WebGLRenderTarget(S, S, { colorSpace: THREE.SRGBColorSpace }), px = new Uint8Array(S * S * 4);
   const prev = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
-  r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(sc, cam);
+  // シェーダーはまとめて作らせる（はじめて遊ぶとき、1 本ずつ作って待つと 0.5 秒かかっていた。GFX.precompile と同じ）
+  r.setRenderTarget(rt); r.compile(sc, cam); r.setClearColor(0x000000, 0); r.clear(); r.render(sc, cam);
   r.readRenderTargetPixels(rt, 0, 0, S, S, px);
   r.setRenderTarget(prev); r.setClearColor(cc, ca);
   rt.dispose(); disposeTree(sc);

@@ -612,12 +612,18 @@ class MusicPlayer {
 }
 
 const Music = {
-  cur: null, timer: null, player: null, out: null, vol: 0.5, on: true,
+  cur: null, timer: null, player: null, out: null, pending: null, vol: 0.5, on: true,
   play(name) {
     if (!Sfx.ctx || !this.on) { this.want = name; return; }
     if (this.cur === name) return;
     this.stop(); this.cur = name;
     const T = TRACKS[name]; if (!T) return;
+    // 画面を切りかえた最初のコマは、シェーダーを作るので重い（はじめて遊ぶときは、タイトル → 第一章で 5 秒、最初の戦闘で 4 秒ほど止まる）。
+    // 先に鳴らしはじめると、止まっているあいだに曲が固まって、うるさい。新しい画面を 2 コマ描き終えてから鳴らす
+    const go = this.pending = () => { if (this.pending === go) { this.pending = null; this.start(T); } };
+    if (typeof GFX !== 'undefined') GFX.afterFrames(2, go); else go();
+  },
+  start(T) {
     const ctx = Sfx.ctx, out = this.out = ctx.createGain(), now = ctx.currentTime;
     out.gain.setValueAtTime(0, now); out.gain.linearRampToValueAtTime(0.16 * this.vol, now + 1.2); out.connect(Sfx.bgm);
     const p = this.player = new MusicPlayer(ctx, out, T);
@@ -626,6 +632,7 @@ const Music = {
     tick(); this.timer = setInterval(tick, 80);
   },
   stop() {
+    this.pending = null;
     if (this.timer) clearInterval(this.timer);
     const ctx = Sfx.ctx, out = this.out, p = this.player;
     if (out && ctx) {
