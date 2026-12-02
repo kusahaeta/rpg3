@@ -22,6 +22,10 @@ const Touch = {
     } catch (e) { /* 全画面にできなくても遊べる */ }
   },
   init() {
+    // 押せない所（aria-disabled="true"）は、もとの押せないボタンと同じく、クリックがどこにも届かないようにする
+    document.addEventListener('click', e => {
+      if (e.target.closest && e.target.closest('[aria-disabled="true"]')) { e.stopImmediatePropagation(); e.preventDefault(); }
+    }, true);
     this.set(matchMedia('(pointer: coarse)').matches);
     document.addEventListener('pointerdown', e => { if (e.pointerType === 'touch') this.set(true); }, true);
     document.addEventListener('keydown', () => this.set(false), true);

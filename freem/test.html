@@ -1,0 +1,17 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>ふりーむ版の試し</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #222; }
+    iframe { display: block; width: 100%; height: 100%; border: 0; }
+  </style>
+</head>
+<body>
+  <!-- ふりーむ版（node freem/build.mjs で作る freem/build/game）を、ふりーむと同じように iframe の中で動かす。
+       sandbox は、ダイアログ（alert・confirm）・別の窓・全画面・親のページの移動を許さない、きびしめの形にしている -->
+  <iframe src="build/game/index.html" sandbox="allow-scripts allow-same-origin allow-pointer-lock"></iframe>
+</body>
+</html>
