@@ -356,6 +356,7 @@ Object.assign(EN, {
   '　宝箱 {0}': '　Chests: {0}',
   // ── main.js floaties
   'スマホを横にしてね': 'Please turn your phone sideways',
+  '探索には WebGL（3D表示）が必要です。': 'Exploring needs WebGL (3D graphics).',
   'このゲームは横画面で遊べます': 'This game is played in landscape',
   // ── screens.js TitleScreen
   'にゃんこ|ファンタジー': 'Nyanko|Fantasy',

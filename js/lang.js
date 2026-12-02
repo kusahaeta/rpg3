@@ -29,8 +29,12 @@ function Tx(s, ...a) {
 }
 
 const Lang = {
-  // 言語を変えて、はじめから読みこみなおす
-  set(l) { try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* 保存できない環境 */ } location.reload(); },
+  // 言語を変えて、はじめから読みこみなおす。
+  // ふりーむ版（freem/freem.js が NYANKO_PLATFORM を入れる）は、読みこみなおすとゲームの URL が切れて遊べなくなるので、次に開いたときから変える
+  set(l) {
+    try { localStorage.setItem(LANG_KEY, l); } catch (e) { /* 保存できない環境 */ }
+    if (window.NYANKO_PLATFORM === 'freem') App.go(LangLaterScreen, l); else location.reload();
+  },
   // データの文字を、辞書にある分だけ英語に置きかえる（getter と関数はそのまま。getter の中は Tx() で訳す）
   apply() {
     if (LANG === 'ja') return;

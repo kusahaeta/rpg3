@@ -106,9 +106,9 @@ class Battle {
       ${this.v ? '<div class="world"></div>' : `<div class="bf-bg bg-${this.opts.bg || 'station'}"><div class="bf-floor"></div></div>`}
       <div class="bf-top"><div class="bf-title">${this.opts.title || ''}</div><div class="bf-wave"></div></div>
       <div class="bf-ctrl">
-        ${Debug.on ? `<button class="ctl" data-c="auto" title="${Tx('オート (V)')}">AUTO</button>` : ''}
-        <button class="ctl" data-c="speed" title="${Tx('倍速 (F)')}">×1</button>
-        <button class="ctl" data-c="pause" title="${Tx('メニュー (Esc)')}">❚❚</button>
+        ${Debug.on ? `<div role="button" class="ctl" data-c="auto" title="${Tx('オート (V)')}">AUTO</div>` : ''}
+        <div role="button" class="ctl" data-c="speed" title="${Tx('倍速 (F)')}">×1</div>
+        <div role="button" class="ctl" data-c="pause" title="${Tx('メニュー (Esc)')}">❚❚</div>
       </div>
       <div class="order"></div>
       <div class="enemy-row"></div>
@@ -118,16 +118,16 @@ class Battle {
         <div class="ab-info"><div class="ab-kind"></div><div class="ab-name"><span class="ab-el"></span><b></b></div><div class="ab-desc"></div></div>
         <div class="sp"><div class="sp-delta"></div><div class="sp-gems"></div><div class="sp-num"></div></div>
         <div class="ab-btns">
-          <button class="ab-btn" data-ab="basic"><span class="ab-ic">⚔</span><span class="ab-el"></span><span class="k">Q</span><span class="l">${Tx('通常攻撃')}</span></button>
-          <button class="ab-btn" data-ab="skill"><span class="ab-ic">✦</span><span class="ab-el"></span><span class="k">E</span><span class="l">${Tx('戦闘スキル')}</span></button>
-          <button class="ab-btn item" data-ab="item"><span class="ab-ic">🎒</span><span class="k">R</span><span class="l">${Tx('どうぐ')}</span></button>
+          <div role="button" class="ab-btn" data-ab="basic"><span class="ab-ic">⚔</span><span class="ab-el"></span><span class="k">Q</span><span class="l">${Tx('通常攻撃')}</span></div>
+          <div role="button" class="ab-btn" data-ab="skill"><span class="ab-ic">✦</span><span class="ab-el"></span><span class="k">E</span><span class="l">${Tx('戦闘スキル')}</span></div>
+          <div role="button" class="ab-btn item" data-ab="item"><span class="ab-ic">🎒</span><span class="k">R</span><span class="l">${Tx('どうぐ')}</span></div>
         </div>
         <div class="ult-hint">
-          <button class="ab-btn ult-cancel"><span class="ab-ic">✕</span><span class="k wide">Esc</span><span class="l">${Tx('キャンセル')}</span></button>
-          <button class="ab-btn ult-go"><span class="ab-ic">✸</span><span class="k wide">Space</span><span class="l">${Tx('発動')}</span></button>
+          <div role="button" class="ab-btn ult-cancel"><span class="ab-ic">✕</span><span class="k wide">Esc</span><span class="l">${Tx('キャンセル')}</span></div>
+          <div role="button" class="ab-btn ult-go"><span class="ab-ic">✸</span><span class="k wide">Space</span><span class="l">${Tx('発動')}</span></div>
         </div>
       </div>
-      <div class="bond hidden"><div class="bond-l">${Tx('友情ゲージ')}</div><div class="bond-bar"><i></i></div><button class="bond-btn" data-combo disabled><span class="k">C</span><b>${Tx('コンボ')}</b></button></div>
+      <div class="bond hidden"><div class="bond-l">${Tx('友情ゲージ')}</div><div class="bond-bar"><i></i></div><div role="button" class="bond-btn" data-combo aria-disabled="true"><span class="k">C</span><b>${Tx('コンボ')}</b></div></div>
       <div class="combo-menu hidden"></div>
       <div class="item-menu hidden"></div>
       <div class="help">${Tx('Q 通常攻撃 ／ E スキル ／ R どうぐ ／ A・D 対象選択 ／ Space 決定 ／ 1〜4 必殺技 ／ C コンボ')}</div>
@@ -620,7 +620,7 @@ class Battle {
     el.querySelector('.bond-bar i').style.width = this.bond + '%';
     const list = this.bond >= 100 ? this.combos() : [];
     const btn = el.querySelector('[data-combo]');
-    btn.disabled = !list.length || this.over;
+    setDisabled(btn, !list.length || this.over);
     btn.classList.toggle('ready', !!list.length);
     btn.querySelector('b').textContent = list.length === 1 ? list[0].name : Tx('コンボ');
     el.classList.toggle('full', this.bond >= 100);
@@ -631,7 +631,7 @@ class Battle {
     const list = this.combos(); if (!list.length) return;
     const menu = this.$('.combo-menu');
     if (!id && list.length > 1) {
-      menu.innerHTML = list.map(c => `<button data-cid="${c.id}"><span class="cm-h">${abElems(c).map(el => elemIcon(el)).join('')}<b>${c.name}</b></span><small>${c.desc}</small></button>`).join('') + `<button class="x" data-cid="">${Tx('やめる')}</button>`;
+      menu.innerHTML = list.map(c => `<div role="button" data-cid="${c.id}"><span class="cm-h">${abElems(c).map(el => elemIcon(el)).join('')}<b>${c.name}</b></span><small>${c.desc}</small></div>`).join('') + `<div role="button" class="x" data-cid="">${Tx('やめる')}</div>`;
       menu.classList.remove('hidden'); this.$('.bond').classList.add('spend');
       menu.querySelectorAll('[data-cid]').forEach(b => b.onclick = e => { e.stopPropagation(); menu.classList.add('hidden'); this.$('.bond').classList.remove('spend'); if (b.dataset.cid) this.requestCombo(b.dataset.cid); });
       Sfx.click(); return;
@@ -907,7 +907,7 @@ class Battle {
     if (!open) return;
     m.innerHTML = Object.keys(ITEMS).filter(id => itemCount(id) > 0).map(id => {
       const it = ITEMS[id];
-      return `<button data-item="${id}" class="${id === inp.item ? 'sel' : ''}" ${this.itemReady(inp.unit, id) ? '' : 'disabled'}><span class="im-ic">${it.icon}</span><b>${it.name}</b><em>${it.key ? '' : '×' + itemCount(id)}</em></button>`;
+      return `<div role="button" data-item="${id}" class="${id === inp.item ? 'sel' : ''}" ${this.itemReady(inp.unit, id) ? '' : 'aria-disabled="true"'}><span class="im-ic">${it.icon}</span><b>${it.name}</b><em>${it.key ? '' : '×' + itemCount(id)}</em></div>`;
     }).join('');
     m.querySelectorAll('[data-item]').forEach(b => b.onclick = e => { e.stopPropagation(); this.selectItem(b.dataset.item); });
     // R で選んだどうぐが見えるように、一覧の中だけスクロール（scrollIntoView は外側の画面までずらすことがある）
@@ -1031,8 +1031,8 @@ class Battle {
     const o = this.$('.overlay');
     if (this.paused) {
       o.innerHTML = `<div class="ov-box"><h2>${Tx('一時停止')}</h2>
-        <button class="btn gold" data-p="resume">${Tx('戦闘に戻る')}</button>
-        <button class="btn" data-p="retreat">${Tx('撤退する')}</button></div>`;
+        <div role="button" class="btn gold" data-p="resume">${Tx('戦闘に戻る')}</div>
+        <div role="button" class="btn" data-p="retreat">${Tx('撤退する')}</div></div>`;
       o.classList.remove('hidden');
       o.querySelector('[data-p=resume]').onclick = () => this.togglePause();
       o.querySelector('[data-p=retreat]').onclick = () => {
@@ -1637,8 +1637,8 @@ class Battle {
         <div class="bres-info">${tmp.innerHTML}</div>
         ${team ? `<div class="bres-team">${team.innerHTML}</div>` : ''}
         <div class="bres-btns">
-          ${!win && this.opts.canRetry ? `<button class="btn" data-r="retry">${Tx('再挑戦')}</button>` : ''}
-          <button class="btn gold" data-r="next">${win ? Tx('続ける') : Tx('戻る')}</button>
+          ${!win && this.opts.canRetry ? `<div role="button" class="btn" data-r="retry">${Tx('再挑戦')}</div>` : ''}
+          <div role="button" class="btn gold" data-r="next">${win ? Tx('続ける') : Tx('戻る')}</div>
         </div></div>`;
     o.classList.remove('hidden');
     // 再挑戦のボタンのほかは、どこをクリックしても「続ける／戻る」（出た直後の連打では閉じない）

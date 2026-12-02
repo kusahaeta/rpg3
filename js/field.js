@@ -956,8 +956,8 @@ class FieldView extends BaseView {
     this.busy = true; this.overlayOpen = true; this.keys.clear();
     o.innerHTML = `<div class="ov-box fd-liftbox"><h2>${ph.name || Tx('ステーション・エレベーター')}</h2><div class="dim">${Tx('行き先の区画を選んでください')}</div>
       <div class="fd-floors"><div class="fd-floor here"><b>${this.zone.name}</b><small>${Tx('現在地')}</small></div>
-      ${ph.dests.map(d => `<button class="fd-floor" data-to="${d.to}" ${d.locked ? 'disabled' : ''}><b>${FIELD_ZONES[d.to].name}</b><small>${d.locked ? Tx('封鎖中（任務を進めると開放）') : Tx('▶ 移動する')}</small></button>`).join('')}</div>
-      <button class="btn" data-close>${Tx('閉じる')}</button></div>`;
+      ${ph.dests.map(d => `<div role="button" class="fd-floor" data-to="${d.to}" ${d.locked ? 'aria-disabled="true"' : ''}><b>${FIELD_ZONES[d.to].name}</b><small>${d.locked ? Tx('封鎖中（任務を進めると開放）') : Tx('▶ 移動する')}</small></div>`).join('')}</div>
+      <div role="button" class="btn" data-close>${Tx('閉じる')}</div></div>`;
     o.classList.remove('hidden');
     Sfx.select();
     o.querySelector('[data-close]').onclick = () => this.closeOverlay();
@@ -1727,8 +1727,8 @@ class FieldView extends BaseView {
     if (this.overlayOpen || this.busy) return;
     this.busy = true; this.overlayOpen = true; this.keys.clear();
     o.innerHTML = `<div class="ov-box fd-liftbox"><h2>${Tx(title)}</h2><div class="dim">${Tx('石碑にふれると、実を、はじめのゆりかごへもどせるようだ。<br>（光った実と、ほどけた根の扉は、そのまま）')}</div>
-      <div class="fd-floors"><button class="fd-floor" data-reset><b>${Tx('実を、はじめのゆりかごへもどす')}</b><small>${Tx('▶ もどす')}</small></button></div>
-      <button class="btn" data-close>${Tx('やめる')}</button></div>`;
+      <div class="fd-floors"><div role="button" class="fd-floor" data-reset><b>${Tx('実を、はじめのゆりかごへもどす')}</b><small>${Tx('▶ もどす')}</small></div></div>
+      <div role="button" class="btn" data-close>${Tx('やめる')}</div></div>`;
     o.classList.remove('hidden');
     Sfx.select();
     o.querySelector('[data-close]').onclick = () => this.closeOverlay();
@@ -2789,8 +2789,8 @@ class FieldView extends BaseView {
       ${q ? `<div class="fd-quest"><small>${Tx('ぼうけんの目的')}</small><div>◆ ${q.step.g}<b class="fd-qd"></b></div>${q.via ? `<em>→ ${Tx('{0}へ進む', q.via)}${q.far ? Tx('（目的地：{0}）', q.far) : ''}</em>` : ''}</div>` : ''}
       <div class="fd-tr">
         <div class="currency"></div>
-        <button class="ctl" data-map title="${Tx('ワールドマップ (M)')}">MAP</button>
-        <button class="ctl" data-menu title="${Tx('メニュー (Esc)')}">≡</button>
+        <div role="button" class="ctl" data-map title="${Tx('ワールドマップ (M)')}">MAP</div>
+        <div role="button" class="ctl" data-menu title="${Tx('メニュー (Esc)')}">≡</div>
       </div>
       <canvas class="fd-map" width="200" height="200"></canvas>
       <div class="fd-team"></div>
@@ -2802,8 +2802,8 @@ class FieldView extends BaseView {
       <div class="fd-prompt hidden"><kbd>F</kbd><span></span></div>
       <div class="fd-stick hidden"><i></i></div>
       <div class="fd-pad">
-        <button class="pad-btn talk" data-pad="talk">${Tx('調べる')}</button>
-        <button class="pad-btn atk" data-pad="atk">${Tx('攻撃')}</button>
+        <div role="button" class="pad-btn talk" data-pad="talk">${Tx('調べる')}</div>
+        <div role="button" class="pad-btn atk" data-pad="atk">${Tx('攻撃')}</div>
       </div>
       <div class="fd-talk hidden"><div class="fd-talk-name"></div><div class="fd-talk-text"></div><div class="fd-talk-next"></div></div>
       <div class="fd-toasts"></div>
@@ -2840,7 +2840,7 @@ class FieldView extends BaseView {
     const local = e => { const b = r.getBoundingClientRect(), k = b.width / 1280; return { x: (e.clientX - b.left) / k, y: (e.clientY - b.top) / k }; };
     const pinchDist = () => { const c = [...pts.values()].filter(q => !q.stick); return c.length === 2 ? Math.hypot(c[0].x - c[1].x, c[0].y - c[1].y) : 0; };
     r.addEventListener('pointerdown', e => {
-      if (e.button !== 0 || e.target.closest('button, .fd-team, .overlay, .fd-map, .fd-talk, .fd-prompt')) return;
+      if (e.button !== 0 || e.target.closest('[role="button"], .fd-team, .overlay, .fd-map, .fd-talk, .fd-prompt')) return;
       const q = { x: e.clientX, y: e.clientY, moved: 0 };
       if (e.pointerType === 'touch') {
         const at = local(e);
@@ -2938,7 +2938,7 @@ class FieldView extends BaseView {
     this.busy = true; this.overlayOpen = true; this.keys.clear();
     const left = this.groups.filter(g => g.alive).length, chests = this.chests.filter(c => !c.opened).length;
     const pout = sulkyCat();
-    const item = (m, name, desc) => `<button class="fm" data-m="${m}"><b>${Tx(name)}</b><em>${Tx(desc)}</em></button>`;
+    const item = (m, name, desc) => `<div role="button" class="fm" data-m="${m}"><b>${Tx(name)}</b><em>${Tx(desc)}</em></div>`;
     o.innerHTML = `<div class="ov-box fm-box"><h2>${Tx('メニュー')}</h2>
       <div class="dim">${Tx('{0}：{1} ／ まだ開けていない宝箱 {2}', this.zone.name, this.siege ? Tx('影の獣に囲まれている') : this.town ? Tx('安全なところ') : Tx('残りの敵 {0}', left), chests)}</div>
       ${pout ? `<div class="fm-pout" style="--c:${CHARS[pout.k].color}"><div class="hp-face">${avatarSVG(pout.k)}</div><div class="hp-say"><b>${CHARS[pout.k].name}</b>${pout.line}</div></div>` : ''}
@@ -2951,9 +2951,9 @@ class FieldView extends BaseView {
         ${item('opt', 'オプション', '音量・BGM・画質の設定')}
         ${Debug.on ? item('debug', 'デバッグ', '章へジャンプ・全ての武器を入手') : ''}
       </div>
-      <button class="btn gold" data-m="resume" data-close>${Tx('冒険を続ける')}</button>
+      <div role="button" class="btn gold" data-m="resume" data-close>${Tx('冒険を続ける')}</div>
       ${Debug.on ? `<div class="fm-foot">
-        <button class="link" data-reset>${Tx('データを初期化')}</button>
+        <div role="button" class="link" data-reset>${Tx('データを初期化')}</div>
       </div>` : ''}</div>`;
     o.classList.remove('hidden');
     const go = (m, fn) => { o.querySelector(`[data-m=${m}]`).onclick = () => { Sfx.click(); fn(); }; };
@@ -2966,28 +2966,33 @@ class FieldView extends BaseView {
     // ジャンプ・セーブの差しもどしのあとは、いまの位置を記録しない（leave を通さない）
     if (Debug.on) go('debug', () => Debug.render(o, () => { this.persist = false; Story.resume(); }, () => this.closeOverlay()));
     // データの初期化は、デバッグモードのときだけ
-    if (Debug.on) o.querySelector('[data-reset]').onclick = () => { if (confirm('セーブデータを初期化しますか？')) { this.persist = false; Save.reset(); App.go(TitleScreen); } };
+    //   （confirm のダイアログはふりーむ！で使えないので、一度目は文を変えるだけ、二度押すと初期化）
+    if (Debug.on) { const rb = o.querySelector('[data-reset]'); rb.onclick = () => {
+      if (!rb.dataset.sure) { rb.dataset.sure = '1'; rb.textContent = 'もう一度押すと、セーブデータを初期化します'; return; }   // lang:keep
+      this.persist = false; Save.reset(); App.go(TitleScreen);
+    }; }
   }
   // オプション：BGM の ON/OFF、BGM・効果音の音量、画質（メニューの中から開き、閉じると冒険へ）
   optionsMenu() {
     const o = this.root.querySelector('.overlay'), d = Save.data;
-    const vol = (k, label) => `<div class="op-row"><b>${Tx(label)}</b>
-      <input type="range" min="0" max="10" step="1" value="${Math.round(d[k] * 10)}" data-vol="${k}"><span class="op-num">${Math.round(d[k] * 10)}</span></div>`;
+    // 音量のつまみは 0〜10 の 11 段（ふりーむ！は入力のタグを使えないので、div で作る。--p は 0〜1）
+    const vol = (k, label) => { const n = Math.round(d[k] * 10); return `<div class="op-row"><b>${Tx(label)}</b>
+      <div class="op-slider" data-vol="${k}" style="--p:${n / 10}"><i></i><b></b></div><span class="op-num">${n}</span></div>`; };
     // 画質の選び方：おまかせ（Save.data.eco が null）か、GFX_TIERS のどれか
     const ecoOf = [false, true, 'low'], shortName = q => q.name.replace(/\s*[（(].*/, '');
     o.innerHTML = `<div class="ov-box fm-box op-box"><h2>${Tx('オプション')}</h2>
       <div class="op-list">
         <div class="op-row"><b>BGM</b><div class="op-seg" data-bgm>
-          <button data-v="1">ON</button><button data-v="0">OFF</button></div></div>
+          <div role="button" data-v="1">ON</div><div role="button" data-v="0">OFF</div></div></div>
         ${vol('bgmVol', 'BGM の音量')}
         ${vol('seVol', '効果音の音量')}
         <div class="op-row"><b>${Tx('画質')}</b><div class="op-seg" data-eco>
-          <button data-v="auto">${Tx('おまかせ')}</button>${GFX_TIERS.map((q, i) => `<button data-v="${i}">${shortName(q)}</button>`).join('')}</div></div>
+          <div role="button" data-v="auto">${Tx('おまかせ')}</div>${GFX_TIERS.map((q, i) => `<div role="button" data-v="${i}">${shortName(q)}</div>`).join('')}</div></div>
         <div class="op-row"><b>${LANG_LABEL}</b><div class="op-seg" data-lang>
-          ${Object.entries(LANGS).map(([k, n]) => `<button data-v="${k}">${n}</button>`).join('')}</div></div>
+          ${Object.entries(LANGS).map(([k, n]) => `<div role="button" data-v="${k}">${n}</div>`).join('')}</div></div>
       </div>
-      <div class="op-foot"><span class="dim op-note"></span><button class="btn gold" data-close>${Tx('閉じる')}</button></div></div>`;
-    const seg = (sel, cur) => o.querySelectorAll(`[${sel}] button`).forEach(b => b.classList.toggle('on', b.dataset.v === cur));
+      <div class="op-foot"><span class="dim op-note"></span><div role="button" class="btn gold" data-close>${Tx('閉じる')}</div></div></div>`;
+    const seg = (sel, cur) => o.querySelectorAll(`[${sel}] [role="button"]`).forEach(b => b.classList.toggle('on', b.dataset.v === cur));
     const show = () => {
       seg('data-bgm', Music.on ? '1' : '0');
       seg('data-eco', d.eco == null ? 'auto' : String(GFX.tier));
@@ -2995,24 +3000,30 @@ class FieldView extends BaseView {
       o.querySelector('.op-note').textContent = Tx('画質：{0}', GFX.Q.name) + (d.eco == null ? Tx('（おまかせ）') : '');
     };
     show();
-    o.querySelectorAll('[data-bgm] button').forEach(b => b.onclick = () => {
+    o.querySelectorAll('[data-bgm] [role="button"]').forEach(b => b.onclick = () => {
       if (Music.on !== (b.dataset.v === '1')) Music.toggle();
       d.bgm = Music.on; Save.save(); Sfx.click(); show();
     });
     // 動かしている間に音量を変え、効果音は手をはなしたときに鳴らして大きさを聞かせる
     o.querySelectorAll('[data-vol]').forEach(r => {
-      const k = r.dataset.vol, bus = k === 'bgmVol' ? 'bgm' : 'se';
-      r.oninput = () => { d[k] = +r.value / 10; Sfx.setVol(bus, d[k]); r.nextElementSibling.textContent = r.value; };
-      r.onchange = () => { Save.save(); if (bus === 'se') Sfx.select(); };
+      const k = r.dataset.vol, bus = k === 'bgmVol' ? 'bgm' : 'se', EDGE = 10;   // EDGE：つまみの半径（つまみの中心は両はしから EDGE の内側を動く）
+      const set = e => {
+        const rc = r.getBoundingClientRect(), sc = rc.width / r.offsetWidth;   // 画面の拡大・縮小（#app の scale）を戻す
+        const n = Math.round(Math.max(0, Math.min(1, (e.clientX - rc.left - EDGE * sc) / (rc.width - 2 * EDGE * sc))) * 10);
+        if (Math.round(d[k] * 10) === n) return;
+        d[k] = n / 10; Sfx.setVol(bus, d[k]); r.style.setProperty('--p', n / 10); r.nextElementSibling.textContent = n;
+      };
+      r.onpointerdown = e => { r.setPointerCapture(e.pointerId); set(e); r.onpointermove = set; };
+      r.onpointerup = r.onpointercancel = () => { if (!r.onpointermove) return; r.onpointermove = null; Save.save(); if (bus === 'se') Sfx.select(); };
     });
     // 画質：おまかせを選ぶと、スマホなら省エネ（遅ければ軽量）にもどる
-    o.querySelectorAll('[data-eco] button').forEach(b => b.onclick = () => {
+    o.querySelectorAll('[data-eco] [role="button"]').forEach(b => b.onclick = () => {
       const v = b.dataset.v;
       d.eco = v === 'auto' ? null : ecoOf[+v]; Save.save();
       GFX.setTier(GFX.savedTier()); Sfx.click(); show();
     });
     // 言語：いまの場所を覚えてから、読みこみなおす
-    o.querySelectorAll('[data-lang] button').forEach(b => b.onclick = () => {
+    o.querySelectorAll('[data-lang] [role="button"]').forEach(b => b.onclick = () => {
       if (b.dataset.v === LANG) return;
       Sfx.click(); this.leave(() => { Save.save(); Lang.set(b.dataset.v); });
     });
@@ -3024,7 +3035,7 @@ class FieldView extends BaseView {
     if (this.overlayOpen) { this.closeOverlay(); return; }
     if (this.busy) return;
     this.busy = true; this.overlayOpen = true; this.keys.clear();
-    o.innerHTML = worldMapHTML(this.zoneId) + `<div class="wm-foot"><span class="dim">${Tx('行ったことのある場所へ、ひとっとびできる')}</span><button class="btn gold" data-close>${Tx('閉じる')}</button></div></div>`;
+    o.innerHTML = worldMapHTML(this.zoneId) + `<div class="wm-foot"><span class="dim">${Tx('行ったことのある場所へ、ひとっとびできる')}</span><div role="button" class="btn gold" data-close>${Tx('閉じる')}</div></div></div>`;
     o.classList.remove('hidden');
     o.querySelector('[data-close]').onclick = () => this.closeOverlay();
     o.querySelectorAll('[data-z]').forEach(b => b.onclick = () => { this.closeOverlay(); this.gotoZone(b.dataset.z, { anchor: true }); });
@@ -3036,7 +3047,7 @@ class FieldView extends BaseView {
     if (this.busy) return;
     this.busy = true; this.overlayOpen = true; this.keys.clear();
     o.innerHTML = `<div class="ov-box zm-box"><h2>${this.zone.name}</h2><canvas class="zm-map" width="1000" height="520"></canvas>
-      <div class="wm-foot"><span class="dim">${Tx('地図を<span class="pc-only">クリック</span><span class="touch-only">タップ</span>しても閉じられる')}</span><button class="btn gold" data-close>${Tx('閉じる')}</button></div></div>`;
+      <div class="wm-foot"><span class="dim">${Tx('地図を<span class="pc-only">クリック</span><span class="touch-only">タップ</span>しても閉じられる')}</span><div role="button" class="btn gold" data-close>${Tx('閉じる')}</div></div></div>`;
     o.classList.remove('hidden');
     this.zoneMap = o.querySelector('.zm-map').getContext('2d');
     this.drawZoneMap();
@@ -3455,7 +3466,7 @@ function buildZoneSet(v, zoneId, o = {}) {
 // ------------------------------------------------------------
 // zoneId を指定すればその区画のひとっとびの着く場所（anchor）から。なければ前回の場所（なければ物語の場所か、ぽかぽか村）から
 function FieldScreen(zoneId) {
-  if (!GFX.ok) { alert('探索には WebGL（3D表示）が必要です。'); return TitleScreen(); }
+  if (!GFX.ok) return NoticeScreen([Tx('探索には WebGL（3D表示）が必要です。')]);
   if (GFX.view && GFX.view.persist) GFX.view.persist = false;
   const s = new FieldSession();
   const r = Save.data.fieldResume;
@@ -3503,8 +3514,8 @@ function worldMapHTML(here) {
       <circle cx="${P(FIELD_ZONES.tree_root.map2d)[0]}" cy="${FIELD_ZONES.tree_root.map2d[1]}" r="70" fill="url(#wmtree)" opacity=".35"/>${lines.join('')}</svg>
     ${ids.map(id => { const Z = FIELD_ZONES[id], open = zoneOpen(id), vis = floorsOf(id).some(k => visited[k]), h = id === here;
       const [x, y] = P(Z.map2d);
-      return `<button class="wm-node ${h ? 'here' : ''} ${open ? '' : 'locked'} ${vis ? 'vis' : ''} ${Z.town ? 'town' : ''}" data-z="${id}" style="left:${x}px;top:${y}px" ${open && vis && id !== real && !Z.noAnchor ? '' : 'disabled'}>
-        ${qz === id ? '<i class="qm">◆</i>' : ''}<b>${open ? Z.mapName || Z.name : Tx('？？？')}</b><small>${Tx(id === real ? '現在地' : !open ? 'まだ行けない' : !vis ? 'まだ行ってない' : Z.noAnchor ? 'ひとっとびできない' : h ? '現在地・ひとっとび' : 'ひとっとび')}${open ? Tx('　宝箱 {0}', chestsLeft(id)) : ''}</small></button>`; }).join('')}
+      return `<div role="button" class="wm-node ${h ? 'here' : ''} ${open ? '' : 'locked'} ${vis ? 'vis' : ''} ${Z.town ? 'town' : ''}" data-z="${id}" style="left:${x}px;top:${y}px" ${open && vis && id !== real && !Z.noAnchor ? '' : 'aria-disabled="true"'}>
+        ${qz === id ? '<i class="qm">◆</i>' : ''}<b>${open ? Z.mapName || Z.name : Tx('？？？')}</b><small>${Tx(id === real ? '現在地' : !open ? 'まだ行けない' : !vis ? 'まだ行ってない' : Z.noAnchor ? 'ひとっとびできない' : h ? '現在地・ひとっとび' : 'ひとっとび')}${open ? Tx('　宝箱 {0}', chestsLeft(id)) : ''}</small></div>`; }).join('')}
     </div>`;
 }
 

@@ -13,13 +13,33 @@ const App = {
   },
 };
 
+// お知らせ（alert のかわり。ふりーむ！はダイアログを NG にするため）：タイトルの景色の上に文と OK を出し、OK でタイトルへ
+// lines：[文, …]。lang="en" を付けたい行は { en: 文 }
+function NoticeScreen(lines) {
+  GFX.show('title', () => new TitleView());
+  const s = h(`<div class="screen notice"><div class="ll-box">
+    ${lines.map(l => typeof l === 'string' ? `<p>${l}</p>` : `<p lang="en">${l.en}</p>`).join('')}
+    <div role="button" class="btn" data-ok>OK</div>
+  </div></div>`);
+  s.querySelector('[data-ok]').onclick = () => { Sfx.click(); App.go(TitleScreen); };
+  return s;
+}
+// ふりーむ版で言語を変えたとき（Lang.set）：次に開いたときから変わる、と両方の言語で言う
+function LangLaterScreen(l) {
+  const ja = `次にゲームを開いたときから、ことばが${l === 'en' ? ' English ' : '日本語'}になります。`;   // lang:keep
+  return NoticeScreen([ja, { en: `The game will be in ${l === 'en' ? 'English' : 'Japanese'} the next time you open it.` }]);
+}
+
+// 押せる所（div role="button"）を押せなくする・もどす。ボタンのタグの disabled のかわり（クリックは main.js で止める）
+function setDisabled(el, on) { if (on) el.setAttribute('aria-disabled', 'true'); else el.removeAttribute('aria-disabled'); }
+
 function h(str) { const t = document.createElement('template'); t.innerHTML = str.trim(); return t.content.firstElementChild; }
 function on(root, sel, ev, fn) { root.querySelectorAll(sel).forEach(el => el.addEventListener(ev, e => { Sfx.click(); fn(el, e); })); }
 
 // 上の帯：戻るボタンと題（へんせい・友情。にぼしの表示は使わないので出さない）
 function topBar(title, back = true) {
   return `<div class="topbar">
-    ${back ? '<button class="back" data-back>‹</button>' : ''}
+    ${back ? '<div role="button" class="back" data-back>‹</div>' : ''}
     <div class="tb-title">${title}</div></div>`;
 }
 function wireBack(node, fn = () => App.go(FieldScreen)) {
@@ -41,7 +61,7 @@ function TitleScreen() {
     </div>
     <div class="t-start"><i></i>${Tx('<span class="pc-only">クリック</span><span class="touch-only">タップ</span>して はじめる')}<i></i></div>
     <div class="t-flash"></div>
-    <div class="t-lang">${Object.entries(LANGS).map(([k, n]) => `<button class="${k === LANG ? 'on' : ''}" data-lang="${k}">${n}</button>`).join('')}</div>
+    <div class="t-lang">${Object.entries(LANGS).map(([k, n]) => `<div role="button" class="${k === LANG ? 'on' : ''}" data-lang="${k}">${n}</div>`).join('')}</div>
   </div>`);
   s.querySelectorAll('[data-lang]').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.dataset.lang !== LANG) { Sfx.click(); Lang.set(b.dataset.lang); } });
   // タイトルの曲。ブラウザでは最初のタップまで音が止められているので、そのときの最初のタップは曲を鳴らすだけにする
@@ -138,7 +158,7 @@ function TeamScreen() {
   const d = Save.data;
   const v3 = GFX.show('team', () => new TeamView());
   const s = h(`<div class="screen team">
-    ${GFX.ok ? '' : `<div class="tm-bg" style="background-image:url(${TEAM_BG.url})"></div>`}<div class="ck-top"><button class="back" data-back>‹</button><div class="tb-title">${Tx('へんせい')}</div></div>
+    ${GFX.ok ? '' : `<div class="tm-bg" style="background-image:url(${TEAM_BG.url})"></div>`}<div class="ck-top"><div role="button" class="back" data-back>‹</div><div class="tb-title">${Tx('へんせい')}</div></div>
     <div class="tm-say"></div><div class="tm-combo"></div><div class="tm-row"></div><div class="tm-bench"></div></div>`);
   wireBack(s);
   // 物語の都合で一行を離れている子（awayNow）は、枠をとったまま動かせない。探索で戦闘不能の子（宿・焼き魚で回復するまで）もいる
@@ -170,28 +190,28 @@ function TeamScreen() {
     const t = d.team, lead = leadAt(), here = t.filter(k => !isAway(k));
     s.querySelector('.tm-row').innerHTML = [0, 1, 2, 3].map(i => {
       const k = t[i], on = sel && sel.slot === i ? ' on' : '', col = `left:${TEAM_SLOT_X[i]}px`;
-      if (!k) return `<div class="tm-col" style="${col}"><button class="tm-hit" data-slot="${i}"></button>
-        <button class="tm-plate empty${on}" data-slot="${i}"><span class="tm-no">${i + 1}</span><span class="tm-empty">${Tx('あき')}</span></button></div>`;
+      if (!k) return `<div class="tm-col" style="${col}"><div role="button" class="tm-hit" data-slot="${i}"></div>
+        <div role="button" class="tm-plate empty${on}" data-slot="${i}"><span class="tm-no">${i + 1}</span><span class="tm-empty">${Tx('あき')}</span></div></div>`;
       const c = charKit(k), o = d.owned[k], art = GFX.ok ? '' : avatarSVG(k);
       if (isAway(k)) return `<div class="tm-col away" style="${col};--c:${c.color}"><div class="tm-hit">${art}</div>
         <div class="tm-plate"><span class="tm-name"><b>${c.name}</b><small>Lv.${o.lv}</small></span><span class="tm-away">${Tx('いまは一行を離れている')}</span></div></div>`;
       const els = [...new Set([c.basic, c.skill, c.ult].flatMap(abElems))], hp = Math.max(0, Math.min(1, (d.hp || {})[k] ?? 1));
       return `<div class="tm-col" style="${col};--c:${c.color}">
-        <button class="tm-hit" data-slot="${i}">${art}</button>
-        <button class="tm-plate${on}${isDown(k) ? ' down' : ''}" data-slot="${i}">
+        <div role="button" class="tm-hit" data-slot="${i}">${art}</div>
+        <div role="button" class="tm-plate${on}${isDown(k) ? ' down' : ''}" data-slot="${i}">
           <span class="tm-no${i === lead ? ' lead' : ''}">${i === lead ? Tx('先頭') : i + 1}</span>
           <span class="tm-name"><b>${c.name}</b><small>Lv.${o.lv}</small></span>
           <span class="tm-role"><span class="tm-path">${PATHS[c.path].name}</span>${els.map(e => elemIcon(e)).join('')}</span>
           ${isDown(k) ? `<span class="tm-ko">${Tx('戦闘不能')}</span>` : `<span class="bar"><i style="width:${hp * 100}%"></i></span>`}
-        </button>
-        ${on ? `<div class="tm-acts">${i !== lead ? `<button data-lead="${i}">${Tx('先頭にする')}</button>` : ''}${here.length > 1 ? `<button data-out="${i}">${Tx('ひかえへ')}</button>` : ''}</div>` : ''}
+        </div>
+        ${on ? `<div class="tm-acts">${i !== lead ? `<div role="button" data-lead="${i}">${Tx('先頭にする')}</div>` : ''}${here.length > 1 ? `<div role="button" data-out="${i}">${Tx('ひかえへ')}</div>` : ''}</div>` : ''}
       </div>`;
     }).join('');
     // ひかえ：編成にいない子。出番の少ない子は、ふきだしで すねてみせる
     const bench = owned.filter(k => !t.includes(k)), pout = sulkyCat();
     s.querySelector('.tm-bench').innerHTML = `<span class="tm-bench-h">${Tx('ひかえ')}</span>` + (bench.length
-      ? bench.map(k => `<button class="tm-bf${sel && sel.bench === k ? ' on' : ''}${isDown(k) ? ' down' : ''}${isAway(k) ? ' away' : ''}" data-bench="${k}" style="--c:${CHARS[k].color}">
-          <span class="tm-bf-img">${avatarSVG(k)}</span><span class="tm-bf-name"><b>${CHARS[k].name}</b><small>Lv.${d.owned[k].lv}</small></span></button>`).join('')
+      ? bench.map(k => `<div role="button" class="tm-bf${sel && sel.bench === k ? ' on' : ''}${isDown(k) ? ' down' : ''}${isAway(k) ? ' away' : ''}" data-bench="${k}" style="--c:${CHARS[k].color}">
+          <span class="tm-bf-img">${avatarSVG(k)}</span><span class="tm-bf-name"><b>${CHARS[k].name}</b><small>Lv.${d.owned[k].lv}</small></span></div>`).join('')
         + (pout && bench.includes(pout.k) ? `<div class="tm-pout" style="--c:${CHARS[pout.k].color}"><b>${CHARS[pout.k].name}</b>${pout.line}</div>` : '')
       : `<span class="tm-bench-none">${Tx('ひかえの子はいない')}</span>`);
     // この編成で使えるコンボ（戦闘と同じ決まり。いま戦闘不能の子も、回復すれば使えるので数える）
@@ -217,7 +237,7 @@ function TeamScreen() {
     first = false;
   };
   // 何もないところを押すと、選ぶのをやめる
-  s.addEventListener('click', e => { if (sel && !e.target.closest('button')) { sel = null; warn = ''; render(); } });
+  s.addEventListener('click', e => { if (sel && !e.target.closest('[role="button"]')) { sel = null; warn = ''; render(); } });
   render();
   return s;
 }
@@ -245,9 +265,9 @@ function weaponList(key) {
   };
   return `<div class="ck-wps"><div class="ck-wps-h"><b>${Tx('武器（{0}）', kind)}</b><small>${Tx('武器を替えると、通常攻撃・戦闘スキル・必殺技が変わる')}</small></div>
     ${weaponsFor(key).map(id => hasWeapon(id)
-      ? `<button class="wp-row ${id === eq ? 'on' : ''}" data-wp="${id}">${weaponIcon(id)}<span class="wp-info"><b>${weaponName(id)}</b><small>${WEAPONS[id].desc}</small>
+      ? `<div role="button" class="wp-row ${id === eq ? 'on' : ''}" data-wp="${id}">${weaponIcon(id)}<span class="wp-info"><b>${weaponName(id)}</b><small>${WEAPONS[id].desc}</small>
           <span class="wp-techs">${Tx('技：{0}', techs(id))}</span>${id === eq ? '' : `<span class="wp-diff">${diff(id) || `<span>${Tx('力は変わらない')}</span>`}</span>`}</span>
-          <span class="wp-side"><span class="wp-tier">${weaponTier(id)}</span><span class="wp-eq">${id === eq ? Tx('装備中') : Tx('そうび')}</span></span></button>`
+          <span class="wp-side"><span class="wp-tier">${weaponTier(id)}</span><span class="wp-eq">${id === eq ? Tx('装備中') : Tx('そうび')}</span></span></div>`
       : `<div class="wp-row locked"><span class="wp-ic">${Tx('？')}</span><span class="wp-info"><b>${Tx('？？？')}</b><small>${weaponHint(id)}</small></span><span class="wp-side"><span class="wp-tier">${weaponTier(id)}</span></span></div>`).join('')}
   </div>`;
 }
@@ -262,7 +282,7 @@ function outfitList(key) {
       const cur = outfitOf(key, slot) || '', def = outfitHasDefault(key, slot);
       const owned = Object.keys(OUTFITS).filter(id => OUTFITS[id].slot === slot && hasOutfit(id));
       const opts = [['', def ? Tx('いつもの') : Tx('なし')], ...(def ? [['none', Tx('はずす')]] : []), ...owned.map(id => [id, `<i>${OUTFITS[id].icon}</i>${OUTFITS[id].name}`])];
-      return `<div class="fit-slot"><span class="fit-h">${OUTFIT_SLOT_NAME[slot]}</span><div class="fit-opts">${opts.map(([v, n]) => `<button class="fit-op ${v === cur ? 'on' : ''}" data-fit="${slot}" data-v="${v}">${n}</button>`).join('')}
+      return `<div class="fit-slot"><span class="fit-h">${OUTFIT_SLOT_NAME[slot]}</span><div class="fit-opts">${opts.map(([v, n]) => `<div role="button" class="fit-op ${v === cur ? 'on' : ''}" data-fit="${slot}" data-v="${v}">${n}</div>`).join('')}
         ${owned.length || !open ? '' : `<small class="fit-none">${Tx('おしゃれ屋で買うと、ここで選べる')}</small>`}</div></div>`;
     }).join('')}
   </div>`;
@@ -293,9 +313,9 @@ function CharScreen(sel) {
   const stats = [['HP', fmt(st.maxHp)], [Tx('攻撃力'), fmt(st.atk)], [Tx('防御力'), fmt(st.def)],
     [Tx('速度'), st.spd], [Tx('会心率'), Math.round(st.crit * 100) + '%'], [Tx('会心ダメージ'), Math.round(st.critDmg * 100) + '%']];
   const bg = SHOWCASE_BG[sel] || SHOWCASE_BG.mike;
-  const s = h(`<div class="screen chars" style="--pane:${bg.pane}">${GFX.ok ? '' : `<div class="ck-bg" style="background-image:url(${showcaseBgUrl(sel)})"></div>`}<div class="ck-top"><button class="back" data-back>‹</button><div class="tb-title">${Tx('なかま')}</div></div>
-    <div class="ck-dock">${keys.map(k => `<button class="ck-face ${k === sel ? 'on' : ''} ${Save.data.team.includes(k) ? 'inteam' : ''}" data-key="${k}" style="--c:${CHARS[k].color}">
-      <span class="ck-face-img">${avatarSVG(k)}</span><span class="ck-face-name">${CHARS[k].name}</span></button>`).join('')}</div>
+  const s = h(`<div class="screen chars" style="--pane:${bg.pane}">${GFX.ok ? '' : `<div class="ck-bg" style="background-image:url(${showcaseBgUrl(sel)})"></div>`}<div class="ck-top"><div role="button" class="back" data-back>‹</div><div class="tb-title">${Tx('なかま')}</div></div>
+    <div class="ck-dock">${keys.map(k => `<div role="button" class="ck-face ${k === sel ? 'on' : ''} ${Save.data.team.includes(k) ? 'inteam' : ''}" data-key="${k}" style="--c:${CHARS[k].color}">
+      <span class="ck-face-img">${avatarSVG(k)}</span><span class="ck-face-name">${CHARS[k].name}</span></div>`).join('')}</div>
     <div class="ck-art ${GFX.ok ? 'is3d' : ''}" style="--c:${col}">${GFX.ok ? '' : avatarSVG(sel)}</div>
     <div class="ck-plate" style="--c:${col}">
       <div class="ck-tags"><span class="ck-path">${Tx('役割：{0}', PATHS[c.path].name)}</span><span class="ck-eid">${Tx('武器：{0}', weaponName(wid))}</span></div>
@@ -305,7 +325,7 @@ function CharScreen(sel) {
     </div>
     <div class="ck-info" style="--c:${col}">
       <div class="ck-stats">${stats.map(([n, v]) => `<div><span>${n}</span><b>${v}</b></div>`).join('')}</div>
-      <div class="ck-tabs"><button data-tab="abs">${Tx('わざ')}</button><button data-tab="wp">${Tx('武器')}</button><button data-tab="fit">${Tx('おしゃれ')}</button></div>
+      <div class="ck-tabs"><div role="button" data-tab="abs">${Tx('わざ')}</div><div role="button" data-tab="wp">${Tx('武器')}</div><div role="button" data-tab="fit">${Tx('おしゃれ')}</div></div>
       <div class="ck-pane ck-abs" data-pane="abs">
         ${ab(Tx('通常攻撃'), c.basic)}${ab(Tx('戦闘スキル'), c.skill)}${ab(Tx('必殺技'), c.ult)}
         ${ab(Tx('とくせい'), c.talent)}${ab(Tx('初手技'), c.technique)}
@@ -369,7 +389,7 @@ function BondScreen() {
           <div class="bd-hearts">${[1, 2, 3, 4, 5].map(i => `<i class="${i <= lv ? 'on' : ''}">♥</i>`).join('')}<span>Lv.${lv}</span></div>
           <div class="bar bondbar"><i style="width:${pr * 100}%"></i></div>
           <div class="bd-perks">${combo ? `<span class="${lv >= 3 ? 'on' : ''}">${Tx('コンボ「{0}」', combo.name)}</span>` : ''}${ev ? Object.keys(BOND_EVENT_LV).map(n => { const seen = Save.data.bondSeen[bondSeenKey(k, n)], ok = lv >= n;
-            return `<button class="btn small ${ok ? '' : 'dis'}" data-ev="${k}" data-lv="${n}" ${ok ? '' : 'disabled'}>${seen ? Tx('♥ もう一度見る（Lv{0}）', n) : ok ? Tx('♥ 特別イベント（Lv{0}）', n) : Tx('特別イベント（Lv{0}）', n)}</button>`; }).join('') : ''}</div>
+            return `<div role="button" class="btn small ${ok ? '' : 'dis'}" data-ev="${k}" data-lv="${n}" ${ok ? '' : 'aria-disabled="true"'}>${seen ? Tx('♥ もう一度見る（Lv{0}）', n) : ok ? Tx('♥ 特別イベント（Lv{0}）', n) : Tx('特別イベント（Lv{0}）', n)}</div>`; }).join('') : ''}</div>
         </div></div>`;
     }).join('') : `<div class="dim">${Tx('仲間がふえると、ここに友情が記録されます。')}</div>`}</div></div>`);
   wireBack(s);
@@ -393,21 +413,21 @@ function renderShop(o, kind, name, close, field) {
       const forge = ks.flatMap(k => weaponsFor(k).filter(hasWeapon)).map(id => {
         const w = WEAPONS[id], p = weaponPlus(id), max = p >= WEAPON_MAX, cost = weaponCost(id);
         return `<div class="sh-row">${weaponIcon(id)}<div class="sh-info"><b>${weaponName(id)}${max ? '' : ` → +${p + 1}`}</b><small>${Tx('{0}の{1}', CHARS[w.owner].name, WEAPON_KIND[CHARS[w.owner].gear.weapon])}${equippedWeapon(w.owner) === id ? Tx('（装備中）') : ''}</small></div>
-          <button class="btn small" data-forge="${id}" ${max || d.niboshi < cost ? 'disabled' : ''}>${max ? Tx('これ以上は無理') : Tx('にぼし {0}', cost)}</button></div>`;
+          <div role="button" class="btn small" data-forge="${id}" ${max || d.niboshi < cost ? 'aria-disabled="true"' : ''}>${max ? Tx('これ以上は無理') : Tx('にぼし {0}', cost)}</div></div>`;
       }).join('');
       const sale = ks.flatMap(k => weaponsFor(k).filter(id => !hasWeapon(id) && WEAPONS[id].get && WEAPONS[id].get.shop)).map(id => {
         const w = WEAPONS[id];
         return `<div class="sh-row">${weaponIcon(id)}<div class="sh-info"><b>${w.name}</b><small>${Tx('{0}の{1}', CHARS[w.owner].name, WEAPON_KIND[CHARS[w.owner].gear.weapon])}　${w.desc}</small></div>
-          <button class="btn small" data-wbuy="${id}" ${d.niboshi < w.get.price ? 'disabled' : ''}>${Tx('にぼし {0}', w.get.price)}</button></div>`;
+          <div role="button" class="btn small" data-wbuy="${id}" ${d.niboshi < w.get.price ? 'aria-disabled="true"' : ''}>${Tx('にぼし {0}', w.get.price)}</div></div>`;
       }).join('');
-      body = `<div class="sh-tabs"><button class="btn small ${shopTab === 'forge' ? 'gold' : ''}" data-tab="forge">${Tx('鍛える')}</button><button class="btn small ${shopTab === 'buy' ? 'gold' : ''}" data-tab="buy">${Tx('買う')}</button></div>`
+      body = `<div class="sh-tabs"><div role="button" class="btn small ${shopTab === 'forge' ? 'gold' : ''}" data-tab="forge">${Tx('鍛える')}</div><div role="button" class="btn small ${shopTab === 'buy' ? 'gold' : ''}" data-tab="buy">${Tx('買う')}</div></div>`
         + (shopTab === 'forge'
           ? `<div class="dim">${Tx('にぼしで武器を鍛えると（+1〜+{0}）、その武器を持ったときのHP・攻撃力・防御力が上がる。', WEAPON_MAX)}</div><div class="sh-list">${forge}</div>`
           : `<div class="dim">${Tx('買った武器は「なかま」の画面で装備できる。武器を替えると、技がまるごと変わる。')}</div><div class="sh-list">${sale || `<div class="dim">${Tx('いまは、売れる武器がないな。')}</div>`}</div>`);
     } else if (kind === 'item') {
       const goods = Object.keys(ITEMS).filter(id => !ITEMS[id].key && !ITEMS[id].rare).map(id => {
         const it = ITEMS[id], n = itemCount(id), full = n >= ITEM_MAX;
-        return `<div class="sh-row"><div class="sh-icon">${it.icon}</div><div class="sh-info"><b>${it.name}<em class="sh-have">${Tx('持っている数 {0}', n)}</em></b><small>${it.desc}</small></div><button class="btn small" data-ibuy="${id}" ${full || d.niboshi < it.price ? 'disabled' : ''}>${full ? Tx('もう持てない') : Tx('にぼし {0}', it.price)}</button></div>`;
+        return `<div class="sh-row"><div class="sh-icon">${it.icon}</div><div class="sh-info"><b>${it.name}<em class="sh-have">${Tx('持っている数 {0}', n)}</em></b><small>${it.desc}</small></div><div role="button" class="btn small" data-ibuy="${id}" ${full || d.niboshi < it.price ? 'aria-disabled="true"' : ''}>${full ? Tx('もう持てない') : Tx('にぼし {0}', it.price)}</div></div>`;
       }).join('');
       body = `<div class="dim">${Tx('どうぐは、戦闘中に「どうぐ」<span class="pc-only">（Rキー）</span>で使える。ひとつにつき {0} こまで持てる。', ITEM_MAX)}</div><div class="sh-list">
         ${goods}
@@ -415,19 +435,19 @@ function renderShop(o, kind, name, close, field) {
     } else if (kind === 'fashion') {
       const goods = Object.keys(OUTFITS).map(id => {
         const it = OUTFITS[id], own = hasOutfit(id);
-        return `<div class="sh-row"><div class="sh-icon">${it.icon}</div><div class="sh-info"><b>${it.name}<em class="sh-have">${OUTFIT_SLOT_NAME[it.slot]}</em></b><small>${it.desc}</small></div><button class="btn small" data-obuy="${id}" ${own || d.niboshi < it.price ? 'disabled' : ''}>${own ? Tx('買ってある') : Tx('にぼし {0}', it.price)}</button></div>`;
+        return `<div class="sh-row"><div class="sh-icon">${it.icon}</div><div class="sh-info"><b>${it.name}<em class="sh-have">${OUTFIT_SLOT_NAME[it.slot]}</em></b><small>${it.desc}</small></div><div role="button" class="btn small" data-obuy="${id}" ${own || d.niboshi < it.price ? 'aria-disabled="true"' : ''}>${own ? Tx('買ってある') : Tx('にぼし {0}', it.price)}</div></div>`;
       }).join('');
       body = `<div class="dim">${Tx('おしゃれは見た目だけ。一度買えば、だれでも着られる。「なかま」の画面の「おしゃれ」で着がえよう。')}</div><div class="sh-list">${goods}</div>`;
     } else if (kind === 'fish') {
       body = `<div class="sh-list">
-        <div class="sh-row"><div class="sh-icon">🐟</div><div class="sh-info"><b>${Tx('焼き魚')}</b><small>${Tx('冒険中のみんなのHPが全回復する')}</small></div><button class="btn small" data-item="fish" ${d.niboshi < 30 ? 'disabled' : ''}>${Tx('にぼし {0}', 30)}</button></div>
+        <div class="sh-row"><div class="sh-icon">🐟</div><div class="sh-info"><b>${Tx('焼き魚')}</b><small>${Tx('冒険中のみんなのHPが全回復する')}</small></div><div role="button" class="btn small" data-item="fish" ${d.niboshi < 30 ? 'aria-disabled="true"' : ''}>${Tx('にぼし {0}', 30)}</div></div>
       </div>`;
     } else if (kind === 'inn') {
       body = `<div class="sh-list">
-        <div class="sh-row"><div class="sh-icon">🛏</div><div class="sh-info"><b>${Tx('ひと晩休む')}</b><small>${Tx('みんなのHPが全回復し、ちょっとだけ友情が深まる')}</small></div><button class="btn small" data-item="rest">${Tx('休む（無料）')}</button></div>
+        <div class="sh-row"><div class="sh-icon">🛏</div><div class="sh-info"><b>${Tx('ひと晩休む')}</b><small>${Tx('みんなのHPが全回復し、ちょっとだけ友情が深まる')}</small></div><div role="button" class="btn small" data-item="rest">${Tx('休む（無料）')}</div></div>
       </div>`;
     }
-    o.innerHTML = `<div class="ov-box shop"><h2>${name}</h2>${body}<div class="sh-foot"><span class="c-item"><i class="ic-jade"></i>${fmt(d.niboshi)}</span><button class="btn gold" data-close>${Tx('閉じる')}</button></div></div>`;
+    o.innerHTML = `<div class="ov-box shop"><h2>${name}</h2>${body}<div class="sh-foot"><span class="c-item"><i class="ic-jade"></i>${fmt(d.niboshi)}</span><div role="button" class="btn gold" data-close>${Tx('閉じる')}</div></div></div>`;
     o.classList.remove('hidden');
     const list = o.querySelector('.sh-list'); if (list) list.scrollTop = scroll;
     o.querySelector('[data-close]').onclick = () => { Sfx.click(); o.classList.add('hidden'); close(); };

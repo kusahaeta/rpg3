@@ -15,6 +15,10 @@ node .claude/serve.js
 
 セーブデータはブラウザの localStorage（`nyanko_fantasy_v1`）に保存されます。探索のメニュー（Esc）の「データを初期化」でリセットできます。
 
+### ふりーむ！（ブラウザゲーム）
+
+`node freem/build.mjs` で、ふりーむ！に上げる zip（`freem/build/nyanko-fantasy-freem.zip`）を作ります。iframe の中で動かす試しは `freem/test.html`。ふりーむの決まりに合わせて変えた所と、登録の文面・手順は `freem/Freem.md`。
+
 ### Android アプリ
 
 `android/` は、このフォルダの Web 版をそのまま WebView で包んだアプリ（サーバー不要・ネットワーク権限なし）。ビルドのたびに `index.html`・`css/`・`js/`・`vendor/` を APK の中へ写すので、ゲーム側の変更はビルドし直すだけで入ります。
