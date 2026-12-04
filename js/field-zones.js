@@ -3538,7 +3538,7 @@ function puffTex() {
   const g = c.getContext('2d'), rnd = seededRnd(7);
   let gr = g.createRadialGradient(C, C, 0, C, C, R);
   gr.addColorStop(0, 'rgba(255,255,255,.1)'); gr.addColorStop(0.6, 'rgba(255,255,255,.08)'); gr.addColorStop(0.85, 'rgba(255,255,255,.07)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
-  g.fillStyle = gr; g.fillRect(0, 0, N, N);
+  g.fillStyle = gr; g.fillRect(0, 0, N, N); evenTint(c);   // 白いもやだけのうちに色をそろえる（このあとの花托は色つき）
   g.lineCap = 'round';
   const seeds = [];
   for (let i = 0; i < 440; i++) {
@@ -7370,7 +7370,8 @@ class ZoneKit {
       // さざなみ：ぼんやりした明るい斑
       const ripple = canvas(256, 128, g => {
         for (let i = 0; i < 40; i++) { const x = Math.random() * 256, yy = Math.random() * 128, r = 8 + Math.random() * 20;
-          for (const dx of [0, -256, 256]) { const gr = g.createRadialGradient(x + dx, yy, 0, x + dx, yy, r); gr.addColorStop(0, 'rgba(220,245,255,0.35)'); gr.addColorStop(1, 'rgba(220,245,255,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x + dx, yy, r * 1.8, r * 0.6, 0, 0, Math.PI * 2); g.fill(); } } });
+          for (const dx of [0, -256, 256]) { const gr = g.createRadialGradient(x + dx, yy, 0, x + dx, yy, r); gr.addColorStop(0, 'rgba(220,245,255,0.35)'); gr.addColorStop(1, 'rgba(220,245,255,0)'); g.fillStyle = gr; g.beginPath(); g.ellipse(x + dx, yy, r * 1.8, r * 0.6, 0, 0, Math.PI * 2); g.fill(); } }
+        evenTint(g.canvas, [220, 245, 255]); });
       return { streak, ripple };
     })());
   }
@@ -11447,7 +11448,7 @@ const ZONE_BUILD = {
       const g = c.getContext('2d'), gr = g.createRadialGradient(R, R, 0, R, R, R);
       gr.addColorStop(0, 'rgba(255,255,255,.5)'); gr.addColorStop(0.5, 'rgba(255,255,255,.3)'); gr.addColorStop(0.85, 'rgba(255,255,255,.08)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
       g.fillStyle = gr; g.fillRect(0, 0, S, S);
-      return new THREE.CanvasTexture(c);
+      return new THREE.CanvasTexture(evenTint(c));
     })();
     const poolM = K.mesh(new THREE.PlaneGeometry(6, 6), new THREE.MeshBasicMaterial({ map: poolTex, color: hdr('#8a6aff', 0.85), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false }), 0, 0.03, -39.4, { rx: -Math.PI / 2, noShadow: true });
     poolM.renderOrder = 1;
@@ -11480,7 +11481,7 @@ const ZONE_BUILD = {
       const c = document.createElement('canvas'); c.width = 128; c.height = 256; const g = c.getContext('2d');
       for (let i = 0; i < 110; i++) { const x = Math.random() * 128, w = 0.8 + Math.random() * 2.4, y = Math.random() * 256, l = 40 + Math.random() * 120, a = 0.2 + Math.random() * 0.55;
         for (const oy of [0, -256]) { const gr = g.createLinearGradient(0, y + oy, 0, y + oy + l); gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.3, `rgba(255,255,255,${a})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x, y + oy, w, l); } }
-      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+      const t = new THREE.CanvasTexture(evenTint(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
     })();
     const lipZ = 16, lipY = K.T.cap[K.T.at(0, lipZ - 1)] + 0.06, poolY = K.T.pond.y, drop = lipY - poolY;
     // 水の幕（落ち口を原点に、+z へ流れ落ちる形）：落ち口の手前の水面（back）から、ふちをこえて前へ張り出し（out）、放物線で h だけ下へ。
@@ -11527,7 +11528,7 @@ const ZONE_BUILD = {
       const c = document.createElement('canvas'); c.width = c.height = 128; const g = c.getContext('2d');
       for (let i = 0; i < 90; i++) { const x = Math.random() * 128, y = Math.random() * 128, r = 3 + Math.random() * 9, gr = g.createRadialGradient(x, y, 0, x, y, r);
         gr.addColorStop(0, `rgba(255,255,255,${0.35 + Math.random() * 0.4})`); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); }
-      const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
+      const t = new THREE.CanvasTexture(evenTint(c)); t.wrapS = t.wrapT = THREE.RepeatWrapping; return t;
     })();
     const foamGeo = new THREE.CircleGeometry(1, 32); foamGeo.scale(2.6, 1.4, 1);
     const foams = [[1, 1.5], [0.75, 2.3]].map(([op, rep], k) => { const t = foamT.clone(); t.repeat.set(rep, rep); t.needsUpdate = true;

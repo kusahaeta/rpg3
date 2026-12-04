@@ -43,7 +43,7 @@ function frostTex() {
     for (let k = 0; k < 6; k++) { const b = r0 + k * Math.PI / 3; g.moveTo(x, y); g.lineTo(x + Math.cos(b) * l, y + Math.sin(b) * l); }
     g.stroke();
   }
-  return (TexCache.frost = new THREE.CanvasTexture(c));
+  return (TexCache.frost = new THREE.CanvasTexture(evenTint(c)));
 }
 // 光の柱の帯（白、アルファ付き）：横はまんなかが明るくふちへうすれ、縦は根もと（下）から先へ同じ明るさで、先の 2 割だけうすれる
 function pillarTex() {
@@ -56,7 +56,7 @@ function pillarTex() {
   const v = g.createLinearGradient(0, 0, 0, 256);
   v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(0.2, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0)');
   g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, 64, 256);
-  return (TexCache.pillar = new THREE.CanvasTexture(c));
+  return (TexCache.pillar = new THREE.CanvasTexture(evenTint(c)));
 }
 // 衝撃波の壁（白、アルファ付き）：根もと（下）が明るく、上へうすれる
 function shockTex() {
@@ -65,7 +65,7 @@ function shockTex() {
   const g = c.getContext('2d'), gr = g.createLinearGradient(0, 64, 0, 0);
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.35, 'rgba(255,255,255,.55)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 8, 64);
-  return (TexCache.shock = new THREE.CanvasTexture(c));
+  return (TexCache.shock = new THREE.CanvasTexture(evenTint(c)));
 }
 // にゃんだー斬りの構え：右手を横へ高くかかげ（剣は柱の部品がまっすぐ天へ向ける。柱が顔の前を通らない）、左手は前でかまえる。顔はまっすぐ前
 const NYANDER_KIME = { hipsY: -0.1, lean: -0.05, twist: -0.1, headX: 0, headY: 0, armRx: -0.3, armRz: -2.4, elbowR: -0.1, armLx: -0.7, armLz: 0.3, elbowL: -0.9, legLx: -0.5, kneeL: 0.5, legRx: 0.45, kneeR: 0.3 };
@@ -3056,7 +3056,7 @@ Object.assign(BattleView.prototype, {
     const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 0, 128);
     gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.55, 'rgba(255,255,255,0.75)'); gr.addColorStop(1, 'rgba(255,255,255,1)');
     g.fillStyle = gr; g.fillRect(0, 0, 4, 128);
-    return (TexCache.fadeUp = new THREE.CanvasTexture(c));
+    return (TexCache.fadeUp = new THREE.CanvasTexture(evenTint(c)));
   },
   // ふんっ：鼻から、小さな白い息が二つ
   huff(e) {
