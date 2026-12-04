@@ -5,12 +5,41 @@
 // ============================================================
 const App = {
   el: null,
-  mount(node) { [...this.el.children].forEach(c => { if (c.id !== 'gl') c.remove(); }); this.el.appendChild(node); },
+  mount(node) { [...this.el.children].forEach(c => { if (c.id !== 'gl' && c !== Veil.el) c.remove(); }); this.el.appendChild(node); },
   go(fn, ...args) {
     Game.activeBattle = null; Game.activeField = null; Game.activeDialog = null;
     if (GFX.view && GFX.view.persist && fn !== FieldScreen) GFX.view.persist = false;
     const n = fn(...args); if (n) this.mount(n);
   },
+};
+
+// 白いとばり：タイトルをタップしてから、次の画面が描けるまで、画面を白一色でおおう。
+//   はじめて遊ぶときは、次の画面の最初のコマでシェーダーを作るあいだ、数秒止まる（iPhone では CSS のアニメも止まる）。
+//   白一色で止まっていれば、わざとの間に見える。画面を切りかえても（App.mount）消えずに上に残り、数コマ描いてから白からふわっと出す
+const Veil = {
+  el: null, waiting: [],
+  // 右下に、ミケの絵と Now Loading を出す。動かさない（止まっているあいだは CSS のアニメも止まり、動きの途中で固まると、こわれたように見える）。
+  //   絵は、タイトルを見ているあいだに描いた肖像（いちばん先に描く）。まだなら、3D を使わない顔の絵（ここで 3D で描くと、そのぶん止まりが長くなる）
+  cover() {
+    if (this.el) return;
+    const P = GFX.portraitStore && GFX.portraitStore.sq.mike;
+    const cat = P ? `<img class="avatar" src="${P}" alt="" draggable="false">` : avatarSVG('mike', { flat: true });
+    this.el = h(`<div class="veil"><div class="vl-load"><div class="vl-cat">${cat}</div><span>Now Loading…</span></div></div>`);
+    App.el.appendChild(this.el);
+  },
+  // 次の画面を 3 コマ描いてから（最初のコマが重い）、白をはらす。消えるまでのタップは、白が受けて捨てる
+  lift() {
+    const el = this.el; if (!el) return;
+    GFX.afterFrames(3, () => {
+      let done = false;
+      const end = () => { if (done) return; done = true; el.remove(); if (this.el === el) this.el = null; this.waiting.splice(0).forEach(fn => fn()); };
+      el.addEventListener('animationend', end);
+      setTimeout(end, 2000);   // アニメが終わりを知らせないとき
+      el.classList.add('lift');
+    });
+  },
+  // 白がはれてから fn を呼ぶ（会話の最初の行など。白の中で文が流れはじめないように）
+  then(fn) { if (this.el) this.waiting.push(fn); else fn(); },
 };
 
 // お知らせ（alert のかわり。ふりーむ！はダイアログを NG にするため）：タイトルの景色の上に文と OK を出し、OK でタイトルへ
@@ -60,7 +89,6 @@ function TitleScreen() {
       <div class="t-name">${Tx('〜 流れ星のおちた丘から 〜')}</div>
     </div>
     <div class="t-start"><i></i>${Tx('<span class="pc-only">クリック</span><span class="touch-only">タップ</span>して はじめる')}<i></i></div>
-    <div class="t-flash"></div>
     <div class="t-lang">${Object.entries(LANGS).map(([k, n]) => `<div role="button" class="${k === LANG ? 'on' : ''}" data-lang="${k}">${n}</div>`).join('')}</div>
   </div>`);
   s.querySelectorAll('[data-lang]').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.dataset.lang !== LANG) { Sfx.click(); Lang.set(b.dataset.lang); } });
@@ -75,12 +103,12 @@ function TitleScreen() {
     Sfx.init();
     if (wake) { wake = false; woke = true; return; }
     if (going) return;
-    // はじめる：文字がはねて、白い光につつまれてから、続きへ
-    going = true; s.classList.add('leaving');
+    // はじめる：文字がはねて、白い光につつまれてから、続きへ（白は次の画面が描けるまで残る。Veil）
+    going = true; s.classList.add('leaving'); Veil.cover();
     // 曲は行き先の画面（探索・会話・戦闘）が決めるので、ここではタイトルの曲を消すだけ
     Sfx.meow('mike'); Music.stop();
     if (GFX.ok) GFX.flash('#fff6e4', 0.5, 0.7);
-    setTimeout(() => Story.resume(), 650);
+    setTimeout(() => { try { Story.resume(); } finally { Veil.lift(); } }, 650);
   };
   return s;
 }

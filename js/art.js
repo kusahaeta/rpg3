@@ -6,9 +6,10 @@ let SVG_SEQ = 0;
 
 // にゃんこの顔（3Dの肖像がないとき・住人など）
 // opts.wide：戦闘の味方カードの横長の枠に合わせた肖像
+// opts.flat：3D で描いた肖像を使わず、いつも絵（SVG）にする（肖像がまだなら、その場で 3D で描いてしまうので、描きたくないとき）
 function avatarSVG(key, opts = {}) {
-  if (opts.wide && typeof GFX !== 'undefined' && GFX.portraitsWide[key]) return `<img class="avatar" src="${GFX.portraitsWide[key]}" alt="" draggable="false">`;
-  if (typeof GFX !== 'undefined' && GFX.portraits[key]) return `<img class="avatar" src="${GFX.portraits[key]}" alt="" draggable="false">`;
+  if (!opts.flat && opts.wide && typeof GFX !== 'undefined' && GFX.portraitsWide[key]) return `<img class="avatar" src="${GFX.portraitsWide[key]}" alt="" draggable="false">`;
+  if (!opts.flat && typeof GFX !== 'undefined' && GFX.portraits[key]) return `<img class="avatar" src="${GFX.portraits[key]}" alt="" draggable="false">`;
   const c = CHARS[key] || NPCS[key], L = c.look || {}, col = (L.accent) || c.color || ELEMENTS.physical.color;
   const id = 'av' + (++SVG_SEQ), fur = L.fur || '#f4e8d8', P = L.patches || [], mouse = L.species === 'mouse';
   const bg = opts.noBg ? '' : `<rect width="100" height="100" fill="url(#${id}b)"/>`;
