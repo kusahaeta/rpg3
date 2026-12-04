@@ -64,6 +64,8 @@ function TitleScreen() {
     <div class="t-lang">${Object.entries(LANGS).map(([k, n]) => `<div role="button" class="${k === LANG ? 'on' : ''}" data-lang="${k}">${n}</div>`).join('')}</div>
   </div>`);
   s.querySelectorAll('[data-lang]').forEach(b => b.onclick = e => { e.stopPropagation(); if (b.dataset.lang !== LANG) { Sfx.click(); Lang.set(b.dataset.lang); } });
+  // 遠景の樹の一枚絵は、タイトルを見ているあいだに描いておく（タイトルの最初のコマのシェーダーができてから）
+  GFX.afterFrames(20, () => farTreeImageSoon());
   // タイトルの曲。ブラウザでは最初のタップまで音が止められているので、そのときの最初のタップは曲を鳴らすだけにする
   Sfx.init(); Music.play('title');
   //   （音が出ないままでも、二度目のタップからははじまる）

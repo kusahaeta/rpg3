@@ -648,10 +648,26 @@ function treeSize(Z) {
 //   絵の中身は CPU にも持っておく（WebGL が止まって作り直しても、もう一度送れる）
 //   返すもの：tex（絵。色は透明度をかけてある）、frame：[絵のまん中の x, y, 一辺]（樹の中の座標）、fruits：[[x, y, r], …]
 function farTreeImage(health) {
-  const low = GFX.low, C = TexCache.farTree;
-  if (C && C.health === health && C.low === low) return C;
-  if (C) C.tex.dispose();
-  const r = GFX.renderer, S = low ? 512 : 1024;
+  const C = TexCache.farTree;
+  if (C && C.health === health && C.low === GFX.low) return C;
+  const job = farTreeJob(health);
+  job.compile();   // シェーダーはまとめて作らせる（はじめて遊ぶとき、1 本ずつ作って待つと 0.5 秒かかっていた。GFX.precompile と同じ）
+  return job.shoot();
+}
+// タイトルを見ているあいだに、先に描いておく（はじめて遊ぶとき、タップ → 第一章の組み立ての中で描いて 0.5 秒ほど止まっていた）。
+//   シェーダーは待たずに作らせ（compileAsync）、できてから描くので、タイトルはほとんど止まらない
+async function farTreeImageSoon(health = treeHealth()) {
+  const C = TexCache.farTree;
+  if (!GFX.ok || (C && C.health === health && C.low === GFX.low)) return;
+  const job = farTreeJob(health);
+  await job.compile(true);
+  const C2 = TexCache.farTree;
+  if (C2 && C2.health === health && C2.low === job.low) job.drop();   // 待つあいだに、ほかで描かれた
+  else job.shoot();
+}
+// 一枚絵を描く支度：樹と光とカメラを組み、compile（シェーダーを作らせる。async なら待てる Promise）・shoot（描いて絵にし、TexCache に置く）・drop（やめる）を返す
+function farTreeJob(health) {
+  const low = GFX.low, r = GFX.renderer, S = low ? 512 : 1024;
   // 実は、正面のずっと先から見える面に散らす（樹ぜんたいが、実を置く帯に入るように）
   const fr = health >= 1 ? 0.55 : 0, eye = fr ? { pos: V3(0, 25, 500), screen: (x, y) => [x / 60, (y - 40) / 60] } : null;
   const look = { sun: [-0.35, 0.55, -0.75], rim: ['#fff0d8', '#fff0d8', '#fff0d8'], rimK: 0.3, haze: ['#000000', '#000000'], hz: [0, 0, 0, 0], glow: [0.04, 0.25] };
@@ -664,16 +680,27 @@ function farTreeImage(health) {
   const key = new THREE.DirectionalLight('#fffaf0', 1.9); key.position.set(0.5, 1, 0.8); sc.add(key);
   const fill = new THREE.DirectionalLight('#ffffff', 0.35); fill.position.set(-0.8, 0.3, 0.6); sc.add(fill);
   const cam = new THREE.OrthographicCamera(-side / 2, side / 2, side / 2, -side / 2, 1, 1000); cam.position.set(c.x, c.y, 500); cam.lookAt(c.x, c.y, 0);
-  const rt = new THREE.WebGLRenderTarget(S, S, { colorSpace: THREE.SRGBColorSpace }), px = new Uint8Array(S * S * 4);
-  const prev = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
-  // シェーダーはまとめて作らせる（はじめて遊ぶとき、1 本ずつ作って待つと 0.5 秒かかっていた。GFX.precompile と同じ）
-  r.setRenderTarget(rt); r.compile(sc, cam); r.setClearColor(0x000000, 0); r.clear(); r.render(sc, cam);
-  r.readRenderTargetPixels(rt, 0, 0, S, S, px);
-  r.setRenderTarget(prev); r.setClearColor(cc, ca);
-  rt.dispose(); disposeTree(sc);
-  const tex = new THREE.DataTexture(px, S, S, THREE.RGBAFormat);
-  tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
-  return (TexCache.farTree = { health, low, tex, frame: [c.x, c.y, side], fruits: fd });
+  const rt = new THREE.WebGLRenderTarget(S, S, { colorSpace: THREE.SRGBColorSpace });
+  const drop = () => { rt.dispose(); disposeTree(sc); };
+  return {
+    low, drop,
+    compile(async = false) {
+      const prev = r.getRenderTarget();
+      r.setRenderTarget(rt);
+      try { return async ? r.compileAsync(sc, cam).catch(() => {}) : r.compile(sc, cam); } finally { r.setRenderTarget(prev); }
+    },
+    shoot() {
+      const px = new Uint8Array(S * S * 4), prev = r.getRenderTarget(), cc = r.getClearColor(new THREE.Color()), ca = r.getClearAlpha();
+      r.setRenderTarget(rt); r.setClearColor(0x000000, 0); r.clear(); r.render(sc, cam);
+      r.readRenderTargetPixels(rt, 0, 0, S, S, px);
+      r.setRenderTarget(prev); r.setClearColor(cc, ca);
+      drop();
+      if (TexCache.farTree) TexCache.farTree.tex.dispose();
+      const tex = new THREE.DataTexture(px, S, S, THREE.RGBAFormat);
+      tex.colorSpace = THREE.SRGBColorSpace; tex.generateMipmaps = true; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.magFilter = THREE.LinearFilter; tex.needsUpdate = true;
+      return (TexCache.farTree = { health, low, tex, frame: [c.x, c.y, side], fruits: fd });
+    },
+  };
 }
 // 区画の空の色：昼の草原（meadow）を 1 として、光の色と明るさの比
 function treeTint(th) {
