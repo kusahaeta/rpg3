@@ -16,7 +16,7 @@ function smokeTex() {
   const blob = (x, y, r) => { const gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.85)'); gr.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, Math.PI * 2); g.fill(); };
   blob(64, 64, 46);
   for (let i = 0; i < 7; i++) { const a = i / 7 * Math.PI * 2; blob(64 + Math.cos(a) * 26, 64 + Math.sin(a) * 26, 26); }
-  return (TexCache.smoke = new THREE.CanvasTexture(c));
+  return (TexCache.smoke = new THREE.CanvasTexture(evenTint(c)));
 }
 // ためる技（type: 'charge'）のあとに撃つ大技。撃つ前に、ボスを足もとからあおる（bigWindup）
 const BIG_FOE_MOVES = new Set(Object.values(ENEMY_MOVES).filter(m => m.type === 'charge').map(m => ENEMY_MOVES[m.next]));

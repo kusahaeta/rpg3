@@ -587,6 +587,15 @@ function addStudioLights(scene, rimColor) {
 
 // ---------- 共通テクスチャ ----------
 const TexCache = {};
+// 一色で描いた、すけるグラデーションの絵（光・筋・もやなど）の色を、描いた色にそろえる（すけ具合はそのまま）。描きおえた canvas を返す。
+// iOS 27 の canvas は、グラデーションに色ごとの細かなゆらぎ（ディザ）をかける。ほとんどすけた画素では、WebGL へ送るときにすけ具合で割りもどすので、
+// そのゆらぎが桃・青・緑の大きな色のずれになる。絵を大きく広げて描くと、となりの画素とまざって色の点々に見えた（タイトルの樹のうしろの光、のろし台の火の光）
+function evenTint(c, rgb = [255, 255, 255]) {
+  const g = c.getContext('2d'), im = g.getImageData(0, 0, c.width, c.height), d = im.data;
+  for (let i = 0; i < d.length; i += 4) { d[i] = rgb[0]; d[i + 1] = rgb[1]; d[i + 2] = rgb[2]; }
+  g.putImageData(im, 0, 0);
+  return c;
+}
 function radialTex(inner, outer) {
   const k = 'rad' + inner + outer; if (TexCache[k]) return TexCache[k];
   const c = document.createElement('canvas'); c.width = c.height = 256;
@@ -603,7 +612,7 @@ function glowTex() {
   gr.addColorStop(0, 'rgba(255,255,255,1)'); gr.addColorStop(0.2, 'rgba(255,255,255,.7)');
   gr.addColorStop(0.5, 'rgba(255,255,255,.18)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
   g.fillStyle = gr; g.fillRect(0, 0, 128, 128);
-  return (TexCache.glow = new THREE.CanvasTexture(c));
+  return (TexCache.glow = new THREE.CanvasTexture(evenTint(c)));
 }
 function streakTex() {
   if (TexCache.streak) return TexCache.streak;
@@ -614,7 +623,7 @@ function streakTex() {
   const v = g.createLinearGradient(0, 0, 0, 64);
   v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(0.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
   g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, 256, 64);
-  return (TexCache.streak = new THREE.CanvasTexture(c));
+  return (TexCache.streak = new THREE.CanvasTexture(evenTint(c)));
 }
 // きらりの十字の一本（streakTex と同じ形で、いちばん明るいところを真ん中に。十字の交わりが光の中心にくる）
 function flareTex() {
@@ -626,7 +635,7 @@ function flareTex() {
   const v = g.createLinearGradient(0, 0, 0, 64);
   v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(0.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
   g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, 256, 64);
-  return (TexCache.flare = new THREE.CanvasTexture(c));
+  return (TexCache.flare = new THREE.CanvasTexture(evenTint(c)));
 }
 
 // 雪の結晶の魔法陣（白、アルファ付き）
