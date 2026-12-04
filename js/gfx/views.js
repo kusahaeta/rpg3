@@ -246,6 +246,10 @@ class TitleView extends BaseView {
     key.position.set(9, 6.5, -14); key.color.set('#ffb478'); key.intensity = 2.3;
     if (lights[1]) { lights[1].color.set('#b8b8ff'); lights[1].intensity = 1.2; }
     if (hemi) { hemi.color.set('#d0c0f0'); hemi.groundColor.set('#7a5a40'); hemi.intensity = 1.25; }
+    // 明るさ 0 の点光源（見た目は変わらない）。点光源の数はシェーダーの鍵に入り、光を使わない材質や輪郭線まで別のシェーダーになる。
+    //   第一章の最初の舞台（ぽかぽか村）の点光源は 1 つ。数をそろえると、猫・輪郭線など 14 本がタイトルで作ったシェーダーの使い回しになり、
+    //   はじめて遊ぶときのタップ → 第一章で作るのが 32 本 → 18 本に減る（そのぶん画面が止まる時間が短くなる）
+    const pl = new THREE.PointLight('#000000', 0, 0.01); pl.position.set(0, -100, 0); this.scene.add(pl);
     // 感情の実は、第八章で樹がよみがえってから（ほかの場所の樹と同じ。それまで実は実らない）
     // 実は、カメラが下りきったあとの画（update の camPos・camLook）で見えるところに散らす
     const TS = 1.4, TP = V3(8, -8, -150), cam = this.camera.clone();

@@ -129,7 +129,10 @@ const GFX = {
     r.toneMapping = THREE.ACESFilmicToneMapping;
     r.toneMappingExposure = 1.0;
     r.shadowMap.enabled = true;
-    r.shadowMap.type = THREE.PCFSoftShadowMap;
+    // 影は PCF（PCFSoft は three からなくなり、最初に影を描くときに黙って PCF に置きかわる）。
+    //   PCFSoft のままだと、先にまとめて作るシェーダー（precompile）が置きかわる前の影の種類で作られ、
+    //   最初のコマで全部作り直していた（タイトルで約 20 本。iPhone の初回で 7〜8 秒 → 直して 4 秒ほど）
+    r.shadowMap.type = THREE.PCFShadowMap;
     // シェーダーのエラーを調べると、シェーダーができあがるまで 1 本ずつ待つことになり、場面の最初の描画が遅くなる（非力なスマホで 3〜4 割）。?debug のときだけ調べる
     r.debug.checkShaderErrors = typeof Debug !== 'undefined' && Debug.on;
     this.renderer = r; this.canvas = canvas;
