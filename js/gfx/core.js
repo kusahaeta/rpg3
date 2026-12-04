@@ -108,7 +108,8 @@ const GFX = {
           this.nextFrame = now - this.nextFrame > iv ? now + iv : this.nextFrame + iv;
         }
         this.watchFps(now);
-        this.lastFrame = now; this.diag.frames++; this.frame();
+        this.lastFrame = now; this.diag.frames++;
+        try { this.frame(); } finally { this.runWaiters(); }
         this.syncCssAnims(now);
       };
       requestAnimationFrame(tick);
@@ -274,8 +275,17 @@ const GFX = {
     this.grade.uniforms.desat.value = 0;
     this.grade.uniforms.aberr.value = 0;
     this.grade.uniforms.tint.value.setRGB(1, 1, 1);
-    if (view) this.applyView(view);
+    if (view) { this.applyView(view); this.precompile(view); }
     this.canvas.style.opacity = view ? 1 : 0;
+  },
+  // 新しい画面のシェーダーを、最初に描く前にまとめて作らせる。描くときに 1 本ずつ作って待つと、はじめて遊ぶとき
+  // （シェーダーがまだ覚えられていない）に長く止まる：タイトル → 第一章で 30 本・4.7 秒。まとめて頼むと、ブラウザが並べて作るので 1.6 秒。
+  // 場面は画面の外の入れ物（composer）に描くので、同じように入れ物を向けて作らせる（向けないとトーンマッピングがちがう、別のシェーダーになる）
+  precompile(view) {
+    const r = this.renderer, rt = r.getRenderTarget();
+    try { r.setRenderTarget(this.composer.readBuffer); r.compile(view.scene, view.camera); }
+    catch (e) { console.warn('シェーダーを先に作れませんでした', e); }
+    finally { r.setRenderTarget(rt); }
   },
   applyView(view) {
     // 軽量の画質は、最初に描く前に合わせる（あとで差しかえると、シェーダーを二度作ることになる）
@@ -285,6 +295,15 @@ const GFX = {
     this.bloom.strength = view.bloomStrength ?? 0.4;
     this.bloom.threshold = view.bloomThreshold ?? 1.6;
     this.renderer.toneMappingExposure = view.exposure ?? 1.0;
+  },
+
+  // n コマ描き終えたら fn を呼ぶ。画面を切りかえた最初のコマはシェーダーを作るので重く、はじめて遊ぶときは数秒止まる。それを待つのに使う
+  waiters: [],
+  afterFrames(n, fn) { if (this.ok) this.waiters.push({ n, fn }); else fn(); },
+  runWaiters() {
+    if (!this.waiters.length) return;
+    const ws = this.waiters; this.waiters = [];
+    ws.forEach(w => { if (--w.n > 0) this.waiters.push(w); else w.fn(); });
   },
 
   // 同じキーのビューなら再利用する
