@@ -172,7 +172,9 @@ const CHARS = {
         const r = await B.aoe(s, 2.3, 20, 'ult', { heavy: true });
         B.aliveEnemies().forEach(e => B.dot(s, e, { type: 'burn', mult: 0.4, turns: 2, chance: 1 }));
         return r;
-      } },
+      },
+      // 第七章で失敗を受け入れると本物の大技の演出に（それまでは、ふつうの必殺技の動き）
+      get anim() { return flag('shiroGrow') ? 'tensaiMeteor' : null; } },
     // 第七章で失敗を受け入れると、とくせいに力が加わる
     talent: { name: 'プライド',
       get desc() { return Tx('敵を倒すと与ダメージ+10%（最大3層）。') + (flag('shiroGrow') ? Tx('魔法の失敗が「成功のもと」になり追撃する。') : ''); },

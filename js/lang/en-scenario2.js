@@ -449,7 +449,7 @@ Object.assign(EN, {
   '……わたし、ちっちゃいころ、魔法を失敗して、ユキって子の手をはなしちゃった。それから、ずっと、失敗するのが怖かった。だから、天才のふりをしてた。': '...When I was little, my magic failed, and I let go of a girl named Yuki\'s hand. Ever since, I\'ve been scared of failing. That\'s why I pretended to be a genius.',
   'でも、今日は失敗しても、だれもいなくならなかった。「失敗した」って言えたら、クロが支えてくれて、ミケがつかんでくれた。': 'But today, even though I failed, nobody disappeared. Once I said "I failed," Kuro held me up, and Mike grabbed on.',
   '失敗しても、やり直せばいいのよ。……みんながいれば、何度でも。': 'If you fail, you just try again. ...With everyone here, as many times as it takes.',
-  'シロは失敗を受け入れた！（魔法が失敗しても「失敗は成功のもと」で追撃が出るようになった）': 'Shiro accepted failure! (Even when her magic fails, "Failure is the mother of success" now triggers a follow-up attack.)',
+  'シロは失敗を受け入れた！（魔法が失敗しても「失敗は成功のもと」で追撃が出るようになった。必殺技「ちょう天才メテオ」が本物になった）': 'Shiro accepted failure! (Even when her magic fails, "Failure is the mother of success" now triggers a follow-up attack. Her ultimate, Super Genius Meteor, became the real thing.)',
   '……ああ。……いい失敗だった。': '...Yeah. ...That was a good failure.',
   '……ふん。闇をおさえるくらい、たやすいことよ。……余とて、せっかくできた遊び相手を、手放す気はない。': '...Hmph. Holding back a little darkness is child\'s play. ...We, too, have no intention of letting go of the playmate We finally found.',
   '……みんな……。': '...everyone...',
