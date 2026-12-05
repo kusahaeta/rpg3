@@ -79,6 +79,8 @@ class Battle {
       return u;
     });
     this.build();
+    // 戦闘のチュートリアル（js/tutorial.js。ほしふる森の入口の戦いを、はじめて戦うとき）
+    this.tut = opts.tutorial ? BattleTutorial.make(this) : null;
   }
 
   applyModStats(u, field) {
@@ -448,6 +450,7 @@ class Battle {
         await wait(700);
         await this.spawnWave();
         await wait(600);
+        if (this.tut) await this.tut.wave(this.waveIdx);
         return false;
       }
       await this.finish(true); return true;
@@ -541,7 +544,9 @@ class Battle {
       const ulted = await this.processUlts();
       if (this.battleBlocked() || !u.alive) break;
       if (ulted && this.v) this.v.onTurn(u);
+      if (this.tut && !Game.auto) await this.tut.ally(u);
       const choice = Game.auto ? await this.aiChoice(u) : await this.awaitChoice(u);
+      if (this.tut) this.tut.chose(choice);
       if (choice.kind === 'ult' || choice.kind === 'combo') continue;
       if (this.battleBlocked() || !u.alive) break;
       if (choice.kind === 'item') await this.useItem(u, choice.item, choice.target);
@@ -582,6 +587,7 @@ class Battle {
   }
   async useItem(u, id, t) {
     const it = ITEMS[id];
+    if (this.tut) this.tut.used('item');
     if (!it.key) { Save.data.items[id] = Math.max(0, itemCount(id) - 1); Save.save(); }
     this.announce('どうぐ', `${it.icon} ${it.name}`, u.color);
     if (this.v) {
@@ -628,6 +634,7 @@ class Battle {
   }
   requestCombo(id) {
     if (this.over || this.bond < 100 || this.comboQueue.length) return;
+    if (this.tut && !this.tut.allow('combo')) return;
     const list = this.combos(); if (!list.length) return;
     const menu = this.$('.combo-menu');
     if (!id && list.length > 1) {
@@ -741,6 +748,7 @@ class Battle {
   }
 
   requestUlt(i) {
+    if (this.tut && !this.tut.allow('ult')) return;
     const u = this.allies[i];
     if (this.input && this.input.mode === 'ult' && this.input.unit === u) { this.confirm(); return; }   // 構えている子をもう一度押すと発動
     if (!u || !u.alive || this.over || u.energy < u.energyMax || this.ultQueue.includes(u)) return;
@@ -803,6 +811,7 @@ class Battle {
   }
 
   async castUlt(u, target, posed) {
+    if (this.tut) this.tut.used('ult');
     u.energy = 0; this.updateUnit(u); this.renderOrder();
     await this.cutin(u, posed);
     this.announce('必殺技', u.def.ult.name, this.abColor(u, u.def.ult));
@@ -866,6 +875,7 @@ class Battle {
   selectAbility(kind) {
     const inp = this.input;
     if (!inp || inp.mode !== 'turn') return;
+    if (this.tut && !this.tut.allow(kind)) return;
     if (kind === 'item') { this.selectItem(); return; }
     if (inp.sel === kind) { this.confirm(); return; }
     if (kind === 'skill' && this.sp < 1) { this.flashSp(); return; }
@@ -922,6 +932,7 @@ class Battle {
 
   confirm() {
     const inp = this.input; if (!inp) return;
+    if (this.tut && !this.tut.allow(inp.mode === 'ult' ? 'ult' : inp.sel)) return;
     const ab = this.abilityOf(inp);
     if (inp.mode === 'turn' && inp.sel === 'skill' && this.sp < 1) { this.flashSp(); return; }
     if (inp.mode === 'turn' && inp.sel === 'item' && !inp.item) return;
@@ -968,6 +979,7 @@ class Battle {
     panel.classList.toggle('ultmode', !!inp && inp.mode === 'ult');
     this.renderSp();
     this.renderItemMenu();
+    if (this.tut) this.tut.render();
     if (!inp) return;
     const ab = this.abilityOf(inp), u = inp.unit;
     // 色は使う .ab-info にだけ置く（パネルごと書きかえると、transition のある SP の宝石やボタンのぶん Safari がメモリを手放さない）
@@ -999,6 +1011,7 @@ class Battle {
     const k = e.key.toLowerCase();
     if (this.over) return;
     if (this.paused) { if (k === 'escape') this.togglePause(); return; }
+    if (this.tut && this.tut.key(k, e)) return;
     if (k === 'q') this.selectAbility('basic');
     else if (k === 'r') this.selectAbility('item');
     else if (k === 'c') this.requestCombo();
@@ -1015,6 +1028,7 @@ class Battle {
   toggleAuto() {
     Game.auto = !Game.auto; Save.data.auto = Game.auto; Save.save();
     this.syncCtrl();
+    if (Game.auto && this.tut) this.tut.end();
     if (Game.auto && this.input) {
       const inp = this.input; this.input = null; this.renderInput();
       if (inp.mode === 'turn') { const c = this.aiPick(inp.unit); inp.resolve(c); }
@@ -1038,6 +1052,7 @@ class Battle {
       o.querySelector('[data-p=retreat]').onclick = () => {
         this.over = true; this.paused = false; Game.activeBattle = null;
         if (this.input) { this.input = null; }
+        if (this.tut) this.tut.end();
         this.opts.onExit({ win: false, retreat: true, team: this.teamState() }, 'back');
       };
     } else o.classList.add('hidden');
@@ -1244,6 +1259,7 @@ class Battle {
   async doBreak(src, t, elem) {
     t.broken = true;
     this.addBond(15);
+    if (this.tut) this.tut.note('break', { t });
     const lvM = lvMult(src.level), tm = 0.5 + t.maxTough / 120, be = 1 + src.stat('be');
     const col = ELEMENTS[elem].color;
     Sfx.brk(); this.shake(true);
@@ -1487,6 +1503,7 @@ class Battle {
 
   // ---------------- 敵ターン ----------------
   async enemyTurn(e) {
+    if (this.tut) await this.tut.enemy();
     if (e.broken) { e.broken = false; e.toughness = e.maxTough; this.float(e, '弱点ゲージ回復', 'info'); }
     e.buffs = e.buffs.filter(b => b.key !== 'imprison');
     this.updateUnit(e);
@@ -1611,6 +1628,7 @@ class Battle {
 
   async finish(win) {
     this.over = true;
+    if (this.tut) this.tut.end();
     this.input = null; this.renderInput();
     await wait(600);
     Game.activeBattle = null;

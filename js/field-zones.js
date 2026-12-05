@@ -6,6 +6,7 @@
 // ============================================================
 // exits: side = n/s/e/w（辺）、at = 辺に沿った位置、to = 行き先
 // town: 人が暮らす区画（敵が出ない）／ calm: 人は暮らしていないが、敵が出ない区画／ calmAfter: そのステージをクリアすると敵が出なくなる
+// foesAfter: そのステージをクリアするまで敵が出ない（物語の最初の戦い＝戦闘のチュートリアルより先に、フィールドで戦わないように）
 // mapName: ミャオニアの地図での名前（省略時は name）／ parent: ミャオニアの地図では、この区画にまとめる
 // dents: 床のくぼみ [{ at, r, depth, rim, w, top }]（地図のある区画だけ。半径 r の内側がすり鉢状に depth まで下がり、縁の幅 w が rim だけ盛り上がる。歩いて出入りできる）
 //   depth を負にすると、なだらかな丘（top：平らな頂上の半径）。木立（#）にかからないよう、半径 r + w の外に置く
@@ -154,7 +155,7 @@ const FIELD_ZONES = {
     notes: [{ at: [-2.5, -3.5], mark: 1.3, when: 'scene:c1_03', title: '友情の実のかけら', text: 'えぐれた地面に、流れ星に見えた実のかけらが残っている。ほんのりあたたかく、かすかに光っている。' }],
     map2d: [610, 380] },
 
-  forest_in: { ci: 0, name: 'ほしふる森・入口', bgm: 'forest', mapName: 'ほしふる森', w: 60, d: 72, stage: '1-1', arenas: [[-2, -18, 0]], build: 'forest', bg: 'forest', groups: 5, chests: 3, crystals: 3,
+  forest_in: { ci: 0, name: 'ほしふる森・入口', bgm: 'forest', mapName: 'ほしふる森', w: 60, d: 72, stage: '1-1', arenas: [[-2, -18, 0]], build: 'forest', bg: 'forest', groups: 5, chests: 3, crystals: 3, foesAfter: '1-1',
     world: true, arch: 'woods', chestAt: [[-25, -29], [-25, 7], [23, 25]],
     // 村から北の端へ入ると、北の広場（戦い。ねこ地蔵は広場の北のくぼみ）→ 小川の橋 → 南の広場 → 南の端から奥へ。西の小さな広場・北西の茂み・南東の高台は行き止まり
     map: [
