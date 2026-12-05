@@ -53,6 +53,9 @@ function frostTex() {
   }
   return (TexCache.frost = new THREE.CanvasTexture(evenTint(c)));
 }
+// 空に出す月の描く順：景色の半透明（土の道の塗り・滝の幕など、〜5）よりあと、キャラにつくシールドの泡・氷（OVER_PAINT）と技の光（9〜）より先。
+//   月は skyPin でキャラクターのすぐうしろの深さに寄せるので、順番で、ほかの光やシールドを月の手前に出す
+const SKY_ORDER = OVER_PAINT - 0.5;
 // 月（色つき、アルファ付き）：左上が明るい円に、うすい影の模様
 function moonTex() {
   if (TexCache.moon) return TexCache.moon;
@@ -968,7 +971,7 @@ const MOVES = {
       this.glare(e);   // 仲間は attackEnd の wide で戻る
     },
   },
-  // 満月：夜空に満月がのぼる。クロは月を背に跳びあがって刀で円をえがき、敵のみんなへ三日月の刃が降りそそぐ
+  // 満月：夜空に満月がのぼる。クロは月を背に跳びあがって刀で円をえがき、敵のみんなへ三日月の刃が降りそそぐ（月は跳びあがる画だけ。敵がわの画には出さない）
   fullMoon: {
     async attack(e, ts, c) {
       const m = e.model, h = e.home, cen = this.enemyCenter();
@@ -977,7 +980,7 @@ const MOVES = {
       // 横の低いところから見上げる。月はクロのうしろ
       const cam = V3(h.x + 3.6, 0.5, h.z - 1.0), top = V3(h.x, 3.0, h.z - 1.4);
       this.setCam(cam, V3(h.x, 1.0, h.z - 0.8), { snap: true });
-      this.moonDisc(top.clone().add(top.clone().sub(cam).normalize().multiplyScalar(14)).add(V3(0, 1.5, 0)), 2.6, 2.0);
+      const moon = this.moonDisc(top.clone().add(top.clone().sub(cam).normalize().multiplyScalar(14)).add(V3(0, 1.5, 0)), 2.6, 2.0);
       await this.tweenPose(m, POSES.slam, 0.15);
       this.lastAttack.moved = true;
       this.tweenPose(m, POSES.jump, 0.1);
@@ -995,10 +998,9 @@ const MOVES = {
       await this.sweep(m, POSES.strike2, 0.12, c.col, { n: 4 });
       await this.sweep(m, POSES.strike, 0.12, c.col, { n: 4 });
       await GFX.delay(0.2);
-      // 敵がわへ切りかえ：三日月の刃が、月の光といっしょに降りそそぐ（クロはそのあいだに着地）
-      m.group.visible = false;
+      // 敵がわへ切りかえ：三日月の刃が降りそそぐ（クロはそのあいだに着地）。月はここで消す
+      m.group.visible = false; moon.visible = false;
       this.setCam(V3(cen.x + 1.2, 2.4, cen.z + 7.6), V3(cen.x, 1.4, cen.z), { snap: true });
-      this.moonDisc(V3(cen.x - 4, 4.2, cen.z - 13), 1.3, 1.4);
       const drops = [];
       ts.forEach((t, i) => {
         const p = this.hitPoint(t.u);
@@ -3457,39 +3459,75 @@ Object.assign(BattleView.prototype, {
     const U = GFX.grade.uniforms, a = U.tint.value.clone();
     return GFX.tween(dur, t => U.tint.value.setRGB(lerp(a.r, 1 - (1 - col[0]) * k, t), lerp(a.g, 1 - (1 - col[1]) * k, t), lerp(a.b, 1 - (1 - col[2]) * k, t)), Ease.inOut, true);
   },
-  // 月：カメラに向いた白い円と、まわりのにじみ（life 秒で、ふわっとあらわれて消える）
+  // 空に出す物（月）を、景色にはかくれず、キャラクターにはかくれる深さに描く。
+  //   遠く（far）にそのまま置くと、戦場のまわりの木の枝や崖のかげに入る。奥行きを見ずに描くと、月を背にしたクロに重なる。
+  //   そこで、カメラから far へ向かう線の上を手前へ寄せ、寄せたぶん小さくする（画面での位置と大きさは far に置いたときと同じで、深さだけが変わる）。
+  //   寄せる先は、画面で月に重なっているキャラクターのすぐうしろ（重ならなければ、カメラから near）。o の中身は far に置く大きさで作り、カメラに向ける。
+  //   カメラが決まったあと（late）に毎コマ置きなおす。もどり値を呼ぶと止まる
+  skyPin(o, far, r, near = 2.5) {
+    const C = V3(), f = V3(), u = V3(), c = V3();
+    const late = () => {
+      const cam = this.camera; C.copy(cam.position); cam.getWorldDirection(f);
+      const dist = Math.max(1e-3, u.subVectors(far, C).length()); u.divideScalar(dist);
+      const cos = u.dot(f);
+      if (cos < 0.05) { o.position.copy(far); o.scale.setScalar(1); o.lookAt(C); return; }   // カメラのうしろ（画の外）
+      const reach = Math.atan(r * 1.6 / dist);   // 月とまわりのにじみの、画面での広がり（カメラから見た角度）
+      let z = near;
+      for (const e of this.ents.values()) {
+        const m = e.model, g = m.group; if (!g.visible) continue;
+        const R = Math.max(m.radius, m.height * 0.6) + 0.15;
+        c.set(g.position.x, g.position.y + m.height * 0.5, g.position.z).sub(C);
+        const dc = c.length(), cz = c.dot(f);
+        if (cz <= 0 || dc < 1e-3) continue;
+        if (Math.acos(clamp(c.dot(u) / dc, -1, 1)) > reach + Math.asin(Math.min(1, R / dc))) continue;
+        z = Math.max(z, cz + R);
+      }
+      const d = Math.min(dist, (z + 0.3) / cos);
+      o.position.copy(C).addScaledVector(u, d); o.scale.setScalar(d / dist); o.lookAt(C);
+    };
+    late();
+    this.late.add(late);
+    return () => this.late.delete(late);
+  },
+  // 月：カメラに向いた白い円と、まわりのにじみ（life 秒で、ふわっとあらわれて消える）。木や崖にかくれない（skyPin）。もどり値の visible で途中で消せる
   moonDisc(p, r, life) {
-    const mat = new THREE.MeshBasicMaterial({ color: hdr('#fff8e4', 1.6), transparent: true, opacity: 0, depthWrite: false });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 48), mat); disc.position.copy(p); disc.renderOrder = 10;
-    const halo = this.fx.sprite(p, '#d8d0ff', r * 5, life, { k: 0.8, grow: 1.05 });
-    this.fx.add(disc, life, k => {
-      disc.lookAt(this.camera.position);
+    const g = new THREE.Group();
+    const mat = new THREE.MeshBasicMaterial({ color: hdr('#fff8e4', 1.6), transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 48), mat); disc.renderOrder = SKY_ORDER;
+    const hm = new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#d8d0ff', 0.8), blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const halo = new THREE.Sprite(hm); halo.renderOrder = SKY_ORDER + 0.1;
+    g.add(disc, halo);
+    const unpin = this.skyPin(g, p, r);
+    this.fx.add(g, life, k => {
       mat.opacity = Math.min(1, k * 5, (1 - k) * 4);
-      halo.material.opacity = mat.opacity * 0.7;
+      hm.opacity = mat.opacity * 0.7; halo.scale.setScalar(r * 5 * (1 + 0.05 * Ease.out(k)));
+      if (k >= 1) unpin();
     });
+    return g;
   },
   // 月影一閃の月：画を切りかえるたびに place で、カメラから見て決まった向き（right：横、up：上）の遠くへ置きなおす
-  //   （どの画にも、同じ月が出ているように見せる）。fade() で消える
+  //   （どの画にも、同じ月が出ているように見せる）。木や崖にかくれない（skyPin）。fade() で消える
   issenMoon(dist = 14, r = 1.15) {
-    const g = new THREE.Group();
+    const g = new THREE.Group(), far = V3();
     const mat = new THREE.MeshBasicMaterial({ map: moonTex(), color: hdr('#ffffff', 1.5), transparent: true, opacity: 0, depthWrite: false, fog: false });
-    const disc = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), mat); disc.renderOrder = 10;
+    const disc = new THREE.Mesh(new THREE.PlaneGeometry(r * 2, r * 2), mat); disc.renderOrder = SKY_ORDER + 0.1;
     const hm = new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#c8c0ff', 1.1), blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, fog: false });
-    const halo = new THREE.Sprite(hm); halo.scale.setScalar(r * 4.5); halo.renderOrder = 9;
+    const halo = new THREE.Sprite(hm); halo.scale.setScalar(r * 4.5); halo.renderOrder = SKY_ORDER;
     g.add(halo, disc);
     let op = 0, want = 1;
     const ctl = {
       place(pos, look, right, up) {
         const f = V3().subVectors(look, pos).normalize(), rt = V3().crossVectors(f, V3(0, 1, 0)).normalize(), u = V3().crossVectors(rt, f);
-        g.position.copy(pos).addScaledVector(f.addScaledVector(rt, right).addScaledVector(u, up).normalize(), dist);
+        far.copy(pos).addScaledVector(f.addScaledVector(rt, right).addScaledVector(u, up).normalize(), dist);
       },
       fade() { want = 0; },
     };
+    const unpin = this.skyPin(g, far, r);
     this.fx.add(g, 30, (k, o, dt) => {
       op = want ? Math.min(1, op + dt * 3) : Math.max(0, op - dt * 2);
-      disc.lookAt(this.camera.position);
       mat.opacity = op; hm.opacity = op * 0.7;
-      if (!want && op <= 0) this.fx.items.find(it => it.obj === o).life = 0;
+      if (k >= 1) unpin();
+      else if (!want && op <= 0) this.fx.items.find(it => it.obj === o).life = 0;
     });
     return ctl;
   },
