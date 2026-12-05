@@ -18,6 +18,11 @@ const TWIN = '#d8e4ff';   // 双子の小太刀の刃の光
 // 月影一閃のポーズ：刀をうしろへ流して駆けぬける・刀を左の腰へおさめる（居合の構えより腰が高い）
 const ISSEN_RUN = { hipsY: -0.14, lean: 0.5, twist: -0.3, headX: -0.1, armRx: -0.4, armRz: -1.4, elbowR: 0, armLx: 0.5, armLz: 0.3, elbowL: -0.8, legLx: -1.0, kneeL: 0.9, legRx: 0.7, kneeR: 1.0 };
 const ISSEN_NOTO = { ...POSES.iai, hipsY: -0.08, lean: 0.12, twist: 0.1, headX: 0.15, headY: 0.2, armRz: 0.6, legLx: -0.4, kneeL: 0.35, legRx: 0.3, kneeR: 0.35 };
+// 影分身のポーズ：腰を落とし、二本の小太刀を左右へ翼のように広げる構え・二本をうしろへ流して駆けぬける（刀の向きは swordAim で）
+const KAGE_WING = { hipsY: -0.2, lean: 0.3, headX: -0.15, armRx: -0.4, armRz: -1.0, elbowR: -0.3, armLx: -0.4, armLz: 1.0, elbowL: -0.3, legLx: -0.8, kneeL: 1.0, legRx: 0.6, kneeR: 0.9 };
+const KAGE_RUN = { hipsY: -0.14, lean: 0.55, headX: -0.1, armRx: 0.5, armRz: -0.6, elbowR: -0.2, armLx: 0.5, armLz: 0.6, elbowL: -0.2, legLx: -1.0, kneeL: 0.9, legRx: 0.7, kneeR: 1.0 };
+const KAGE = '#9a80ff';
+const KAGE_REACH = 0.85;   // 跳び斬りの、敵の体のはしから先へ抜ける長さ（m）   // 影分身の太刀すじ
 // つぶれる演出の元の形：つぶれているあいだに次が当たっても、最初につぶれる前の形を返す
 // （つぶれた途中の形を覚えて戻すと、連続で当たるたびに背が縮んで横に広がっていく）
 // 演出が終わったら squashEnd。最後のひとつが終わったときだけ元の形に戻す
@@ -1668,31 +1673,66 @@ const MOVES = {
       if (m.face) GFX.delay(0.5).then(() => { if (m.face.expr === 'smug') m.face.set(was || 'neutral'); });
     },
   },
-  // 影分身：印を結ぶように刀を立てると、影の分身が左右へ散る。1 発目は本人と分身がはさんで斬り、2 発目からは分身が敵のまわりにあらわれて斬る
+  // 影分身：腰を落として二本の小太刀を広げると、足もとの影から分身が立ちあがり、五人のクロが並ぶ。
+  //   みんな消えると、本人が左右から敵を跳び斬りぬけては着地して構え、そのあいだも四人の分身がてんでに敵を斬りぬけつづける
   shadow: {
     async attack(e, ts, c) {
-      const t = ts[0], m = e.model, h = e.home;
-      this.focus(e); this.face(e, t.home);
-      this.setCam(V3(h.x + 0.5, 0.95, h.z - 2.7), V3(h.x, 0.8, h.z), { snap: true });
-      await this.tweenPose(m, POSES.swordUp, 0.2);
+      const t = ts[0], m = e.model, h = e.home, at = (x, y, z) => V3(h.x + x, y, h.z + z);
+      const f = V3(Math.sin(m.group.rotation.y), 0, Math.cos(m.group.rotation.y));
+      this.focus(e); this.fit = null;
+      this.hitGlow = 0.35;   // 八回の命中の光で、分身と太刀すじがかくれないように（attackEnd で戻る）
+      this.dim(1, 0.4, [0.62, 0.56, 0.82]);
+      // ① 構え：前の低いところから。足もとに影が広がり、刀を左右へ
+      const c0 = at(0.75, 0.5, -1.75), l0 = at(0, 0.62, 0);
+      this.cut(c0, l0, { fov: 38 });
+      if (m.face) m.face.set('serious');
+      const K = this.kage = { crew: this.shadowCrew(e, 4), n: 0, aims: [this.swordAim(m), this.swordAim(m, m.extras.offhand)] };
+      this.kageWing(m, K.aims, f, 0.25);
+      this.weaponGrow(m, 1.5, 0.25);
+      this.shadowPool(h, 1.3, 1.4);
+      this.every(0.9, 30, () => this.p.emit(at((Math.random() - 0.5) * 1.6, 0.05, (Math.random() - 0.5) * 1.0), V3(0, 0.6 + Math.random() * 0.5, 0), hdr(KURO_SHADOW, 2), { life: 0.7, size: 0.09, drag: 0.5 }));
+      Sfx.tone(110, 0.6, 'sawtooth', 0.04, -40);
+      await GFX.delay(0.4);
+      for (const k of [-1, 1]) this.glint(m.eyePos(k), '#ffd24a', 0.07);
+      Sfx.tone(1800, 0.15, 'triangle', 0.04, 400);
+      await GFX.delay(0.2);
+      // ② 分身：影から四人が立ちあがって、左右へすべり出る。カメラは引いて、五人の列をななめから
       Sfx.warp();
-      this.p.burst(h.clone().add(V3(0, 0.3, 0)), hdr(KURO_SHADOW, 2), 30, { speed: 3, up: 0.5, life: 0.6, size: 0.16, drag: 3 });
-      for (const [vx, d] of [[-1, 0], [1, 0], [-2, 0.08], [2, 0.08]]) GFX.delay(d).then(() => this.afterimage(e, { life: 0.55, op: 0.75, v: V3(vx * 2.4, 0, 0) }));
-      await GFX.delay(0.45);
-      this.unfocus();
-      const dest = this.meleeSpot(t, 0.7);
-      this.closeCam(dest);
-      const a = 1.1, r = t.model.radius + 0.7, side = t.home.clone().add(V3(Math.sin(a) * r, 0, Math.cos(a) * r));
-      await this.dashTo(e, dest, { pose: POSES.windup, dur: 0.2, hop: 0.35 });
-      this.face(e, t.home);
-      this.shadowStrike(e, t, side, c.col);
-      await this.tweenPose(m, POSES.strike, 0.07);
-      this.fx.slash(this.hitPoint(t.u), c.col, { cam: this.camera, size: 2.6 });
+      const left = V3(f.z, 0, -f.x), slots = [-0.95, 0.95, -1.9, 1.9];
+      K.crew.forEach((cl, i) => GFX.delay(i < 2 ? 0 : 0.08).then(() => {
+        const to = h.clone().addScaledVector(left, slots[i]);
+        cl.place(h, m.group.rotation.y, KAGE_WING); this.kageWing(cl, cl.aims, f);
+        cl.fadeTo(0.92, 12);
+        GFX.tween(0.26, k => cl.group.position.lerpVectors(h, to, k), Ease.out);
+        this.every(0.26, 8, () => this.p.emit(cl.group.position.clone().add(V3(0, 0.35, 0)), V3(0, 0.3, 0), hdr(KURO_SHADOW, 2.2), { life: 0.45, size: 0.1, drag: 1 }));
+      }));
+      this.rail(0.5, c0, at(1.3, 0.62, -3.7), l0, at(-0.15, 0.55, 0), { ease: Ease.out, fov0: 38, fov1: 42 });
+      await GFX.delay(0.75);
+      // ③ 五人が同時に消える
+      Sfx.noise(0.3, 0.25, 4000); Sfx.swing();
+      for (const x of [m, ...K.crew]) { this.p.burst(x.group.position.clone().add(V3(0, 0.45, 0)), hdr(KURO_SHADOW, 2), 16, { speed: 2.4, life: 0.4, size: 0.13 }); }
+      K.crew.forEach(cl => cl.fadeTo(0, 30));
+      m.group.visible = false;
+      await GFX.delay(0.12);
+      // ④ 敵の前へ：カメラは列の手前の上から。本人の一撃ごとにダメージ、分身たちはばらばらに斬りまくる
+      const ents = this.b.aliveEnemies().map(u => this.ent(u)).filter(Boolean);
+      const xs = ents.map(x => x.home.x), front = Math.max(...ents.map(x => x.home.z + x.model.radius));
+      const cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+      const tall = Math.max(0, Math.max(...ents.map(x => this.hitPoint(x.u).y)) - 1.2);   // 背の高い敵は、引いて上を見る
+      //   はしの敵を斬りぬけて降りる所（列の外）まで画に入るよう引く
+      const reach = Math.max(...ents.map(x => Math.abs(x.home.x - cx) + x.model.radius + KAGE_REACH + 0.35));
+      const back = Math.max(3.4, reach / (Math.tan(24 * Math.PI / 180) * this.camera.aspect * 0.86)) + tall * 1.4;
+      this.cut(V3(cx + 0.5, 1.45 + tall * 0.5, front + back), V3(cx, 0.6 + tall * 0.6, front - 1.2), { fov: 48 });
+      K.me = this.kageSelf(e, K.aims);
+      const first = this.kageStrike(t);
+      this.kageSwarm(K);
+      await first;
+      this.kageEnd(e);
     },
     async hop(e, te, c) {
-      const a = (Math.random() - 0.5) * 2.4, r = te.model.radius + 0.7;
-      const p = te.home.clone().add(V3(Math.sin(a) * r, 0, Math.cos(a) * r));
-      await this.shadowStrike(e, te, p, c.col);
+      const K = this.kage;
+      if (!K) { this.fx.slash(this.hitPoint(te.u), c.col, { cam: this.camera, size: 2.4 }); return; }
+      await this.kageStrike(te);
     },
   },
   // びっくり箱：笏から箱が跳んでいき、敵の前でぽんっと開く
@@ -2610,9 +2650,9 @@ Object.assign(BattleView.prototype, {
   },
   // 右手の剣を ctl.dir へ向ける：持ち手の根もと（extras.hold）を回すので、2頭身で腕が上がらなくても剣は思った向きを向く。
   //   体の骨を動かしたあと（view.late）に置くので、振っているあいだもずれない。ctl.aim：1 でぴったり、0 で元の持ち方。
-  //   ctl.release(dur) で元の持ち方へ戻して外す（ctl.stop() ですぐ外す）
-  swordAim(m) {
-    const hold = m.extras.hold, q0 = hold.quaternion.clone(), Y = V3(0, 1, 0), pq = new THREE.Quaternion(), wq = new THREE.Quaternion();
+  //   ctl.release(dur) で元の持ち方へ戻して外す（ctl.stop() ですぐ外す）。hold：左手の刀（extras.offhand）など、刃が +Y を向く持ち手
+  swordAim(m, hold = m.extras.hold) {
+    const q0 = hold.quaternion.clone(), Y = V3(0, 1, 0), pq = new THREE.Quaternion(), wq = new THREE.Quaternion();
     m.group.updateMatrixWorld(true);
     const late = () => {
       m.group.updateMatrixWorld(true);
@@ -2622,7 +2662,7 @@ Object.assign(BattleView.prototype, {
       hold.quaternion.copy(pq.clone().invert().multiply(want)).slerp(q0, 1 - ctl.aim);
       hold.updateMatrixWorld(true);
     };
-    const ctl = { dir: m.tipPos().sub(m.handPos()).normalize(), aim: 1,   // はじめは今の構えのまま
+    const ctl = { dir: hold === m.extras.hold ? m.tipPos().sub(m.handPos()).normalize() : Y.clone().applyQuaternion(hold.getWorldQuaternion(wq)), aim: 1,   // はじめは今の構えのまま
       release: (d = 0.2) => GFX.tween(d, k => { ctl.aim = Math.min(ctl.aim, 1 - k); }).then(() => ctl.stop()),
       stop: () => { if (this.late.delete(late)) hold.quaternion.copy(q0); } };
     this.late.add(late);
@@ -2656,9 +2696,9 @@ Object.assign(BattleView.prototype, {
   },
   // 右手の武器を s 倍に（技のあいだだけ。終わったら 1 に戻す）
   weaponGrow(m, s, dur) {
-    const w = m.extras && m.extras.hold; if (!w) return Promise.resolve();
-    const s0 = w.scale.x;
-    return GFX.tween(dur, k => w.scale.setScalar(lerp(s0, s, k)), s > s0 ? Ease.back : Ease.inOut);
+    const ws = m.extras ? [m.extras.hold, m.extras.offhand].filter(Boolean) : []; if (!ws.length) return Promise.resolve();   // 二刀なら左手の刀も
+    const s0 = ws[0].scale.x;
+    return GFX.tween(dur, k => ws.forEach(w => w.scale.setScalar(lerp(s0, s, k))), s > s0 ? Ease.back : Ease.inOut);
   },
   // 削りぶし：うすい花かつおが、ひらひら舞いおちる
   katsuoFlakes(p, n = 10, { speed = 2.2, size = 0.14 } = {}) {
@@ -2797,15 +2837,16 @@ Object.assign(BattleView.prototype, {
   },
   // ---------- クロの技の部品 ----------
   // 影の体：キャラのモデルを、むらさきがかった半透明の黒にしたもの（影分身・残像）
-  shadowBody(key) {
+  //   col・glow：体の色とにじむ光の色（影分身の分身は、顔が見えるよう明るめ）。depth：奥行きを書く（濃い分身で、体の奥の面が透けない）
+  shadowBody(key, { col = '#16122a', glow = '#4a3aa8', gk = 0.35, depth = false } = {}) {
     const cl = buildCharacter(key);
     cl.group.traverse(o => {
       if (!o.isMesh) return;
       if (o.userData.outline) { o.visible = false; return; }
       o.material = o.material.clone();
-      Object.assign(o.material, { transparent: true, opacity: 0, depthWrite: false });
-      if (o.material.color) o.material.color.set('#16122a');
-      if (o.material.emissive) { o.material.emissive.set('#4a3aa8'); o.material.emissiveIntensity = 0.35; }
+      Object.assign(o.material, { transparent: true, opacity: 0, depthWrite: depth });
+      if (o.material.color) o.material.color.set(col);
+      if (o.material.emissive) { o.material.emissive.set(glow); o.material.emissiveIntensity = gk; }
       o.castShadow = false;
     });
     cl.setOpacity = op => cl.group.traverse(x => { if (x.isMesh && !x.userData.outline) x.material.opacity = op; });
@@ -2821,6 +2862,158 @@ Object.assign(BattleView.prototype, {
       if (v) o.position.addScaledVector(v, dt * (1 - k));
       cl.setOpacity(op * (1 - k) * (1 - k));
     });
+  },
+  // 影分身の分身たち：影の体を n 体、技のあいだ使いまわす（一体ずつ組むと重い）。小太刀は本人と同じく大きめに。
+  //   cl.place(位置, 向き, ポーズ)・cl.fadeTo(濃さ, 速さ)・cl.aims（二本の刀の swordAim）。crew.dispose() でまとめて消す
+  shadowCrew(e, n) {
+    const crew = [];
+    for (let i = 0; i < n; i++) {
+      const cl = this.shadowBody(e.u.key, { col: '#7a6ad0', glow: '#3a2a98', gk: 0.3, depth: true });
+      let op = 0, to = 0, sp = 10;
+      for (const w of [cl.extras.hold, cl.extras.offhand]) if (w) w.scale.setScalar(1.5);
+      cl.setOpacity(0); cl.group.visible = false;
+      cl.place = (p, ry, pose) => { cl.group.position.copy(p); cl.group.rotation.y = ry; if (pose) cl.setPose(pose); };
+      cl.fadeTo = (o, speed = 10) => { to = o; sp = speed; };
+      cl.aims = [this.swordAim(cl), this.swordAim(cl, cl.extras.offhand)];
+      this.fx.add(cl.group, 1e6, (k, o, dt) => {
+        op += (to - op) * Math.min(1, dt * sp);
+        cl.setOpacity(op); o.visible = op > 0.01;
+        cl.update(dt, GFX.time);
+      });
+      crew.push(cl);
+    }
+    crew.dispose = () => crew.forEach(cl => {
+      cl.aims.forEach(a => a.stop());
+      const it = this.fx.items.find(x => x.obj === cl.group); if (it) it.life = 0;
+    });
+    return crew;
+  },
+  // 影分身の構え：ポーズをつけ、二本の小太刀を左右うしろ下へ広げる（f：向いている向き。dur 秒かけて）
+  kageWing(m, aims, f, dur = 0) {
+    const [dR, dL] = this.wingDirs(f);
+    if (!dur) { m.setPose(KAGE_WING); aims[0].dir.copy(dR); aims[1].dir.copy(dL); return Promise.resolve(); }
+    const a0 = aims[0].dir.clone(), b0 = aims[1].dir.clone();
+    this.tweenPose(m, KAGE_WING, dur);
+    return GFX.tween(dur, k => { aims[0].dir.copy(a0).lerp(dR, k).normalize(); aims[1].dir.copy(b0).lerp(dL, k).normalize(); }, Ease.out);
+  },
+  // 構えの二本の刀の向き（右手・左手）：左右うしろ下へ
+  wingDirs(f) {
+    const r = V3(-f.z, 0, f.x);   // 右
+    return [r.clone().addScaledVector(f, -0.6).setY(-0.35).normalize(), r.clone().negate().addScaledVector(f, -0.6).setY(-0.35).normalize()];
+  },
+  // 影分身の本人を、分身と同じ形（place・fadeTo・aims・tipPos）で kageDash へ渡す。
+  //   跳び斬りぬけたら land：前へすべりながら降り、半身でカメラへ振りむいて刀を広げ、次の一撃まで止まる。
+  //   次の place で、立っていたところに影を散らして消える。moving・rest は kageEnd が持ち場へ戻りはじめたかを見るため
+  kageSelf(e, aims) {
+    const m = e.model, me = { group: m.group, aims, tipPos: () => m.tipPos(), rest: V3(), moving: false, seq: 0 };
+    me.place = (p, ry, pose) => {
+      me.seq++;
+      if (m.group.visible) this.p.burst(m.group.position.clone().add(V3(0, 0.45, 0)), hdr(KURO_SHADOW, 2), 12, { speed: 1.8, life: 0.35, size: 0.12 });
+      m.group.visible = true; m.group.position.copy(p); m.group.rotation.y = ry;
+      if (pose) m.setPose(pose);
+      me.moving = true; this.lastAttack.moved = true;
+    };
+    me.fadeTo = () => {};
+    me.land = dir => {
+      const s = me.seq, p0 = m.group.position.clone(), from = { ...m.pose }, ry0 = m.group.rotation.y;
+      const toCam = this.camera.position.clone().sub(p0).setY(0).normalize();
+      const f = dir.clone().addScaledVector(toCam, 0.9).normalize(), [dR, dL] = this.wingDirs(f);
+      let da = Math.atan2(f.x, f.z) - ry0; da = Math.atan2(Math.sin(da), Math.cos(da));
+      const a0 = aims[0].dir.clone(), b0 = aims[1].dir.clone();
+      return GFX.tween(0.16, k => {
+        if (me.seq !== s) return;   // 着地のあいだに次の一撃
+        const ko = Ease.out(k);
+        m.group.position.copy(p0).addScaledVector(dir, 0.25 * ko); m.group.position.y = p0.y * (1 - Ease.in(k));
+        m.group.rotation.y = ry0 + da * ko;
+        for (const key of POSE_KEYS) m.pose[key] = lerp(from[key], KAGE_WING[key] || 0, ko);
+        aims[0].dir.copy(a0).lerp(dR, ko).normalize(); aims[1].dir.copy(b0).lerp(dL, ko).normalize();
+      }, Ease.linear).then(() => {
+        if (me.seq !== s) return;
+        me.rest.copy(m.group.position); me.moving = false;
+        this.p.burst(m.group.position.clone().add(V3(0, 0.05, 0)), hdr(KURO_SHADOW, 1.6), 8, { speed: 1.2, life: 0.3, size: 0.09, drag: 2 });
+      });
+    };
+    return me;
+  },
+  // 分身が te を斜めに跳び斬りぬける（ang：上から見た進む向き、rise：1 で下から上へ・-1 で上から下へ）。
+  //   刀はうしろへ流し、右手の切っ先から太刀すじの線を引く。体の真ん中を通るとき（ダメージのとき）に、画面の上での斬る向きで resolve
+  kageDash(cl, te, ang, rise, dur = 0.18) {
+    const dir = V3(Math.cos(ang), 0, Math.sin(ang)), r = te.model.radius + KAGE_REACH, hp = this.hitPoint(te.u);
+    const toCam = this.camera.position.clone().sub(hp).setY(0).normalize();
+    hp.addScaledVector(toCam, te.model.radius * 0.8 + 0.15);   // 敵の体の少し手前を通る（同じ奥行きだと、体の中にかくれる）
+    const d = dir.clone().setY(rise * Math.min(hp.y, 0.75) / r);   // 低いほうの端が地面になる傾き（背の高い敵へは、宙から宙へ。高く跳びすぎて画の上へ出ないよう）
+    const P = k => { const p = hp.clone().addScaledVector(d, r * (2 * k - 1)); p.y = Math.max(0, p.y - 0.45); return p; };   // 足もと（切っ先がほぼ hp を通る）
+    const back = dir.clone().negate(), rt = V3(-dir.z, 0, dir.x);
+    cl.place(P(0), Math.atan2(dir.x, dir.z), KAGE_RUN);
+    cl.aims[0].dir.copy(back).addScaledVector(rt, 0.3).setY(-0.1).normalize();
+    cl.aims[1].dir.copy(back).addScaledVector(rt, -0.3).setY(-0.1).normalize();
+    cl.fadeTo(0.9, 40);
+    this.p.burst(P(0).add(V3(0, 0.45, 0)), hdr(KURO_SHADOW, 2), 10, { speed: 1.6, life: 0.3, size: 0.11 });
+    let line = null;
+    const trace = () => { const tp = cl.tipPos(); if (!line) line = this.moonLine(tp, KAGE, { w: 0.05 }); line.to(tp); };
+    this.late.add(trace);
+    const ang2 = this.screenAngle(hp.clone().addScaledVector(d, -0.5), hp.clone().addScaledVector(d, 0.5));
+    return new Promise(res => {
+      let hit = false;
+      GFX.tween(dur, k => {
+        cl.group.position.copy(P(k));
+        if (!hit && k >= 0.5) { hit = true; res(ang2); }
+      }, Ease.linear).then(() => {
+        if (!hit) res(ang2);
+        this.late.delete(trace);
+        if (cl.land) cl.land(dir); else cl.fadeTo(0, 9);   // 本人は着地して構え、分身は消える
+        GFX.delay(0.08).then(() => line && line.end());   // 線が何本も重なって残らないよう、すぐ消しはじめる
+      });
+    });
+  },
+  // 影分身の本人の一撃：左右交互に（いま立っている側から）te を跳び斬りぬけ、斬る瞬間に resolve（そこでダメージ）
+  kageStrike(te) {
+    const K = this.kage, i = K.n++;
+    K.last = GFX.time;
+    const a = (i % 2 ? Math.PI : 0) + (Math.random() - 0.5) * 0.7;
+    return this.kageDash(K.me, te, a, i % 2 ? -1 : 1, 0.15 + Math.random() * 0.05).then(s => { this.kageCut(te, [s]); });
+  },
+  // 影分身の分身たち：本人の一撃とは別に、四人がてんでに好きな敵を跳び斬りぬけつづける（相手・向き・間合いはばらばら）。
+  //   本人の一撃（kageStrike）がしばらく来ないあいだ（連撃のあと）は出ない。kageEnd で終わる
+  kageSwarm(K) {
+    const run = async cl => {
+      await GFX.delay(0.03 + Math.random() * 0.25);
+      while (this.kage === K) {
+        if (GFX.time - K.last > 0.5) { await GFX.delay(0.1); continue; }
+        const foes = this.b.aliveEnemies().map(u => this.ent(u)).filter(Boolean);
+        if (!foes.length) break;
+        const te = foes[Math.floor(Math.random() * foes.length)];
+        const a = (Math.random() < 0.5 ? 0 : Math.PI) + (Math.random() - 0.5) * 1.0;
+        const s = await this.kageDash(cl, te, a, Math.random() < 0.5 ? 1 : -1, 0.15 + Math.random() * 0.07);
+        if (this.kage !== K) break;
+        this.kageCut(te, [s], 0.6);
+        await GFX.delay(0.25 + Math.random() * 0.3);   // 消えきってから次へ（薄く残ったまま飛ぶと、ぱっと移って見える）
+      }
+    };
+    K.crew.forEach(run);
+  },
+  // 斬りぬけた瞬間：斬る向きの斬撃と、むらさきの光の粒
+  kageCut(te, angs, k = 1) {   // k：分身の斬撃は、本人のより少し控えめに
+    const p = this.hitPoint(te.u);
+    for (const a of angs) this.fx.slash(p, KAGE, { cam: this.camera, size: 2.4 * (0.7 + 0.3 * k), angle: a, life: 0.32 });
+    this.p.burst(p, hdr(KAGE, 2.2), Math.round(14 * k), { speed: 2.6, life: 0.4, size: 0.06, drag: 3 });
+    this.squash(te, 0.12 * k);
+  },
+  // 影分身のあと：持ち場へ戻りはじめたら（attackEnd）、分身を消し、刀と画面の色を戻す。
+  //   カメラは引きの画へ切りかえる（本人のうしろのカメラからなめらかに引くと、仲間の頭の上を通る）
+  kageEnd(e) {
+    const K = this.kage, m = e.model, me = K.me, until = GFX.time + 30;
+    const stay = () => {
+      if (me.moving && GFX.time < until) return;   // 跳び斬りの最中・着地のあいだ
+      const moved = m.group.position.distanceTo(me.rest) >= 0.02;
+      if (!moved && GFX.time < until) return;
+      this.late.delete(stay);
+      me.seq++;
+      K.crew.dispose(); K.aims.forEach(a => a.release(0.2)); this.weaponGrow(m, 1, 0.2); this.dim(0, 0.4);
+      if (moved) { this.wide(); this.camera.position.copy(this.camPos); this.curLook.copy(this.camLook); }
+      if (this.kage === K) this.kage = null;
+    };
+    this.late.add(stay);
   },
   // 敵のまわりの立ち位置（a：正面からの角度）
   ringSpot(t, a, back = 0.7) {
@@ -3151,23 +3344,6 @@ Object.assign(BattleView.prototype, {
     for (let i = 0; i < 30; i++) this.p.emit(V3(at.x + (Math.random() - 0.5) * width, Math.random() * H, at.z), V3(0, 1, 0), hdr(col, 2.5), { life: 0.7, size: 0.08 });
   },
   // 影の分身：te のまわりの p にあらわれて斬り、消える
-  async shadowStrike(e, te, p, col) {
-    const cl = this.shadowBody(e.u.key);
-    cl.group.position.copy(p);
-    cl.group.rotation.y = Math.atan2(te.home.x - p.x, te.home.z - p.z);
-    cl.setPose(POSES.windup);
-    const life = 0.55, P0 = POSES.windup, P1 = POSES.strike;
-    let struck = false;
-    this.p.burst(p.clone().add(V3(0, 0.5, 0)), '#3a2a6a', 14, { speed: 2, life: 0.5, size: 0.14 });
-    await new Promise(res => this.fx.add(cl.group, life, (k, o, dt) => {
-      const s = k * life, f = clamp((s - 0.08) / 0.08, 0, 1);
-      for (const key of POSE_KEYS) cl.pose[key] = lerp(P0[key] || 0, P1[key] || 0, f);
-      cl.update(dt, GFX.time);
-      const op = s < 0.08 ? s / 0.08 : s > 0.3 ? 1 - (s - 0.3) / (life - 0.3) : 1;
-      cl.setOpacity(op * 0.85);
-      if (f >= 1 && !struck) { struck = true; this.fx.slash(this.hitPoint(te.u), col, { cam: this.camera, size: 2.4 }); res(); }
-    }));
-  },
   // びっくり箱：放物線で跳んでいき、敵の前でぽんっと開く
   async jackBox(e, te) {
     const cols = ['#ff6a8a', '#6ad8ff', '#ffd76a', '#8aff8a', '#c8a0ff'];
