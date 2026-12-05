@@ -220,7 +220,7 @@ function DialogueScreen(id, done, replay) {
       <div class="dl-skipbtns"><div role="button" class="btn gold" data-skip-yes>${Tx('スキップする')}</div><div role="button" class="btn" data-skip-no>${Tx('つづきを見る')}</div></div></div></div>
   </div>`);
   const queue = scene.lines.slice();
-  let typing = null, full = '', auto = false, autoTimer = null, waitingChoice = false, finished = false, currentChoice = null, holding = false, asking = false, locked = false, lockTimer = null;
+  let typing = null, full = '', auto = false, autoTimer = null, waitingChoice = false, finished = false, currentChoice = null, holding = false, asking = false, locked = false, lockTimer = null, begun = false;
   const nameEl = s.querySelector('.dl-name'), textEl = s.querySelector('.dl-text'), box = s.querySelector('.dl-box');
   const choicesEl = s.querySelector('.dl-choices'), portrait = s.querySelector('.dl-portrait');
   // 行の card: n で、ハンコ n 個の面会許可証を出す。card のない行で消える
@@ -297,6 +297,7 @@ function DialogueScreen(id, done, replay) {
   };
   const advance = () => {
     if (finished || waitingChoice || holding || asking || locked) return;
+    begun = true;
     if (typing) { clearInterval(typing); typing = null; textEl.textContent = full; if (v && v.lineDone) v.lineDone(); scheduleAuto(); return; }
     const l = queue.shift();
     if (!l) { finish(); return; }
@@ -364,7 +365,8 @@ function DialogueScreen(id, done, replay) {
       else if (waitingChoice && '123'.includes(k)) choose(+k - 1);
     },
   };
-  setTimeout(advance, v ? 600 : 100);
+  // 最初の行は、画面が出てから（タイトルからの白いとばりがはれてから）。それまでにタップで始まっていたら、そのまま
+  setTimeout(() => Veil.then(() => { if (!begun) advance(); }), v ? 600 : 100);
   return s;
 }
 document.addEventListener('keydown', e => { if (Game.activeDialog) Game.activeDialog.key(e); });

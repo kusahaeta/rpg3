@@ -797,14 +797,22 @@ html[lang=en] .t-name { margin-top: 20px; }
   animation: fadeIn .8s 2.1s ease backwards, tStart 2.6s 2.9s ease-in-out infinite; }
 .t-start i { width: 9px; height: 9px; background: #ffd98a; transform: rotate(45deg); box-shadow: 0 0 8px #ffc860; border-radius: 1px; }
 @keyframes tStart { 50% { opacity: .62; transform: scale(.97); } }
-.t-flash { position: absolute; inset: 0; pointer-events: none; background: radial-gradient(ellipse at 50% 45%, #fffaf0, #ffe8c8 70%); opacity: 0; }
 .title.leaving { cursor: default; }
 .title.leaving .t-logo { animation: tLogoGo .5s cubic-bezier(.5, 0, .8, .4) forwards; }
 @keyframes tLogoGo { 30% { transform: translateY(-14px) scale(1.04); } 100% { transform: translateY(-4px) scale(1.08); opacity: 0; } }
 .title.leaving .t-start { animation: tStartGo .35s ease forwards; }
 @keyframes tStartGo { 40% { transform: scale(1.08); background: rgba(255, 200, 140, .6); } 100% { transform: scale(1.12); opacity: 0; } }
-.title.leaving .t-flash { animation: tFlash .65s ease-in forwards; }
-@keyframes tFlash { to { opacity: .9; } }
+/* 白いとばり（Veil）：タップで白一色になり、次の画面を描けるまで残って（はじめて遊ぶときは数秒）、白からふわっと出す。
+   消えるまでは、タップを受けて捨てる（止まっているあいだのタップで、白の中の会話が先へ進まないように） */
+.veil { position: absolute; inset: 0; z-index: 70; background: radial-gradient(ellipse at 50% 45%, #fffaf0, #ffe8c8 70%); opacity: 0; animation: veilIn .6s ease-in forwards; }
+@keyframes veilIn { to { opacity: 1; } }
+/* 右下のミケの絵と Now Loading。動かさない（止まっているあいだに動きの途中で固まると、こわれたように見える）。
+   白がはれはじめたら先に消す（次の画面の会話の枠の上に、うっすら残らないように） */
+.vl-load { position: absolute; right: 46px; bottom: 36px; display: flex; align-items: center; gap: 16px; color: #9a6440; font-size: 22px; font-weight: 700; letter-spacing: .14em; transition: opacity .2s; }
+.veil.lift .vl-load { opacity: 0; }
+.vl-cat { width: 72px; height: 72px; border-radius: 50%; overflow: hidden; border: 3px solid #fffaf0; background: #fff6ea; box-shadow: 0 3px 12px rgba(170, 110, 60, .28); }
+.veil.lift { animation: veilOut .7s ease-out forwards; }
+@keyframes veilOut { from { opacity: 1; } to { opacity: 0; } }
 
 /* 探索のメニュー（おうちの画面にあった一覧も、ここにまとめる） */
 .ov-box.fm-box { width: 640px; padding: 22px 34px 16px; gap: 12px; }
