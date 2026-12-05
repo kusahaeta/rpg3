@@ -28,6 +28,7 @@ const Save = {
       bgm: true, bgmVol: 1, seVol: 1,   // オプション：BGM を鳴らすか・BGM と効果音の音量（0〜1）
       hp: {},             // HP の割合（にゃんこごと）。探索・物語の戦闘で引きつぐ（carried）
       energy: {},         // 必殺技ゲージ（にゃんこごと）。ないときは戦闘のはじめの量
+      tutorial: {},       // 見た戦闘のチュートリアルの説明（js/tutorial.js の TUT_IDS）
     };
   },
   // 古いセーブを今の台本に合わせる

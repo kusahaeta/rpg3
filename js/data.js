@@ -480,11 +480,12 @@ const ENEMIES = {
 //  bg：戦闘・探索の空と光（js/gfx/env.js の THEMES）
 //  guests：まだ仲間になっていない、または一行を離れている（STORY の away）が、物語でいっしょに戦う子（js/screens.js の battleTeam）
 //  foeLook：その戦いだけの敵の見た目（{ 敵の key: look }。魚の降ったイベントのあとのカラスは、魚をつかむ）
+//  tutorial：はじめて戦うとき、戦闘のチュートリアルを出す（js/tutorial.js。ほしふる森の入口の戦い）
 // ------------------------------------------------------------
 const CHAPTERS = [
   { id: 'c1', name: 'ぽかぽか村・ほしふる森', bg: 'meadow', desc: '流星が落ちた夜が明けて、ミケの冒険が始まる。',
     stages: [
-      { id: '1-1', name: 'ほしふる森の入口', lv: 1,  waves: [['slime', 'slime'], ['slime', 'kinoko', 'slime']] },
+      { id: '1-1', name: 'ほしふる森の入口', lv: 1,  tutorial: true, waves: [['slime', 'slime'], ['slime', 'kinoko', 'slime']] },
       { id: '1-2', name: 'ほしふる森の奥',   lv: 3,  waves: [['risu', 'kinoko', 'risu'], ['nezumi', 'slime', 'nezumi']] },
       { id: '1-3', name: 'ネズミの王国',     lv: 6,  boss: true, waves: [['nezumi', 'nezumi', 'nezumi'], ['king_nezumi']] },
     ] },

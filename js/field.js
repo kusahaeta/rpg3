@@ -379,6 +379,8 @@ class FieldView extends BaseView {
     if (Z.eliteFoes) pool.elites = Z.eliteFoes;
     this.groups = [];
     const spawnSafe = [...this.reserved.slice(0, 3).map(p => ({ ...p, r: p.r + 6 })), ...this.safe.map(a => ({ ...a, r: a.r + 8 }))];
+    // foesAfter：物語の最初の戦い（戦闘のチュートリアル）を終えるまで、敵は出さない（乱数は出すときと同じだけ進める）
+    const hidden = !!(Z.foesAfter && !Save.data.cleared[Z.foesAfter]);
     for (let i = 0; i < (this.town ? 0 : Z.groups); i++) {
       const p = this.freeSpot(1.6, [...spawnSafe, ...this.groups.map(g => ({ x: g.home.x, z: g.home.z, r: 6 }))]);
       const elite = pool.elites.length > 0 && (this.rand() < 0.3 || (i === Z.groups - 1 && pool.elites.length > 0));
@@ -386,7 +388,7 @@ class FieldView extends BaseView {
       const lead = elite ? pool.elites[Math.floor(this.rand() * pool.elites.length)] : n();
       const lv = pool.lv + (elite ? 2 : 0);
       const keys = elite ? [[n(), lead, n()]] : this.rand() < 0.35 ? [[lead, n()], [n(), n(), n()]] : [[n(), lead, n()]];
-      if (dead.has(i)) continue;
+      if (dead.has(i) || hidden) continue;
       const model = buildEnemy(lead);
       if (model.isBoss) { model.group.scale.multiplyScalar(0.7); model.radius *= 0.7; model.height *= 0.7; }
       const home = V3(p.x, this.gy(p.x, p.z), p.z);

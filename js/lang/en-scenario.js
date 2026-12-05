@@ -125,7 +125,6 @@ Object.assign(EN, {
   '……森じゅう、腹をすかせている。魚のにおいに、寄ってきたんだ。': '...The whole forest is starving. The smell of fish drew it here.',
   '……下がってろ。俺一人でいい。': '...Stay back. I\'m enough alone.',
   'なんで！？　二人のほうが強いに決まってるじゃん！': 'Why?! Two of us is obviously stronger!',
-  '（ヒント：敵の頭の上に出ている属性が弱点。弱点で攻撃すると、白い「弱点ゲージ」が減って「弱点撃破」できる）': '(Hint: The elements shown above an enemy\'s head are its weaknesses. Attack with a weakness to lower its white "Toughness" bar and trigger a "Weakness Break.")',
   // ── scenario.js SCENES.c1_06
   '森の奥で': 'Deep in the Forest',
   '……勝手に前に出るな。危ないだろ。': '...Don\'t rush out in front on your own. It\'s dangerous.',
