@@ -71,7 +71,7 @@ const SFX_LOG = `(() => {
   // 目印：場面の中の出来事（技を選んだ・決めた など）の時刻。make.mjs が「目印から何コマ」で切り出せるように
   window.__marks = []; window.__mark = name => { if (window.__sfxT0 != null) __marks.push([name, (__vt() - __sfxT0) / 1000]); };
   for (const k of Object.keys(Sfx)) {
-    if (typeof Sfx[k] !== 'function' || ['init', 'tone', 'noise', 'setVol'].includes(k)) continue;
+    if (typeof Sfx[k] !== 'function' || ['init', 'tone', 'noise', 'wind', 'setVol'].includes(k)) continue;
     const f = Sfx[k];
     Sfx[k] = function (...a) {
       if (!depth && window.__sfxT0 != null) __sfx.push({ t: (__vt() - __sfxT0) / 1000, k, a });

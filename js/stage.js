@@ -745,7 +745,8 @@ class StageView extends BaseView {
     each(d.weapon, (a, v) => { a.showWeapon(v); if (v) { this.fx.sprite(a.m.handPos(), (CHARS[a.key] || NPCS[a.key] || {}).color || ELEMENTS.physical.color, 1.0, 0.5); Sfx.zap(); } });
     each(d.meow, a => Sfx.meow(a.base));
     each(d.lift, (a, v) => { const y0 = a.lift; GFX.tween(0.5, e => { a.lift = lerp(y0, v, e); }); });
-    if (d.enter) [].concat(d.enter).forEach(k => this.enter(k, d.enterFx));
+    // 登場の音は一行に一回（何匹いっしょに出ても重ねない）。敵がまじれば敵の音
+    if (d.enter) { const got = [].concat(d.enter).map(k => this.enter(k, d.enterFx)); if (got.includes('foe')) Sfx.appearFoe(); else if (got.includes('ally')) Sfx.appear(); }
     // 影の姿（shade）は、ゆっくり闇にとけるように消える
     if (d.exit) [].concat(d.exit).forEach(k => { const a = this.actors[k]; if (a) GFX.tween(a.shadeMats ? 1.2 : 0.5, e => { a.alpha = 1 - e; if (a.shadeMats) a.shadeMats.forEach(mt => { mt.opacity = SHADE_OPACITY * (1 - e); }); }).then(() => { a.m.group.visible = false; }); });
     if (d.defeat) [].concat(d.defeat).forEach(k => Object.values(this.actors).filter(a => a.base === k).forEach(a => { a.dead = 0.001; a.m.flash('#ffffff', 1.2); }));
@@ -760,6 +761,7 @@ class StageView extends BaseView {
   handOf(k) { const a = this.actors[k]; return a ? (a.item ? a.item.getWorldPosition(V3()) : a.m.handPos()) : this.point(k); }
   // 登場：敵は赤い閃光、それ以外は風を巻いて現れる（style 'quiet'：演出なしで姿だけ見せる。遠くから転がってくる岩など）
   //   同じ敵を何匹も並べたとき、e:敵 はみんなをいっしょに出す。一匹ずつ出すときは e:敵#0（一匹め）・e:敵#1 …と書く。倒れた敵は出さない
+  //   返り値は鳴らす音の種類（'foe'・'ally'・なし）。音は呼ぶ側が一行に一回だけ鳴らす。叩いた音（hit・swing・enemy）にすると会話の中でうるさい
   enter(k, style) {
     const one = k.endsWith('#0') ? k.slice(0, -2) : null;
     const list = Object.values(this.actors).filter(a => (one ? a.key === one : a.key === k || a.base === k) && !(a.dead > 0));
@@ -772,9 +774,9 @@ class StageView extends BaseView {
       if (a.foe) { this.fx.pillar(a.pos, a.m.color || '#ff4d6d', { h: 4, r: 0.8, life: 0.6 }); this.p.burst(p, a.m.color || '#ff4d6d', 40, { speed: 4, life: 0.8 }); a.roar(); }
       else { const pp = a.pos.clone(); pp.y += 0.6 + a.lift; this.p.burst(pp, (CHARS[a.key] ? CHARS[a.key].color : '#ffffff'), 40, { speed: 3, life: 0.9, up: 0.5 }); }
     });
-    if (style === 'quiet') return;
-    if (list.some(a => a.foe)) { Sfx.enemy(); GFX.flash('#ff3040', 0.35, 0.4); }
-    else Sfx.swing();
+    if (style === 'quiet' || !list.length) return null;
+    if (list.some(a => a.foe)) { GFX.flash('#ff3040', 0.35, 0.4); return 'foe'; }
+    return 'ally';
   }
   // 胸の奥が熱を帯びる（星核と共鳴する光）
   chestGlow(k) {
