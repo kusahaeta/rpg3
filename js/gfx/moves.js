@@ -99,6 +99,100 @@ function shockTex() {
   g.fillStyle = gr; g.fillRect(0, 0, 8, 64);
   return (TexCache.shock = new THREE.CanvasTexture(evenTint(c)));
 }
+// ---------- ちょう天才メテオ（シロ・見習いの杖）の絵 ----------
+const GENIUS = '#ffd76a';   // シロの天才の金（魔法陣・杖の光・雷）
+// 天才の魔法陣（白、アルファ付き）：ring は外の輪（三重の円・目盛り・星のしるしの帯）、ないときは内がわ（六芒星・二重の円・まんなかの星）
+//   二枚を反対向きに回す
+function geniusSigilTex(ring) {
+  const key = ring ? 'geniusRing' : 'geniusStar';
+  if (TexCache[key]) return TexCache[key];
+  const S = 512, C = S / 2, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'); g.strokeStyle = g.fillStyle = '#ffffff'; g.lineCap = g.lineJoin = 'round';
+  const circle = (r, w) => { g.lineWidth = w; g.beginPath(); g.arc(C, C, r, 0, Math.PI * 2); g.stroke(); };
+  const star = (x, y, r, a0) => { g.beginPath(); for (let i = 0; i < 10; i++) { const a = a0 + i * Math.PI / 5, q = i % 2 ? r * 0.42 : r; g[i ? 'lineTo' : 'moveTo'](x + Math.cos(a) * q, y + Math.sin(a) * q); } g.closePath(); g.fill(); };
+  if (ring) {
+    circle(246, 9); circle(222, 4); circle(170, 5);
+    g.lineWidth = 3;
+    for (let i = 0; i < 48; i++) { const a = i / 48 * Math.PI * 2, q = i % 4 ? 236 : 243; g.beginPath(); g.moveTo(C + Math.cos(a) * 227, C + Math.sin(a) * 227); g.lineTo(C + Math.cos(a) * q, C + Math.sin(a) * q); g.stroke(); }
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2, b = a + Math.PI / 12;
+      star(C + Math.cos(a) * 196, C + Math.sin(a) * 196, i % 3 ? 10 : 17, a);
+      g.beginPath(); g.arc(C + Math.cos(b) * 196, C + Math.sin(b) * 196, 4, 0, Math.PI * 2); g.fill();
+    }
+  } else {
+    g.lineWidth = 7;
+    for (const a0 of [-Math.PI / 2, Math.PI / 2]) { g.beginPath(); for (let i = 0; i <= 3; i++) { const a = a0 + i * Math.PI * 2 / 3; g[i ? 'lineTo' : 'moveTo'](C + Math.cos(a) * 162, C + Math.sin(a) * 162); } g.stroke(); }
+    circle(96, 5); circle(70, 3);
+    star(C, C, 46, -Math.PI / 2);
+  }
+  return (TexCache[key] = new THREE.CanvasTexture(evenTint(c)));
+}
+// 隕石の岩肌の割れ目（光らせる所だけ白、ほかは黒）：くねくね枝分かれする線と、まわりのにじみ
+function meteorCrackTex() {
+  if (TexCache.meteorCrack) return TexCache.meteorCrack;
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d'); g.fillStyle = '#000000'; g.fillRect(0, 0, S, S); g.lineCap = g.lineJoin = 'round';
+  const lines = [];
+  const walk = (x, y, a, n, w) => {
+    const pts = [[x, y]];
+    for (let i = 0; i < n; i++) {
+      a += (Math.random() - 0.5) * 1.1; x += Math.cos(a) * 8; y += Math.sin(a) * 8; pts.push([x, y]);
+      if (w > 1.6 && Math.random() < 0.14) walk(x, y, a + (Math.random() < 0.5 ? 1 : -1) * (0.6 + Math.random()), 3 + (Math.random() * 6 | 0), w * 0.55);
+    }
+    lines.push([pts, w]);
+  };
+  for (let i = 0; i < 16; i++) walk(Math.random() * S, Math.random() * S, Math.random() * Math.PI * 2, 8 + (Math.random() * 14 | 0), 2.4 + Math.random() * 2.4);
+  for (const [k, col] of [[3.2, 'rgba(255,255,255,0.22)'], [1, '#ffffff']]) {
+    g.strokeStyle = col;
+    for (const [pts, w] of lines) { g.lineWidth = w * k; g.beginPath(); pts.forEach(([x, y], i) => g[i ? 'lineTo' : 'moveTo'](x, y)); g.stroke(); }
+  }
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return (TexCache.meteorCrack = t);
+}
+// 流れ星の尾（白、アルファ付き）：左はし（頭）がいちばん明るく、右へうすれる。幅の向きはまんなかが濃い
+function meteorTailTex() {
+  if (TexCache.meteorTail) return TexCache.meteorTail;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d'), gr = g.createLinearGradient(0, 0, 256, 0);
+  gr.addColorStop(0, 'rgba(255,255,255,0)'); gr.addColorStop(0.03, 'rgba(255,255,255,1)'); gr.addColorStop(0.3, 'rgba(255,255,255,.6)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, 256, 64);
+  const v = g.createLinearGradient(0, 0, 0, 64);
+  v.addColorStop(0, 'rgba(0,0,0,1)'); v.addColorStop(0.5, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,1)');
+  g.globalCompositeOperation = 'destination-out'; g.fillStyle = v; g.fillRect(0, 0, 256, 64);
+  return (TexCache.meteorTail = new THREE.CanvasTexture(evenTint(c)));
+}
+// 隕石の焼けあと（地面に敷く）：lava が false ならこげ茶のしみ（まんなかが濃く、ふちのぎざぎざへうすれる）、
+//   true なら赤く光る割れ目（まんなかから外へのびる。白、アルファ付き）
+function scorchTex(lava) {
+  const key = lava ? 'lavaCrack' : 'scorch';
+  if (TexCache[key]) return TexCache[key];
+  const S = 256, C = S / 2, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  if (!lava) {
+    for (let i = 0; i < 26; i++) {   // ふちがぎざぎざのしみを、少しずつずらして重ねる
+      const a = Math.random() * Math.PI * 2, d = Math.random() * 30, r = 60 + Math.random() * 50, x = C + Math.cos(a) * d, y = C + Math.sin(a) * d;
+      const gr = g.createRadialGradient(x, y, 0, x, y, r);
+      gr.addColorStop(0, 'rgba(255,255,255,0.22)'); gr.addColorStop(0.6, 'rgba(255,255,255,0.12)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    }
+    return (TexCache[key] = new THREE.CanvasTexture(evenTint(c, [34, 22, 18])));
+  }
+  g.strokeStyle = '#ffffff'; g.lineCap = g.lineJoin = 'round';
+  for (let i = 0; i < 11; i++) {
+    let a = i / 11 * Math.PI * 2 + Math.random() * 0.4, x = C + Math.cos(a) * 12, y = C + Math.sin(a) * 12, w = 5;
+    g.beginPath(); g.moveTo(x, y);
+    for (let j = 0; j < 12 && w > 0.6; j++) { a += (Math.random() - 0.5) * 0.7; x += Math.cos(a) * 9; y += Math.sin(a) * 9; g.lineWidth = w; g.lineTo(x, y); g.stroke(); g.beginPath(); g.moveTo(x, y); w *= 0.86; }
+  }
+  const gr = g.createRadialGradient(C, C, 0, C, C, 34);
+  gr.addColorStop(0, 'rgba(255,255,255,0.9)'); gr.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = gr; g.fillRect(0, 0, S, S);
+  return (TexCache[key] = new THREE.CanvasTexture(evenTint(c)));
+}
+// 杖を天へつき上げる（杖の向きは swordAim で真上へ）。胸をはって、あごを上げる
+const TENSAI_UP = { ...POSES.staffUp, lean: -0.15, headX: -0.28, legLx: -0.3, legRx: 0.3 };
+// ドヤ顔：敵に背を向けて、右手の杖を外の斜め上へ立てる（杖の向きは swordAim で）。左手は腰。あごを上げて、首を少しかしげる
+//   （2頭身では、肩にかつぐと杖が大きな頭のうしろにかくれる）
+const TENSAI_DOYA = { lean: -0.06, roll: 0.06, headX: -0.2, headY: -0.15, armRx: -0.5, armRz: -1.1, elbowR: -0.6, armLx: 0.25, armLz: 0.55, elbowL: -1.4, legLx: -0.12, legRx: 0.18, kneeR: 0.12 };
 // にゃんだー斬りの構え：右手を横へ高くかかげ（剣は柱の部品がまっすぐ天へ向ける。柱が顔の前を通らない）、左手は前でかまえる。顔はまっすぐ前
 const NYANDER_KIME = { hipsY: -0.1, lean: -0.05, twist: -0.1, headX: 0, headY: 0, armRx: -0.3, armRz: -2.4, elbowR: -0.1, armLx: -0.7, armLz: 0.3, elbowL: -0.9, legLx: -0.5, kneeL: 0.5, legRx: 0.45, kneeR: 0.3 };
 // ぶんまわしの構え：腰を落として、剣を持つ右手を横へ（剣の向きは swordAim が外へ水平に向ける）。左手は前で力をためる
@@ -1457,6 +1551,152 @@ const MOVES = {
       await GFX.delay(0.1);
     },
   },
+  // ---------------- シロ（見習いの杖） ----------------
+  // ちょう天才メテオ：足もとに金の魔法陣。杖を天へつき上げると、金の雷が空へかけのぼり、敵の上の空に大きな魔法陣がひらく。
+  //   流れ星が降りそそいだあと、陣を割って、割れ目の赤く光る大岩が炎をまとってあらわれる。
+  //   シロは敵に背を向けて杖を外へ立て、ドヤ顔。そのうしろへ隕石が落ちて、敵の列ごと吹きとばす。
+  //   第七章で失敗を受け入れたあと（shiroGrow）の本物の技。それまではふつうの必殺技の動き（data.js の ult の anim）
+  tensaiMeteor: {
+    async attack(e, ts, c) {
+      const m = e.model, h = e.home, cen = this.enemyCenter(), tall = this.enemyTall(), was = m.face && m.face.expr;
+      const zF = Math.max(...ts.map(t => t.home.z + t.model.radius));   // いちばん手前の敵の前のはし
+      const R = Math.max(2.2, ...ts.map(t => Math.abs(t.home.x - cen.x) + t.model.radius + 0.6));   // 敵の列の半幅
+      this.hitGlow = 0.35;   // 命中の光で、爆発が白くうもれないように（attackEnd で戻る）
+      this.fit = null;   // 背の高い敵に合わせて引かない（寄りの画でシロが小さくなる）
+      this.focus(e); this.face(e, cen);
+      // 夕焼けの赤むらさきに沈める（明るい草原でも、金の光と炎が見えるように）。隕石が落ちると、もとの明るさへ
+      const U = GFX.grade.uniforms, dusk = (k, dur) => { const d0 = U.desat.value; this.dim(k, dur, [0.6, 0.42, 0.56]); return GFX.tween(dur, t => { U.desat.value = lerp(d0, 0.18 * k, t); }, Ease.inOut, true); };
+      dusk(1, 0.6);
+      // 画ごとのカメラのレール（次の画に切りかえたら、前のレールは止まる）
+      let shot = 0;
+      const rail = (dur, p0, p1, l0, l1, f0, f1, ease = Ease.inOut) => {
+        const id = ++shot, P = V3(), L = V3();
+        this.cut(p0, l0, { fov: f0 });
+        return GFX.tween(dur, k => { if (id === shot) { this.setCam(P.lerpVectors(p0, p1, k), L.lerpVectors(l0, l1, k), { snap: true }); this.setFov(lerp(f0, f1, k)); } }, ease);
+      };
+      // ① 天才のかまえ：前の斜め下から。足もとに金の魔法陣がひらき、杖を天へつき上げると、まわりの光が杖の先へ集まる
+      const P1 = V3(h.x + 1.75, 0.55, h.z - 2.0), L1 = V3(h.x - 0.05, 1.0, h.z);
+      rail(0.84, V3(h.x + 2.0, 0.6, h.z - 2.35), P1, V3(h.x - 0.05, 0.92, h.z), L1, 38, 36, Ease.out);
+      if (m.face) m.face.set('smug');
+      this.geniusSigil(V3(h.x, 0.04, h.z), 1.2, 1.3, { spin: 1.1 });
+      Sfx.tone(196, 0.8, 'triangle', 0.035, 196);
+      const aim = this.swordAim(m), fwd = V3(Math.sin(m.group.rotation.y), 0, Math.cos(m.group.rotation.y));
+      const d0 = aim.dir.clone(), d1 = V3(0, 1, 0).addScaledVector(fwd, 0.12).normalize(), from = { ...m.pose };
+      await GFX.tween(0.24, k => {
+        for (const key of POSE_KEYS) m.pose[key] = lerp(from[key], TENSAI_UP[key] || 0, k);
+        aim.dir.copy(d0).lerp(d1, k).normalize();
+      }, Ease.out);
+      const tip = m.tipPos();
+      this.fx.sprite(tip, GENIUS, 0.3, 0.6, { k: 2.2, grow: 2.6 });
+      Sfx.tone(392, 0.6, 'sine', 0.03, 600);
+      await this.every(0.6, 30, i => {   // 光の粒が、シロのうしろ・上から杖の先へ（顔の前を通らない）
+        const d = V3(Math.random() - 0.5, 0.2 + Math.random() * 0.8, 0.2 + Math.random() * 0.6).normalize().multiplyScalar(0.7 + Math.random() * 0.5);
+        this.p.emit(tip.clone().add(d), d.multiplyScalar(-1 / 0.32), hdr(i % 3 ? GENIUS : '#ffffff', 2.6), { life: 0.32, size: 0.08, drag: 0 });
+      });
+      // ② 天へ：杖の先から金の雷が空へかけのぼり、カメラも見上げて追う
+      const sky = tip.clone().add(V3(-0.5, 12, -2.5));
+      this.fx.bolt(tip, sky, GENIUS, { life: 0.42, segs: 18, jag: 0.32, r: 0.04, k: 3 });
+      this.fx.bolt(tip, sky, '#ffffff', { life: 0.32, segs: 18, jag: 0.28, r: 0.014, k: 2.5 });
+      this.fx.sprite(tip, '#fff2c0', 0.8, 0.25, { k: 2.5 });
+      Sfx.zap(); Sfx.tone(900, 0.45, 'sawtooth', 0.03, 1600);
+      Sfx.noise(0.5, 0.22, 5200); GFX.flash(GENIUS, 0.12, 0.2);
+      await rail(0.34, P1, P1.clone().add(V3(0.1, -0.1, 0.2)), L1, L1.clone().add(V3(-0.2, 4.0, -1.6)), 36, 40, Ease.in);
+      // ③ 空がひらく：敵の手前の低いところから、敵の上の空を見上げる（地平の木や山が入らないよう、空だけの画に）。
+      //   大きな魔法陣がひらき、流れ星が降りそそいだあと、陣を割って大岩があらわれ、こちらへ向かってくる
+      this.focus(null);   // 敵がわの画では、手前の仲間を隠す
+      const S = V3(cen.x - 1.0, 8.2 + tall, cen.z - 2.2), Rs = 4.0 + R * 0.3, I = V3(cen.x, 0.6, cen.z);
+      const P3 = V3(cen.x + 1.0, 0.3, zF + 2.4), L3 = V3(cen.x - 0.6, 6.2 + tall, cen.z - 2.0);
+      rail(1.2, P3, P3.clone().add(V3(-0.1, 0.05, 0.3)), L3, L3.clone().add(V3(0, -0.6, 0)), 56, 52);
+      this.geniusSigil(S, Rs, 2.2, { spin: 0.45, k: 2.6, down: true });
+      Sfx.tone(98, 1.5, 'sawtooth', 0.05, 30); Sfx.noise(1.5, 0.07, 300);   // ゴゴゴ……
+      for (let i = 0; i < 6; i++) GFX.delay(i * 0.2).then(() => GFX.shake(0.05));
+      const fire = this.fireBits(GFX.low ? 360 : 640, 3.4);
+      await GFX.delay(0.2);
+      // 流れ星：陣のあちこちから、敵のうしろへ斜めに降りそそぐ（はじける炎で、敵のかげが浮かびあがる）
+      const N = GFX.low ? 4 : 6;
+      for (let i = 0; i < N; i++) {
+        const a = Math.random() * Math.PI * 2, rr = Math.sqrt(Math.random()) * Rs * 0.6, tg = ts[i % ts.length];
+        const p0 = S.clone().add(V3(Math.cos(a) * rr, -0.3, Math.sin(a) * rr)), p1 = V3(tg.home.x + (Math.random() - 0.5) * 1.6, 0.1, tg.home.z - tg.model.radius - 0.4 - Math.random() * 1.6);
+        GFX.delay(i * 0.11 + Math.random() * 0.05).then(() => this.smallMeteor(p0, p1, 0.32 + Math.random() * 0.08, fire));
+      }
+      await GFX.delay(0.3);
+      // 大岩：陣のまんなかから押しだされるように出てきて、ゆっくり敵の列へ向かう
+      const rock = this.meteor(1.3 + Math.min(0.6, R * 0.1), fire, 3.2), path = f => V3().lerpVectors(S, I, f);
+      Sfx.tone(60, 1.2, 'sawtooth', 0.07, -15); Sfx.noise(1.0, 0.1, 900);
+      const F0 = 0.28;
+      await GFX.tween(0.72, (k, p) => {
+        rock.s = Ease.out(Math.min(1, p / 0.45));
+        rock.to(path(F0 * Ease.in(p)).add(V3(0, (1 - rock.s) * 0.8, 0)));   // 陣の上から、くぐって出てくる
+      }, Ease.linear);
+      // ④ ドヤ：シロは敵に背を向け、杖を外へ立てて、目をつむる。そのうしろの空から、隕石が落ちる
+      this.focus(e);
+      m.group.rotation.y = 0;   // カメラのほう（+Z）を向く
+      m.setPose(TENSAI_DOYA);
+      aim.dir.set(-0.5, 0.85, -0.15).normalize();   // 右手の杖を、外の斜め上へ
+      if (m.face) m.face.shut = true;
+      // カメラは味方の列のうしろ（ふり向いたシロの前）の左。うしろの敵（いちばん右）のダメージの数字がシロの顔にかからないよう、
+      //   その敵がシロの顔より左に見えるまで、カメラを左へずらす（列が長いと届かないので、ほどほどで止める）。
+      //   見る向きは、シロが画面の右寄り（まんなかから 19° ほど）に来るように
+      const zc = h.z + 1.95, zl = h.z - 2.0, side = (cx, x, z) => Math.atan2(x - cx, zc - z);
+      const eR = ts.reduce((a, t) => t.home.x > a.home.x ? t : a, ts[0]);
+      let cx = h.x - 0.95;
+      while (cx > h.x - 1.7 && side(cx, h.x, h.z) - side(cx, eR.home.x, eR.home.z) < 0.245) cx -= 0.05;
+      const L4 = V3(cx + (zc - zl) * Math.tan(side(cx, h.x, h.z) - 0.34), 1.15, zl);
+      const P4 = V3(cx - 0.1, 0.55, zc + 0.35);
+      rail(1.6, P4, P4.clone().add(V3(0.1, 0.02, -0.35)), L4, L4.clone().add(V3(0, 0.15, 0)), 40, 38, Ease.out);
+      await GFX.tween(0.3, k => rock.to(path(F0 + (1 - F0) * k)), Ease.in);
+      rock.done();
+      // ⑤ どーん：敵の列をのみこむ炎（まんなかから列のはしへ走る）・地をはう土けむりの輪・飛びちる岩・焼けあと。シロのところまで風がとどく
+      const g = V3(cen.x, 0.05, cen.z), core = V3(cen.x, 0.8, cen.z), low = GFX.low;
+      Sfx.slam(); this.boomSfx(2.4); Sfx.noise(1.2, 0.25, 600);
+      GFX.flash('#ffd8a0', 0.15, 0.25); GFX.shake(0.6);
+      dusk(0, 1.2);
+      const blast = this.fireBits(low ? 420 : 760, 2.6);
+      this.fx.sprite(core, '#fff0c0', R * 1.3, 0.5, { k: 1.2, grow: 1.6 });   // 火の玉のまんなかが、しばらく白く熱い
+      this.fireBlast(blast, core, R * 0.55, low ? 150 : 260, { flat: 0.35, life: 1.1 });
+      const K = Math.round(R * 2);
+      for (let i = 0; i <= K; i++) {
+        const x = cen.x - R + 2 * R * i / K;
+        GFX.delay(Math.abs(x - cen.x) * 0.03).then(() => this.fireBlast(blast, V3(x, 0.35, cen.z + (Math.random() - 0.5) * 0.8), 0.75, low ? 8 : 14, { flat: 0.7, life: 0.8 }));
+      }
+      for (const t of ts) GFX.delay(0.04 + Math.random() * 0.1).then(() => { this.fireBlast(blast, this.hitPoint(t.u), 0.4 + t.model.radius * 0.35, low ? 16 : 28); this.squash(t, 0.35); });
+      // 地をはう輪と土けむり
+      this.fx.ring(g, '#ffb060', { r: R * 2.5, life: 0.6, width: 0.4 });
+      this.fx.ring(g, '#fff4d8', { r: R * 1.7, life: 0.45, width: 0.2 });
+      const dust = this.fireBits(low ? 60 : 110, 1.3, { ramp: [[0, '#e8d4b4'], [0.5, '#b8a088'], [1, '#8a7a6e']] });
+      for (let i = 0; i < (low ? 60 : 110); i++) {
+        const a = Math.random() * Math.PI * 2, d = V3(Math.cos(a), 0, Math.sin(a) * 0.7);
+        dust.emit(g.clone().addScaledVector(d, R * 0.7).setY(0.25 + Math.random() * 0.3), d.multiplyScalar(5 + Math.random() * 5).setY(0.6 + Math.random()), 0.5 + Math.random() * 0.5, 1.1, 2.2);
+      }
+      this.scorch(g, R * 1.15, 2.4);
+      this.rockBits(core, GFX.low ? 10 : 16, { speed: 8, size: 0.08 + R * 0.012 });
+      this.p.burst(core, hdr('#ffb040', 2.5), GFX.low ? 40 : 70, { speed: 10, up: 1.2, life: 1.1, size: 0.1, grav: 5 });
+      // 風：爆発のほうから、シロのわきを抜けてカメラへ土けむりが吹く
+      this.every(0.5, 24, () => this.p.emit(V3(h.x + (Math.random() - 0.5) * 2.4, 0.1 + Math.random() * 0.9, h.z - 1.2 - Math.random()), V3((Math.random() - 0.5) * 1.5, 0.4, 5 + Math.random() * 3), hdr('#ffd8a0', 1.2), { life: 0.5, size: 0.1, drag: 1 }));
+      // ふふん：目をあけて、きらり
+      await GFX.delay(0.28);
+      if (m.face) { m.face.shut = false; m.face.blinkT = 0; }   // すぐあける（blinkT が残っていると、0.3 秒とじたまま）
+      this.tweenPose(m, { ...TENSAI_DOYA, headX: -0.28 }, 0.2);
+      await GFX.delay(0.06);
+      this.glint(m.eyePos(1), '#fff4c8', 0.22);
+      Sfx.tone(1800, 0.15, 'triangle', 0.04, 400);
+      await GFX.delay(0.12);
+      // 敵へ向きなおるのは attackEnd が向きを戻したとき（ここでくるっと回して、杖と顔を戻す）。
+      //   カメラは引きの画へ切りかえる（寄りの画からなめらかに引くと、となりの仲間の頭のすぐうしろを通る）
+      const stay = () => {
+        if (Math.abs(m.group.rotation.y) < 1e-6 && stay.t-- > 0) return;
+        this.late.delete(stay);
+        aim.release(0.25);
+        if (m.face) { if (m.face.shut) m.face.blinkT = 0; m.face.shut = false; m.face.set(was || 'neutral'); }
+        const r1 = m.group.rotation.y;
+        m.group.rotation.y = 0;
+        GFX.tween(0.3, k => { m.group.rotation.y = lerp(0, r1, k); });
+        shot++;   // ドヤの画のレールを止める
+        if (r1 !== 0) { this.wide(); this.camera.position.copy(this.camPos); this.curLook.copy(this.camLook); }
+      };
+      stay.t = 300; this.late.add(stay);
+    },
+  },
   // ---------------- シロ（大ばくはつの杖）：まんがの爆発。火の玉と、もくもくの黒い煙 ----------------
   // ぼんっ：火花をちらす玉がぽーんと山なりに飛んでいき、敵の前でぼんっ（となりの敵にも小さく）
   pon: {
@@ -2542,6 +2782,187 @@ Object.assign(BattleView.prototype, {
     this.smokePuffs(hp.clone().add(V3(0, -0.1, 0.35)), 0.12, 2, { up: 0.6, spread: 0.6, life: 0.7 });
     await GFX.delay(big ? 0.75 : 0.45);
     if (m.face) m.face.set(was || 'neutral');
+  },
+  // ---------- シロ（見習いの杖）の技の部品 ----------
+  // 天才の魔法陣：外の輪と内の六芒星を、反対向きに回す。ふわっとひらいて、さいごにうすれる（down：空に浮かべて下へ向ける）
+  geniusSigil(at, r, life, { spin = 0.6, k = 2.4, down = false } = {}) {
+    const g = new THREE.Group(); g.position.copy(at); g.rotation.x = down ? Math.PI / 2 : -Math.PI / 2;
+    const mk = ring => {
+      const ms = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.MeshBasicMaterial({ map: geniusSigilTex(ring), color: hdr(GENIUS, k), blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      ms.renderOrder = 11; g.add(ms); return ms;
+    };
+    const a = mk(true), b = mk(false);
+    this.fx.add(g, life, (t, o, dt) => {
+      const s = t * life;
+      a.rotation.z += spin * dt; b.rotation.z -= spin * 1.7 * dt;
+      g.scale.setScalar(Math.max(1e-3, r * Ease.back(Math.min(1, s / 0.35))));
+      b.scale.setScalar(Math.max(1e-3, Math.min(1, s / 0.5)));
+      a.material.opacity = b.material.opacity = Math.min(1, s / 0.12) * (t > 0.8 ? (1 - t) / 0.2 : 1) * (0.9 + Math.sin(s * 37) * 0.1);
+    });
+    return g;
+  },
+  // 炎の粒：光の足し算でなく、ふつうに重ねて塗る丸い粒（明るい草原でも見える。一回の Points で描く）。生まれたときは白っぽい黄、
+  //   橙・赤と変わって、さいごは煙の灰色でうすれて消える。emit(p, v, size, life, drag) で足す。fx として life 秒のあいだ動かす
+  fireBits(N, life, { ramp: R0 = null } = {}) {
+    const pos = new Float32Array(N * 3), col = new Float32Array(N * 3), size = new Float32Array(N), alpha = new Float32Array(N);
+    const geo = new THREE.BufferGeometry();
+    for (const [k, a, n] of [['position', pos, 3], ['color', col, 3], ['size', size, 1], ['alpha', alpha, 1]]) geo.setAttribute(k, new THREE.BufferAttribute(a, n).setUsage(THREE.DynamicDrawUsage));
+    geo.setDrawRange(0, 0);
+    const mat = new THREE.ShaderMaterial({
+      uniforms: { scale: { value: 380 } },
+      vertexShader: `attribute float size; attribute float alpha; attribute vec3 color; varying vec3 vC; varying float vA; uniform float scale;
+        void main(){ vC = color; vA = alpha; vec4 mv = modelViewMatrix * vec4(position,1.0); gl_PointSize = size * scale / max(0.1, -mv.z); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `varying vec3 vC; varying float vA;
+        void main(){ float d = length(gl_PointCoord - 0.5) * 2.0; gl_FragColor = vec4(vC, (1.0 - smoothstep(0.3, 1.0, d)) * vA); }`,
+      transparent: true, depthWrite: false,
+    });
+    const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.renderOrder = 9;
+    const ramp = (R0 || [[0, '#fff0b8'], [0.13, '#ffc040'], [0.34, '#ff6a1a'], [0.52, '#a8301a'], [0.72, '#4a3c38'], [1, '#5a5250']]).map(([t, c]) => [t, new THREE.Color(c)]);   // 燃えたあとは、赤いもやでなく灰色の煙に
+    const colAt = (t, out) => { let i = 0; while (i < ramp.length - 2 && t > ramp[i + 1][0]) i++; const [t0, c0] = ramp[i], [t1, c1] = ramp[i + 1]; return out.copy(c0).lerp(c1, Math.min(1, (t - t0) / (t1 - t0))); };
+    const P = [], C = new THREE.Color();
+    this.fx.add(pts, life, (k, o, dt) => {
+      let n = 0;
+      for (let i = 0; i < P.length; i++) {
+        const q = P[i]; q.age += dt;
+        if (q.age >= q.life) { P[i--] = P[P.length - 1]; P.pop(); continue; }
+        q.v.multiplyScalar(Math.exp(-q.drag * dt)); q.p.addScaledVector(q.v, dt);
+        const t = q.age / q.life; colAt(t, C);
+        pos[n * 3] = q.p.x; pos[n * 3 + 1] = q.p.y; pos[n * 3 + 2] = q.p.z;
+        col[n * 3] = C.r; col[n * 3 + 1] = C.g; col[n * 3 + 2] = C.b;
+        size[n] = q.s * (t < 0.12 ? 0.5 + t / 0.12 * 0.5 : 1 + (t - 0.12) * 0.7);
+        alpha[n] = t > 0.55 ? (1 - t) / 0.45 : 1;
+        n++;
+      }
+      geo.setDrawRange(0, n);
+      for (const a of ['position', 'color', 'size', 'alpha']) geo.attributes[a].needsUpdate = true;
+    });
+    return { emit: (p, v, s, l = 0.5, drag = 2) => { if (P.length < N) P.push({ p: p.clone(), v: v.clone(), s, life: l * (0.8 + Math.random() * 0.4), age: 0, drag }); } };
+  },
+  // 流れ星の尾：頭からうしろ（進む向きの逆）へのびる光の帯。set(頭, 進む向き, 長さ, 幅) で毎フレーム置く（面はカメラへ向ける）
+  meteorTail(life) {
+    const g = new THREE.Group(), geo = new THREE.PlaneGeometry(1, 1); geo.translate(0.5, 0, 0);
+    const layer = (color, w, op) => {
+      const ms = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: meteorTailTex(), color, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false }));
+      ms.userData.w = w; ms.renderOrder = 11; ms.frustumCulled = false; g.add(ms); return ms;
+    };
+    const ls = [layer(new THREE.Color('#ff7a2a'), 0.8, 0.5), layer(hdr('#ff5a1a', 2.0), 1, 0.75), layer(hdr('#ffe2a0', 2.4), 0.38, 0.9)];
+    ls[0].material.blending = THREE.NormalBlending;   // 光の足し算だけだと、明るい空で見えない
+    const X = V3(), Y = V3(), Z = V3(), M = new THREE.Matrix4();
+    g.visible = false;
+    this.fx.add(g, life, null);
+    return {
+      set: (p, d, len, w) => {
+        X.copy(d).normalize().negate();
+        Z.copy(this.camera.position).sub(p); Z.addScaledVector(X, -Z.dot(X));
+        if (Z.lengthSq() < 1e-6) Z.set(0, 0, 1);
+        Z.normalize(); Y.crossVectors(Z, X);
+        M.makeBasis(X, Y, Z); g.quaternion.setFromRotationMatrix(M); g.position.copy(p);
+        for (const ms of ls) ms.scale.set(Math.max(1e-3, len), w * ms.userData.w, 1);
+        g.visible = len > 0.01;
+      },
+      hide: () => { g.visible = false; },
+    };
+  },
+  // 隕石：割れ目が赤く光るでこぼこの岩と、まわりの熱の光・うしろへのびる尾・炎の粒（fire に足す）。
+  //   返す ctl の to(位置) と s（大きさの倍率）を毎フレーム決めると、動いた量から速さ v を求めて、尾と炎を進む向きの逆へ流す。done() で消える
+  meteor(r, fire, life) {
+    const geo = new THREE.IcosahedronGeometry(1, 2), pos = geo.attributes.position, v = V3();
+    const dents = Array.from({ length: 6 }, () => V3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize());
+    for (let i = 0; i < pos.count; i++) {   // でこぼこ：向きだけで決めるので、同じ点の頂点はいっしょに動いて割れない
+      v.fromBufferAttribute(pos, i).normalize();
+      let k = 1 + Math.sin(v.x * 5 + v.y * 3) * 0.05 + Math.sin(v.z * 7 - v.y * 4) * 0.04;
+      for (const d of dents) k -= Math.max(0, v.dot(d) - 0.82) * 1.1;   // くぼみ
+      pos.setXYZ(i, v.x * k, v.y * k, v.z * k);
+    }
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshToonMaterial({ color: '#5a3a30', gradientMap: TOON_GRAD, emissive: '#ff5a14', emissiveMap: meteorCrackTex(), emissiveIntensity: 2.2, fog: false });   // 空の高いところで霧に白くぼけないように
+    const g = new THREE.Group(), rock = outlined(geo, mat, { shadow: false, oc: '#1a0c08' }); g.add(rock);
+    const spr = (col, k, s) => { const m = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(col, k), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); m.scale.setScalar(s); m.renderOrder = 12; g.add(m); return m; };
+    spr('#ff6a20', 1.2, 4.0); const hot = spr('#ffe08a', 1.5, 1.6);   // 強くすると、岩の割れ目が光にうもれる
+    // 熱のふち：岩より少し大きな玉の、カメラから見たふちが光る。進む向きの側ほど明るい（大気にこすれて燃える）
+    const rimU = { col: { value: hdr('#ff8a2a', 2.2) }, dir: { value: V3(0, -1, 0) } };
+    const rim = new THREE.Mesh(new THREE.SphereGeometry(1.12, 24, 16), new THREE.ShaderMaterial({
+      uniforms: rimU, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
+      vertexShader: `varying vec3 vN, vV, vW; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); vW = normalize(mat3(modelMatrix) * normal); gl_Position = projectionMatrix * mv; }`,
+      fragmentShader: `uniform vec3 col, dir; varying vec3 vN, vV, vW; void main(){ float f = pow(1.0 - abs(dot(vN, vV)), 2.2); float front = 0.25 + 0.75 * max(0.0, dot(vW, dir)); gl_FragColor = vec4(col * f * front, 1.0); }`,
+    }));
+    rim.renderOrder = 12; g.add(rim);
+    const tail = this.meteorTail(life), D = V3(), q = V3(), w = V3(), prev = V3();
+    const ctl = { p: V3(), v: V3(), s: 1, on: true, lt: null,
+      to(p) { const t = GFX.time; if (ctl.lt != null && t > ctl.lt) ctl.v.copy(p).sub(ctl.p).divideScalar(t - ctl.lt); ctl.lt = t; ctl.p.copy(p); },
+      done() { ctl.on = false; } };
+    g.visible = false;
+    this.fx.add(g, life, (k, o, dt) => {
+      if (!ctl.on || ctl.lt == null) { o.visible = false; tail.hide(); return; }
+      const R = r * Math.max(1e-3, ctl.s), sp = ctl.v.length();
+      o.visible = true; o.position.copy(ctl.p); o.scale.setScalar(R);
+      rock.rotation.x += dt * 1.3; rock.rotation.z += dt * 0.8;
+      D.copy(sp > 0.05 ? ctl.v : V3(0, -1, 0)).normalize();
+      hot.position.copy(D).multiplyScalar(0.5);   // 進む向きのはだが、いちばん熱い
+      rimU.dir.value.copy(D);
+      tail.set(ctl.p, D, R * (1.4 + Math.min(40, sp) * 0.22), R * 2.2);
+      // 炎：岩のはだ（前のほうが多い）から、うしろへ流れる。速いときは、前のコマからの道すじに散らして、すきまをあけない
+      const n = Math.round((GFX.low ? 7 : 12) * Math.min(2, dt * 30) * (1 + Math.min(1, sp / 20)));
+      if (!ctl.started) { prev.copy(ctl.p); ctl.started = true; }
+      for (let i = 0; i < n; i++) {
+        q.set(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize();
+        if (q.dot(D) < -0.3) q.addScaledVector(D, -2 * q.dot(D));
+        w.copy(ctl.v).multiplyScalar(0.3).addScaledVector(D, -R * (1.2 + Math.random() * 1.6)).addScaledVector(q, R * 0.5);
+        fire.emit(q.multiplyScalar(R * 0.85).add(prev.clone().lerp(ctl.p, Math.random())), w, R * (0.7 + Math.random() * 0.5), sp > 12 ? 0.26 : 0.42, 3);   // 速いときは短く（落ちたあと、道すじに炎の柱が残らない）
+      }
+      prev.copy(ctl.p);
+    });
+    return ctl;
+  },
+  // 小さな流れ星：p0 から p1 へ dur 秒で落ちて、地面で炎がはじける
+  async smallMeteor(p0, p1, dur, fire) {
+    const met = this.meteor(0.32 + Math.random() * 0.12, fire, dur + 0.1);
+    await GFX.tween(dur, k => met.to(V3().lerpVectors(p0, p1, k)), Ease.in);
+    met.done();
+    const at = V3(p1.x, 0.3, p1.z);
+    this.fx.sprite(at, '#ffd890', 1.6, 0.25, { k: 1.6, grow: 1.6 });
+    this.fireBlast(fire, at, 0.45, GFX.low ? 16 : 26, { flat: 0.4 });
+    this.fx.ring(V3(p1.x, 0.06, p1.z), '#ffb060', { r: 1.6, life: 0.45, width: 0.15 });
+    this.boomSfx(0.4); GFX.shake(0.1);
+  },
+  // 炎の爆発：p から n 個の炎の粒が外へふくらむ（r：火の玉の半径くらい。flat：地面をはって横へひろがる粒の割合）
+  //   粒は大きく、あまり遠くへ飛ばさずに重ねる（はなれると、点々に見える）。上へ向かう粒ほど長く残って、煙になってのぼる
+  fireBlast(fire, p, r, n, { flat = 0.5, life = 0.9 } = {}) {
+    for (let i = 0; i < n; i++) {
+      const d = V3(Math.random() - 0.5, Math.random() * 0.9 + 0.05, Math.random() - 0.5).normalize();
+      if (Math.random() < flat) d.y *= 0.25;
+      const v = d.clone().multiplyScalar(r * (1.2 + Math.random() * 2.6)); v.y += r * Math.random() * 0.8;
+      fire.emit(p.clone().addScaledVector(d, r * Math.random() * 0.5), v, r * (0.6 + Math.random() * 0.5), life * (0.8 + d.y * 0.8), 2.6);
+    }
+  },
+  // 隕石の焼けあと：こげ茶のしみと、赤く光る割れ目（割れ目は早くさめる）。地面にすれすれに敷く（敵の足は上に描く）
+  scorch(at, r, life) {
+    const mk = (lava, op) => {
+      const mat = new THREE.MeshBasicMaterial({ map: scorchTex(lava), color: lava ? hdr('#ff7a2a', 2.2) : '#ffffff', blending: lava ? THREE.AdditiveBlending : THREE.NormalBlending,
+        transparent: true, opacity: 0, depthWrite: false, fog: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4 });
+      const ms = new THREE.Mesh(new THREE.PlaneGeometry(2 * r, 2 * r), mat);
+      ms.rotation.set(-Math.PI / 2, 0, Math.random() * 6); ms.position.set(at.x, 0.04, at.z); ms.renderOrder = lava ? 2 : 1;
+      this.fx.add(ms, lava ? life * 0.6 : life, t => { mat.opacity = op * Math.min(1, t * 12) * (t > 0.6 ? (1 - t) / 0.4 : 1); });
+    };
+    mk(false, 0.9); mk(true, 1);
+  },
+  // 岩のかけら：n 個の小さな岩が、p から外・上へ飛び、回りながら落ちて地面ではねる（一回で描く）
+  rockBits(p, n, { speed = 7, size = 0.16, life = 1.3 } = {}) {
+    const mat = new THREE.MeshToonMaterial({ color: '#3a302c', gradientMap: TOON_GRAD, emissive: '#ff5a14', emissiveIntensity: 0.12 });   // 光らせすぎると、赤い六角形に見える
+    const mesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), mat, n); mesh.frustumCulled = false;
+    const B = Array.from({ length: n }, () => ({ p: p.clone().add(V3((Math.random() - 0.5) * 0.8, Math.random() * 0.5, (Math.random() - 0.5) * 0.8)),
+      v: V3(Math.random() - 0.5, 0.5 + Math.random() * 0.9, Math.random() - 0.5).normalize().multiplyScalar(speed * (0.4 + Math.random() * 0.7)),
+      s: size * (0.5 + Math.random()), r: V3(Math.random() * 6, Math.random() * 6, 0), w: V3((Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, 0) }));
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), S = V3();
+    this.fx.add(mesh, life, (t, o, dt) => {
+      B.forEach((b, i) => {
+        b.v.y -= 12 * dt; b.p.addScaledVector(b.v, dt);
+        if (b.p.y < b.s * 0.5) { b.p.y = b.s * 0.5; b.v.multiplyScalar(0.3); b.v.y = Math.abs(b.v.y) * 0.4; }
+        b.r.addScaledVector(b.w, dt);
+        mesh.setMatrixAt(i, M.compose(b.p, Q.setFromEuler(E.set(b.r.x, b.r.y, 0)), S.setScalar(Math.max(1e-4, b.s * (t > 0.8 ? (1 - t) / 0.2 : 1)))));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+    });
   },
   // ---------- シロ（こおりの杖）の技の部品 ----------
   // 氷の粒（ダイヤモンドダスト）：n 個の小さな八面体を一度に描く（粒ごとに描くと、非力なスマホで重い）
