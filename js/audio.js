@@ -3,6 +3,7 @@
 // 音量はオプション画面で決める（vol：bgm・se ともに 0〜1。1 がもとの大きさ）。BGM と効果音は別々の通り道（bgm・se）から master へ
 const Sfx = {
   ctx: null, master: null, se: null, bgm: null, on: true, vol: { bgm: 1, se: 1 },
+  played: 0,   // 鳴らした音の数（tone・noise・wind で数える）。会話の舞台が、その行の演出に音があったかを見る
   init() {
     if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
     setTimeout(() => { if (typeof Music !== 'undefined' && Music.want) { const w = Music.want; Music.want = null; Music.play(w); } }, 50);
@@ -19,6 +20,7 @@ const Sfx = {
   // atk：鳴りはじめから一番大きくなるまでの秒（ふつうは 0.01 でぽんと鳴る。長くすると、ふわっとふくらむ）
   tone(freq, dur, type = 'sine', vol = 0.15, slide = 0, delay = 0, atk = 0.01) {
     if (!this.ctx || !this.on) return;
+    this.played++;
     const t = this.ctx.currentTime + delay, o = this.ctx.createOscillator(), g = this.ctx.createGain();
     o.type = type; o.frequency.setValueAtTime(freq, t);
     if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), t + dur);
@@ -28,6 +30,7 @@ const Sfx = {
   },
   noise(dur, vol = 0.2, freq = 2000, delay = 0) {
     if (!this.ctx || !this.on) return;
+    this.played++;
     const t = this.ctx.currentTime + delay, n = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
@@ -39,6 +42,7 @@ const Sfx = {
   //   noise は鳴りはじめがいちばん強いので、叩いた音に聞こえる。吹きぬける音はこちらで
   wind(dur, vol, f0, f1 = f0, atk = dur * 0.35, delay = 0) {
     if (!this.ctx || !this.on) return;
+    this.played++;
     const t = this.ctx.currentTime + delay, n = Math.floor(this.ctx.sampleRate * dur);
     const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = buf.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
@@ -67,9 +71,8 @@ const Sfx = {
   shield() { this.tone(440, 0.25, 'triangle', 0.07, 300); },
   kill() { this.tone(300, 0.35, 'sine', 0.1, -240); },
   enemy() { this.noise(0.2, 0.2, 600); this.tone(110, 0.2, 'sawtooth', 0.06, -40); },
-  // 会話の舞台で役が出てくる音。仲間・村の人は風を巻いて「ふわっ」、敵は低くうなる「ごおっ」。
-  //   どちらもふくらんでから消える形で、ねこの声（meow）くらいの大きさ。叩いた音（swing・enemy）だと会話の中でうるさかった
-  appear() { this.wind(0.5, 0.025, 1300, 3200, 0.16); this.tone(880, 0.4, 'sine', 0.007, 440, 0.08, 0.1); },
+  // 会話の舞台で敵が出てくる音。低くうなる「ごおっ」。ふくらんでから消える形で、ねこの声（meow）くらいの大きさ
+  //   叩いた音（enemy）だと会話の中でうるさかった。仲間・村の人が出てくるときは音を鳴らさない
   appearFoe() { this.wind(0.6, 0.06, 320, 850, 0.22); this.tone(82, 0.55, 'sawtooth', 0.025, 40, 0, 0.2); },
   turn() { this.tone(1046, 0.06, 'sine', 0.05); },
   door() { this.noise(0.35, 0.08, 900); this.tone(520, 0.12, 'sine', 0.025, 180); },
