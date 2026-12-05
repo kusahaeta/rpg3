@@ -15,8 +15,8 @@ const DASHI = '#d8943c';   // だしの色（だしの大波）
 const KURO_SHADOW = '#6a58c8';   // クロの影の色（残像・黒い気）
 const MOON = '#c8b8ff';   // 月の光（月影の刀・居合）
 const TWIN = '#d8e4ff';   // 双子の小太刀の刃の光
-// 月影一閃のポーズ：刀を低く下げて駆けぬける・刀を左の腰へおさめる（居合の構えより腰が高い）
-const ISSEN_RUN = { hipsY: -0.14, lean: 0.5, twist: -0.3, headX: -0.1, armRx: -0.4, armRz: -1.0, elbowR: 0, armLx: 0.5, armLz: 0.3, elbowL: -0.8, legLx: -1.0, kneeL: 0.9, legRx: 0.7, kneeR: 1.0 };
+// 月影一閃のポーズ：刀をうしろへ流して駆けぬける・刀を左の腰へおさめる（居合の構えより腰が高い）
+const ISSEN_RUN = { hipsY: -0.14, lean: 0.5, twist: -0.3, headX: -0.1, armRx: -0.4, armRz: -1.4, elbowR: 0, armLx: 0.5, armLz: 0.3, elbowL: -0.8, legLx: -1.0, kneeL: 0.9, legRx: 0.7, kneeR: 1.0 };
 const ISSEN_NOTO = { ...POSES.iai, hipsY: -0.08, lean: 0.12, twist: 0.1, headX: 0.15, headY: 0.2, armRz: 0.6, legLx: -0.4, kneeL: 0.35, legRx: 0.3, kneeR: 0.35 };
 // つぶれる演出の元の形：つぶれているあいだに次が当たっても、最初につぶれる前の形を返す
 // （つぶれた途中の形を覚えて戻すと、連続で当たるたびに背が縮んで横に広がっていく）
@@ -571,7 +571,7 @@ const MOVES = {
     async attack(e, ts, c) {
       const m = e.model, h = e.home, cen = this.enemyCenter();
       const x0 = Math.min(...ts.map(t => t.home.x - t.model.radius)) - 1.3, x1 = Math.max(...ts.map(t => t.home.x + t.model.radius)) + 1.3;
-      const z = Math.max(...ts.map(t => t.home.z + t.model.radius)) + 0.8, y = 0.62;
+      const z = Math.max(...ts.map(t => t.home.z + t.model.radius)) + 0.8;
       const at = (x, yy, zz) => V3(h.x + x, yy, h.z + zz);
       // 刀をおさめる向き：左の腰からうしろ下へ（刃が体のかげにかくれて、鞘におさまって見える）
       const sheathDir = () => {
@@ -611,41 +611,48 @@ const MOVES = {
       await GFX.delay(0.35);
       // ② 一閃：画面を横一文字の光が走り、クロは消える（構えの影だけが残る）
       aim.stop();
+      const hilt = m.handPos();   // 光は、鞘から抜く手の高さを走る
       Sfx.swing(); Sfx.tone(4200, 0.25, 'sine', 0.035, -2600);
       this.afterimage(e, { life: 0.55, op: 0.75 });
       this.p.burst(this.hitPoint(e.u), hdr(KURO_SHADOW, 2), 18, { speed: 2.2, life: 0.4, size: 0.12 });
       m.group.visible = false;
       const fi = this.fx.items.length;
-      this.breakLine(at(0.1, 0.62, -0.4), MOON, { angle: 0.03, len: 5, w: 0.035, dur: 0.07, hold: 0.25 });
+      this.breakLine(hilt, MOON, { angle: 0.03, len: 5, w: 0.035, dur: 0.07, hold: 0.25 });
       const flash = this.fx.items[fi] && this.fx.items[fi].obj;   // 画面にはりついた線なので、画を切りかえたら消す
       this.aberr(0.025, 0.3);
       await GFX.delay(0.24);
       if (flash) flash.visible = false;
       // ③ 駆けぬける：敵の列の手前を、左から右へ。カメラは横から先に流れ（顔が見えるよう、クロは画の左から追ってくる）、うしろを敵が流れる。
-      //   通った跡に、月の光の線が残る
+      //   刀は体のうしろへ水平に流し、その切っ先が、通った跡に月の光の線を引いていく
       const a = V3(x0, 0, z), b = V3(x1, 0, z), cz = z + 2.4;
       const p0 = V3(x0 + 1.5, 0.7, cz), p1 = V3(x1 + 0.3, 0.7, cz);
       this.cut(p0, V3(p0.x + 0.4, 0.6, z - 0.5), { fov: 40 });
       moon.place(this.camPos, this.camLook, 0.3, 0.24);
-      const line = this.moonLine(V3(x0, y, z), MOON);
       m.group.visible = true; m.group.position.copy(a); this.face(e, b); m.setPose(ISSEN_RUN);
+      aim = this.swordAim(m); aim.dir.set(a.x - b.x, 0, a.z - b.z).normalize().setY(0.08);   // 切っ先がすこし上がって、線が敵の腰を通る
       this.p.burst(this.hitPoint(e.u), hdr(KURO_SHADOW, 2), 14, { speed: 2, life: 0.35, size: 0.12 });
       this.lastAttack.moved = true;
       Sfx.noise(0.35, 0.2, 5000);
-      const passed = new Set(), cp = V3(), cl = V3(), ghosts = GFX.low ? 6 : 10; let n = 0;   // 残像は一体ごとにモデルを組むので、軽量の画質では少なく
+      const passed = new Set(), cp = V3(), cl = V3(), ghosts = GFX.low ? 6 : 10; let n = 0, line = null;   // 残像は一体ごとにモデルを組むので、軽量の画質では少なく
+      // 切っ先の位置は、骨と刀の向きが決まったあと（late）に読む。線は走りはじめの切っ先から、いまの切っ先まで
+      const trace = () => {
+        const tp = m.tipPos();
+        if (!line) line = this.moonLine(tp, MOON);
+        line.to(tp);
+        for (const t of ts) if (!passed.has(t) && tp.x >= t.home.x) {
+          passed.add(t);
+          this.glint(tp, MOON, 0.5);   // 通りすぎざまの、切っ先の光
+          Sfx.tone(2600 + passed.size * 300, 0.06, 'triangle', 0.025);
+        }
+      };
+      this.late.add(trace);
       await GFX.tween(0.34, (k, p) => {
         m.group.position.lerpVectors(a, b, k);
-        line.to(m.group.position.x);
         cp.lerpVectors(p0, p1, k); cl.set(cp.x + 0.4, 0.6, z - 0.5);
         this.setCam(cp, cl, { snap: true });
         if (n < ghosts && p >= n / ghosts) { n++; this.afterimage(e, { life: 0.4, op: 0.5 }); }
-        for (const t of ts) if (!passed.has(t) && m.group.position.x >= t.home.x) {
-          passed.add(t);
-          this.glint(V3(t.home.x, y, z), MOON, 0.5);   // 通りすぎざまの、刃の光
-          Sfx.tone(2600 + passed.size * 300, 0.06, 'triangle', 0.025);
-        }
       }, k => 1 - (1 - k) * (1 - k));
-      // 列の端で、足をすべらせて止まる
+      // 列の端で、足をすべらせて止まる。刀はうしろへ流したまま、線の端も切っ先についていく
       const b2 = b.clone().add(V3(0.35, 0, 0));
       this.p.burst(V3(b.x, 0.05, b.z), '#8a84a8', 14, { speed: 1.6, up: 0.6, life: 0.45, size: 0.1, drag: 3 });
       GFX.tween(0.16, k => m.group.position.lerpVectors(b, b2, k), Ease.out);
@@ -659,16 +666,19 @@ const MOVES = {
       this.rail(0.95, c2, c2.clone().lerp(l2, 0.06), l2, l2, { fov0: 38, fov1: 36 });   // ちんまで
       this.every(0.9, 12, () => this.p.emit(V3(b2.x - Math.random() * 3, 0.3 + Math.random() * 1.4, z - Math.random() * 1.5), V3(0.25, 0.08, 0), hdr(MOON, 1.8), { life: 1.2, size: 0.03, drag: 0 }));
       await GFX.delay(0.45);
-      // 刀をおさめる：ゆっくり腰へ、さいごはすっと。ちん
-      aim = this.swordAim(m);
+      // 刀をおさめる：ゆっくり腰へ、さいごはすっと。ちん。刀が線をはなれ、線はその場に残る
+      this.late.delete(trace);
       await toSheath(aim, ISSEN_NOTO, 0.5, Ease.in);
       Sfx.tone(2400, 0.14, 'triangle', 0.06); Sfx.tone(3200, 0.3, 'sine', 0.035, 0, 0.03);
       this.glint(m.handPos(), MOON, 0.3);
       if (m.face) m.face.shut = true;
       // ⑤ ちん、と鳴ったとき、みんなが斬れる
       line.end(); moon.fade();
+      const C = this.camera.position, A = line.a, Z = line.b, cross = (x, z, t) => (x - C.x) * (t.home.z - C.z) - (z - C.z) * (t.home.x - C.x);
       for (const t of ts) {
-        const p = this.hitPoint(t.u), ang = this.screenAngle(p.clone().add(V3(-0.5, 0, 0)), p.clone().add(V3(0.5, 0, 0)));
+        // 上から見て、カメラから敵へ向かう線が光の線と交わるところ（画面で、光の線が敵を横切って見えるところ）
+        const c0 = cross(A.x, A.z, t), c1 = cross(Z.x, Z.z, t), p = A.clone().lerp(Z, clamp(c0 / (c0 - c1 || 1), 0, 1));
+        const ang = this.screenAngle(p.clone().add(V3(-0.5, 0, 0)), p.clone().add(V3(0.5, 0, 0)));
         this.fx.slash(p, MOON, { cam: this.camera, size: 2.4, angle: ang, life: 0.4, sym: true });
         this.p.burst(p, hdr(MOON, 2.2), 26, { speed: 3, spread: 0.4, life: 0.6, size: 0.06, drag: 3 });   // 斬れたところから、月の光の粒が横へ散る
         this.squash(t, 0.3);
@@ -2806,6 +2816,7 @@ Object.assign(BattleView.prototype, {
     const m = e.model, cl = this.shadowBody(e.u.key);
     cl.group.position.copy(m.group.position); cl.group.rotation.copy(m.group.rotation);
     cl.setPose(m.pose); cl.update(0, GFX.time);
+    if (m.extras && m.extras.hold && cl.extras && cl.extras.hold) cl.extras.hold.quaternion.copy(m.extras.hold.quaternion);   // swordAim で向けた刀も、そのまま
     return this.fx.add(cl.group, life, (k, o, dt) => {
       if (v) o.position.addScaledVector(v, dt * (1 - k));
       cl.setOpacity(op * (1 - k) * (1 - k));
@@ -2868,29 +2879,37 @@ Object.assign(BattleView.prototype, {
     });
     return ctl;
   },
-  // 月影一閃の太刀すじ：p0 から +x の向きへのびる、月の光の線。奥行きを見て描く（手前に立つクロに、ちゃんとかくれる）。
-  //   面は線を軸にしてカメラへ向けるので、どの向きの画でも細い線に見える。ctl.to(x) で先をのばし、ctl.end() で太く光ってはじけて消える
-  moonLine(p0, col, { w = 0.045 } = {}) {
-    const g = new THREE.Group(); g.position.copy(p0);
+  // 月影一閃の太刀すじ：a から先（ctl.to(p) で動かす。切っ先に合わせる）までの、月の光の線。奥行きを見て描く（手前に立つクロに、ちゃんとかくれる）。
+  //   面は線を軸にしてカメラへ向けるので、どの向きの画でも細い線に見える。ctl.end() で太く光ってはじけて消える
+  moonLine(a, col, { w = 0.045 } = {}) {
+    const g = new THREE.Group(), A = a.clone(), Z = a.clone(); g.position.copy(A);
     const layer = (color, h, op) => {
       const geo = new THREE.PlaneGeometry(1, 1); geo.translate(0.5, 0, 0);
       const ms = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: lineTex(), color, blending: THREE.AdditiveBlending, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide, fog: false }));
       ms.userData.h = h; ms.userData.op = op; ms.renderOrder = 12; g.add(ms); return ms;
     };
     const ls = [layer(hdr(col, 1.4), w * 5, 0.7), layer(hdr('#ffffff', 2.2), w, 1)];
-    let len = 0.001, age = 0, endAt = -1;
-    const ctl = { to(x) { len = Math.max(len, x - p0.x); }, end() { if (endAt < 0) endAt = age; } };
+    let age = 0, endAt = -1;
+    const d = V3(), n = V3(), up = V3(), M = new THREE.Matrix4();
+    const face = () => {
+      d.subVectors(Z, A); const len = Math.max(d.length(), 0.001);
+      if (len > 0.001) d.divideScalar(len); else d.set(1, 0, 0);
+      n.subVectors(this.camera.position, A); n.addScaledVector(d, -n.dot(d)).normalize();
+      g.quaternion.setFromRotationMatrix(M.makeBasis(d, up.crossVectors(n, d), n));
+      g.scale.x = len;
+    };
+    face();
+    for (const ms of ls) ms.scale.y = ms.userData.h;
+    const ctl = { a: A, b: Z, to(p) { Z.copy(p); face(); }, end() { if (endAt < 0) endAt = age; } };
     this.fx.add(g, 30, (k, o, dt) => {
       age += dt;
-      const cp = this.camera.position;
-      g.rotation.x = Math.atan2(-(cp.y - p0.y), cp.z - p0.z);
+      face();
       let thick = 1 + Math.sin(age * 23) * 0.07, op = 1;
       if (endAt >= 0) {
         const f = Math.min(1, (age - endAt) / 0.32);
         thick = 1 + Math.sin(Math.min(1, f * 2.5) * Math.PI / 2) * 0.9; op = 1 - f;
         if (f >= 1) { o.visible = false; this.fx.items.find(it => it.obj === o).life = 0; return; }
       }
-      g.scale.x = len;
       for (const ms of ls) { ms.scale.y = ms.userData.h * thick; ms.material.opacity = ms.userData.op * op; }
     });
     return ctl;
