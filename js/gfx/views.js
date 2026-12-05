@@ -991,10 +991,12 @@ class BattleView extends BaseView {
     for (let i = 0; i < 40; i++) this.p.emit(V3(h.x + (Math.random() - 0.5) * 1.1, h.y + Math.random() * 0.4, h.z + (Math.random() - 0.5) * 1.1), V3(0, 1.5 + Math.random() * 1.5, 0), hdr('#6dff9e', 2.5), { life: 1.0, size: 0.1, drag: 1 });
     e.model.flash('#6dff9e', 0.8);
   }
+  // シールドがつく光：いまいる場所に（技で持ち場をはなれていても）。寄りのカメラでは、光で画面が埋まらないよう小さく
   shieldFx(t) {
     const e = this.ent(t); if (!e) return;
-    this.fx.ring(e.home.clone().add(V3(0, 0.05, 0)), '#8fe0ff', { r: 1.6, life: 0.7 });
-    this.fx.sprite(this.hitPoint(t), '#8fe0ff', 2.4, 0.5, { k: 1.5 });
+    const g = e.model.group.position, p = this.hitPoint(t), k = clamp(this.camera.position.distanceTo(p) / 6, 0.4, 1);
+    this.fx.ring(V3(g.x, 0.05, g.z), '#8fe0ff', { r: 1.6 * k, life: 0.7 });
+    this.fx.sprite(p, '#8fe0ff', 2.4 * k, 0.5, { k: 1.5 });
   }
   buffFx(t, good = true) {
     const e = this.ent(t); if (!e) return;
