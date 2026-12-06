@@ -6,7 +6,7 @@
 //    weak・sp     その攻撃のあと：弱点と弱点ゲージ、スキルポイント（SP）
 //    skill        次の味方の番：戦闘スキル（SP を使う）
 //    order        はじめての敵の番：行動の順番
-//    ult          必殺技ゲージがたまったら：顔を押して構え、発動（敵の番でも割りこめる）
+//    ult          必殺技ゲージがたまったら：丸い必殺技のボタンを押して構え、発動（敵の番でも割りこめる）
 //    bond・speed  2 ウェーブめ：友情ゲージ、戦いの速さ
 //    break        はじめて弱点撃破したあと
 //    item         HP が半分を切ったら：どうぐ
@@ -69,8 +69,8 @@ class BattleTutorial {
       case 'order': return { title: Tx('行動の順番'), modal: true, side: 'right', spot: () => $('.order'),
         text: Tx('左の列は、これから動く順番。いちばん上が、いま動いているもの。いまは敵の番だ。すばやい子ほど、早く番が回ってくる。') };
       case 'ult': return { title: Tx('必殺技'), circle: true, spot: () => u.el.querySelector('.ult'), near: () => u.el,
-        text: Tx('{0}の必殺技ゲージがたまった！　顔のまわりのゲージがいっぱいになると、必殺技〈{1}〉が撃てる。', u.name, u.def.ult.name),
-        keys: Tx('光っている顔を{クリック|タップ}して構える。敵の番でも、割りこんで撃てる。') };
+        text: Tx('{0}の必殺技ゲージがたまった！　丸い必殺技のボタンのまわりのゲージがいっぱいになると、必殺技〈{1}〉が撃てる。', u.name, u.def.ult.name),
+        keys: Tx('光っている必殺技のボタンを{クリック|タップ}して構える。敵の番でも、割りこんで撃てる。') };
       case 'ultGo': return { title: Tx('必殺技'), spot: () => $('.ult-go'), near: () => $('.panel'), text: Tx('ねらいを決めて、発動！'),
         keys: NEEDS_TARGET.has(u.def.ult.target) ? Tx('ねらう敵を{クリック|タップ}して選び、〈発動〉を{クリック|タップ}。') : Tx('〈発動〉を{クリック|タップ}。') };
       case 'bond': return { title: Tx('友情ゲージ'), modal: true, spot: () => $('.bond'),
