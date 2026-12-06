@@ -927,7 +927,7 @@ class Battle {
 
   flashSp() {
     const s = this.$('.sp'); s.classList.remove('flash'); void s.offsetWidth; s.classList.add('flash');
-    this.announce('にくきゅう不足', 'にくきゅうポイント（SP）が足りない', '#ff6b6b');
+    this.announce('スキルポイント不足', 'スキルポイント（SP）が足りない', '#ff6b6b');
   }
 
   confirm() {
