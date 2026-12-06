@@ -113,9 +113,16 @@ class FieldView extends BaseView {
       if (g && g.phys && g.phys.cabin) return { x: g.phys.cx, z: g.phys.cz, yaw: Math.atan2(g.nx, g.nz) };
       if (g) return { x: g.x + g.nx * 3.5, z: g.z + g.nz * 3.5, yaw: Math.atan2(g.nx, g.nz) };
     }
-    // 前回の位置（地形が変わって立てない場所になっていたら、ひとっとびの着く場所から）
+    // 前回の位置（地形が変わって立てない場所になっていたら、はじめに立つ所か、ひとっとびの着く場所から）
+    //   壁ぎわで離れると、記録のときの丸め（小数 2 けた）で、体がほんの少し壁にかかる。そのときは、すぐそばの同じ高さから
+    //   （村はずれの丘の石段を、壁ぞいに上って流れ星の場面を見ると、戻ったときに遠くの壁の中へ飛ばされて、動けなくなっていた）
     if (a.pos && this.rootObj) this.primeRoots(a.pos);
-    if (a.pos && (!this.T || this.T.fits(a.pos.x, a.pos.z, this.bodyR(), undefined, this.moveOpts()))) return a.pos;
+    if (a.pos) {
+      const r = this.bodyR(), o = this.moveOpts();
+      if (!this.T || this.T.fits(a.pos.x, a.pos.z, r, undefined, o)) return a.pos;
+      const q = this.standNear(a.pos.x, a.pos.z, r, o);
+      if (q) return { ...a.pos, x: q.x, z: q.z };
+    }
     // ひとっとびの着く場所（anchor）のそばに、区画の中ほどを向いて立つ。anchorFrom があれば、その出入口から入ってきたように
     if (a.anchor && Z.anchorFrom && this.gates.some(g => g.exit.to === Z.anchorFrom)) return this.arrivalPoint({ from: Z.anchorFrom });
     if (a.anchor) {
@@ -124,8 +131,19 @@ class FieldView extends BaseView {
       if (!this.T || this.T.fits(x, z, 0.4)) return { x, z, yaw: Math.atan2(dx, dz) };
       return { x: ax, z: az + 2, yaw: Math.PI };
     }
-    const s = Z.spawn || Z.anchor;
-    return { x: s[0], z: s[1] + (Z.spawn ? 0 : 2), yaw: Math.PI };
+    // はじめに立つ所（spawn）。ない区画は、ひとっとびの着く場所から（anchor の 2m 南は、壁の中のことがある。村はずれの丘・魔王城など）
+    if (Z.spawn) return { x: Z.spawn[0], z: Z.spawn[1], yaw: Math.PI };
+    return this.arrivalPoint({ anchor: true });
+  }
+  // (x, z) から 1m 以内で、同じ高さに立てる所（なければ null）
+  standNear(x, z, r, o) {
+    const T = this.T, h = T.groundAt(x, z);
+    if (!Number.isFinite(h)) return null;
+    for (let d = 0.05; d <= 1; d += 0.05) for (let k = 0; k < 16; k++) {
+      const a = k / 16 * Math.PI * 2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, g = T.groundAt(px, pz);
+      if (Number.isFinite(g) && Math.abs(g - h) <= STEP && T.fits(px, pz, r, g, o)) return { x: px, z: pz };
+    }
+    return null;
   }
 
   // ============================================================
