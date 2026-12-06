@@ -117,7 +117,7 @@
 | にぼし（お金） | Sardines |
 | 通常攻撃／戦闘スキル／必殺技 | Basic Attack / Skill / Ultimate |
 | とくせい／初手技 | Trait / Opener |
-| にくきゅうポイント（SP） | Paw Points (SP) |
+| スキルポイント（SP） | Skill Points (SP) |
 | 弱点撃破／弱点ゲージ | Weakness Break / Toughness |
 | 友情／友情ゲージ | Bond / Bond Gauge |
 | コンボスキル／最終スキル | Combo Skill / Final Skill |
