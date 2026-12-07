@@ -270,7 +270,11 @@ const GFX = {
 
   setView(view) {
     if (!this.ok) return;
-    if (this.view && this.view !== view && this.view.dispose && !this.view.persist) this.view.dispose();
+    // 前の画面は、新しい画面のシェーダーを作らせてから捨てる。先に捨てると、両方で使うシェーダー（猫・輪郭線など）まで
+    //   いったん消えて、同じものを作り直す（タイトル → 第一章で 14 本）。
+    //   新しい画面でも使う材質・形・画像（輪郭線・TexCache の絵など）は捨てない（捨てると、最初のコマで GPU に送りなおす）
+    const old = this.view && this.view !== view && this.view.dispose && !this.view.persist ? this.view : null;
+    if (old && old.unclip) old.unclip();   // ほかの画面と使い回す材質に付けたもの（戦闘の切り取り面）は、作らせる前に戻す
     this.view = view;
     this.tweens = [];
     this.timeScale = 1;
@@ -279,6 +283,7 @@ const GFX = {
     this.grade.uniforms.aberr.value = 0;
     this.grade.uniforms.tint.value.setRGB(1, 1, 1);
     if (view) { this.applyView(view); this.precompile(view); }
+    if (old) old.dispose(view ? sceneResources(view.scene) : null);
     this.canvas.style.opacity = view ? 1 : 0;
   },
   // 新しい画面のシェーダーを、最初に描く前にまとめて作らせる。描くときに 1 本ずつ作って待つと、はじめて遊ぶとき
@@ -566,20 +571,36 @@ function cheapLight(m, on) {
 
 // GPU に載せたものを手放す。画像は模様（map）だけでなく、光る模様・凹凸なども全部。
 // 使い回している画像を手放しても、次に使うときにまた GPU に載る
-function disposeTree(obj) {
+//   keep：手放さない形・材質・画像（sceneResources。画面を切りかえるとき、次の画面でも使うもの）
+function disposeTree(obj, keep = null) {
   const texs = new Set();
   obj.traverse(o => {
-    if (o.geometry) o.geometry.dispose();
+    if (o.geometry && !(keep && keep.has(o.geometry))) o.geometry.dispose();
     if (o.material) (Array.isArray(o.material) ? o.material : [o.material]).forEach(m => {
-      for (const k in m) if (m[k] && m[k].isTexture) texs.add(m[k]);
-      if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture && !v.isRenderTargetTexture) texs.add(v); }
-      for (const k in m.userData) if (m.userData[k] && m.userData[k].isTexture) texs.add(m.userData[k]);   // onBeforeCompile で渡す画像（森の木立の濃さの地図など）
+      if (keep && keep.has(m)) return;
+      matTextures(m, t => texs.add(t));
       m.dispose();
     });
     // 影の画像（ライトごとに 1024〜2048 四方）
     if (o.isLight && o.shadow && o.shadow.map) o.shadow.dispose();
   });
-  texs.forEach(t => { if (!t.isRenderTargetTexture) t.dispose(); });
+  texs.forEach(t => { if (!t.isRenderTargetTexture && !(keep && keep.has(t))) t.dispose(); });
+}
+// 材質の使う画像ひとつずつに fn を呼ぶ（模様・光る模様・凹凸など、uniforms の画像も）
+function matTextures(m, fn) {
+  for (const k in m) if (m[k] && m[k].isTexture) fn(m[k]);
+  if (m.uniforms) for (const k in m.uniforms) { const v = m.uniforms[k].value; if (v && v.isTexture && !v.isRenderTargetTexture) fn(v); }
+  for (const k in m.userData) if (m.userData[k] && m.userData[k].isTexture) fn(m.userData[k]);   // onBeforeCompile で渡す画像（森の木立の濃さの地図など）
+}
+// 場面が使う形・材質・画像の Set（前の画面を捨てるとき、これは手放さない）
+function sceneResources(scene) {
+  const s = new Set();
+  if (scene.environment) s.add(scene.environment);
+  scene.traverse(o => {
+    if (o.geometry) s.add(o.geometry);
+    if (o.material) for (const m of [].concat(o.material)) { s.add(m); matTextures(m, t => s.add(t)); }
+  });
+  return s;
 }
 
 function addStudioLights(scene, rimColor) {
