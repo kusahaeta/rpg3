@@ -543,10 +543,11 @@ class FieldView extends BaseView {
     const wood = toon('#8a5a36'), dark = toon('#5a3a22');
     if (!plain) for (const sd of [-1, 1]) { const p = outlined(new THREE.CylinderGeometry(0.22, 0.26, 4.2, 8), wood, { thick: 0.002 }); p.position.set(sd * hw, 2.1, 0); g.add(p); }
     if (!plain) { const beam = outlined(new THREE.BoxGeometry(W + 0.8, 0.45, 0.45), dark, { thick: 0.002 }); beam.position.y = 4.1; g.add(beam); }
-    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: signTex(to, locked ? '通れない' : '▶ この先', locked ? '#ff6a6a' : '#ffd27a'), transparent: true, toneMapped: false, side: THREE.DoubleSide }));
+    // 札と光のまくは一枚の板なので、両面を一度で描く（forceSinglePass。すける両面は、ふつう裏・表の二度に分けて描き、シェーダーも 2 本いる）
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), new THREE.MeshBasicMaterial({ map: signTex(to, locked ? '通れない' : '▶ この先', locked ? '#ff6a6a' : '#ffd27a'), transparent: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }));
     sign.position.set(0, 4.75, 0.05); g.add(sign);
     const face = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.5, 3.8), new THREE.MeshBasicMaterial({ map: radialTex('#ffffff', '#000000'), color: hdr(locked ? '#ff8a8a' : '#fff0c8', 0.5),
-      transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
+      transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, forceSinglePass: true }));
     face.position.y = 1.9; g.add(face);
     if (locked) for (const y of [1.0, 2.2]) { const b = outlined(new THREE.BoxGeometry(W + 0.2, 0.3, 0.15), wood, { thick: 0.002 }); b.position.set(0, y, 0.1); b.rotation.z = (y > 2 ? -1 : 1) * 0.18; g.add(b); }
     const arrows = [];
@@ -3448,9 +3449,9 @@ class FieldView extends BaseView {
     else if (!this.town) this.toast(Tx('安全なところを離れた'));
   }
 
-  dispose() {
+  dispose(keep = null) {
     this.groups.forEach(g => g.label.remove());
-    super.dispose();
+    super.dispose(keep);
   }
 
   // ---------------- お店（武器屋・道具屋・宿屋・魚屋・おしゃれ屋） ----------------

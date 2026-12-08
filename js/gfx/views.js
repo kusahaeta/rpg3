@@ -30,10 +30,14 @@ class BaseView {
     this.fx.update(dt, this.camera);
     this.p.update(dt);
   }
-  dispose() {
-    if (this.scene.userData.envRT) this.scene.userData.envRT.dispose();
-    else if (this.scene.environment) this.scene.environment.dispose();
-    disposeTree(this.scene);
+  // keep：次の画面でも使う形・材質・画像（GFX.setView が渡す。手放さない）
+  dispose(keep = null) {
+    const env = this.scene.environment;
+    if (!(env && keep && keep.has(env))) {
+      if (this.scene.userData.envRT) this.scene.userData.envRT.dispose();
+      else if (env) env.dispose();
+    }
+    disposeTree(this.scene, keep);
     if (this.onDispose) this.onDispose();
   }
 }
@@ -562,9 +566,13 @@ class BattleView extends BaseView {
       }
     });
   }
-  dispose() {
+  // 使い回す材質に付けた切り取り面を戻す（GFX.setView が、次の画面のシェーダーを作らせる前に呼ぶ）
+  unclip() {
     if (this.clipped) { this.clipped.forEach((was, m) => { m.clippingPlanes = was; m.needsUpdate = true; }); this.clipped = null; }
-    super.dispose();
+  }
+  dispose(keep = null) {
+    this.unclip();
+    super.dispose(keep);
   }
   // カメラから点 p までの視線をさえぎる地形・大きな小物のうち、いちばん奥のものの深さ（なければ 0）
   //   戦闘のあいだ自動扉は閉じたままなので、扉のマス（D）は床から上の壁まで、まるごと視線をさえぎる

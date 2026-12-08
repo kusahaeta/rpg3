@@ -6552,7 +6552,8 @@ class ZoneKit {
   //   花びらは裏を向いても沈まないよう、絵の色で少しだけ光らせる
   //   花・葉・茎は材質ごとにまとめて描く（batch）。y0：地面からの高さ（花壇や鉢の土の上に植えるとき）
   flowers(x, z, n = 10, r = 2, cols = ['#ffffff', '#ffe07a', '#ffb8d8', '#b8d8ff'], y0 = 0) {
-    const stem = this.batch('leaf2'), leaf = this.batch(this.mc.flowerLeaf || (this.mc.flowerLeaf = new THREE.MeshStandardMaterial({ map: flowerTex('leaf'), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 })));
+    //   葉は光らせない（emissive は黒）。光る模様（emissiveMap）を付けておくのは、花びら・屋台の垂れ幕と同じシェーダーで描けるようにするため
+    const stem = this.batch('leaf2'), leaf = this.batch(this.mc.flowerLeaf || (this.mc.flowerLeaf = new THREE.MeshStandardMaterial({ map: flowerTex('leaf'), emissiveMap: flowerTex('leaf'), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.9 })));
     const heads = cols.map(c => this.batch(this.mc['flower' + c] || (this.mc['flower' + c] = new THREE.MeshStandardMaterial({ map: flowerTex(c), emissiveMap: flowerTex(c), emissive: new THREE.Color('#ffffff'), emissiveIntensity: 0.3, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.8 }))));
     const UV = [[0, 0], [1, 0], [1, 1], [0, 1]];
     // 中心 c、法線 nrm の向きに置く一辺 2s の板（u の向きを ang だけまわす）
@@ -7061,8 +7062,9 @@ class ZoneKit {
     this.reserve(x, z, Math.max(w, d) / 2 + 1);
     return { at, faceRy };
   }
+  //   一枚の板なので、両面を一度で描く（forceSinglePass）。すける両面の材質は、ふつう裏・表の二度に分けて描き、シェーダーも 2 本いる
   sign(x, z, ry, text, sub, col = '#ffd27a', y = 3.6, w = 3.2) {
-    return this.mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: signTex(text, sub, col), transparent: true, toneMapped: false, side: THREE.DoubleSide }), x, y, z, { ry, noShadow: true });
+    return this.mesh(new THREE.PlaneGeometry(w, w / 4), new THREE.MeshBasicMaterial({ map: signTex(text, sub, col), transparent: true, toneMapped: false, side: THREE.DoubleSide, forceSinglePass: true }), x, y, z, { ry, noShadow: true });
   }
   signpost(x, z, ry, text, sub) {
     this.box(x, z, 0.18, 2.2, 0.18, 'wood2');
@@ -7307,7 +7309,8 @@ class ZoneKit {
     vg.beginPath(); vg.rect(0, 0, 512, 34); for (let i = 0; i < 8; i++) { vg.moveTo(i * 64 + 64, 33); vg.arc(i * 64 + 32, 33, 32, 0, Math.PI); } vg.clip();
     stripes(vg, 64); vg.fillStyle = 'rgba(0,0,0,.18)'; vg.fillRect(0, 6, 512, 2);
     const tex = c => { const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
-    const valance = new THREE.MeshStandardMaterial({ map: tex(vc), roughness: 0.9, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
+    // 光る模様は、花（ZoneKit.flowers）の花びら・葉と同じシェーダーで描くため（emissive は黒なので光らない）
+    const vt = tex(vc), valance = new THREE.MeshStandardMaterial({ map: vt, emissiveMap: vt, roughness: 0.9, metalness: 0, alphaTest: 0.5, side: THREE.DoubleSide });
     valance.userData.noShadow = true;
     return (TexCache[k] = { board: TexCache.stallBoard, cloth: new THREE.MeshStandardMaterial({ map: tex(cc), roughness: 0.9, metalness: 0 }), valance });
   }
@@ -7476,7 +7479,8 @@ class ZoneKit {
     const H = 0.85, roofM = o.roof || 'roofRed';
     // 井戸枠：目地と暗い井戸の内側に、色の少しずつ違う石を三段、半分ずつずらして積む
     at(new THREE.CylinderGeometry(0.8, 0.8, H, 22, 1, true), this.stdM('#6e675c', 1, { side: THREE.DoubleSide }), 0, H / 2, 0);
-    at(new THREE.CylinderGeometry(0.7, 0.7, H, 22, 1, true), this.stdM('#26221e', 1, { side: THREE.BackSide }), 0, H / 2, 0);
+    //   内側は両面（見えるのは内向きの面だけ。外向きの面は井戸枠と縁石にかくれる）。裏面だけにすると、この 1 つのために別のシェーダーを作ることになる
+    at(new THREE.CylinderGeometry(0.7, 0.7, H, 22, 1, true), this.stdM('#26221e', 1, { side: THREE.DoubleSide }), 0, H / 2, 0);
     const stoneGeo = new THREEX.RoundedBoxGeometry(0.44, 0.25, 0.3, 2, 0.06), stoneM = ['#b4ad9f', '#a29b8e', '#bdb5a5', '#9a9284'].map(c => this.stdM(c, 0.95));
     for (let k = 0; k < 3; k++) for (let i = 0; i < 11; i++) {
       const a = (i + (k % 2) * 0.5) / 11 * Math.PI * 2, s = 0.85 + this.r() * 0.03;
