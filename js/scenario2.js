@@ -1419,7 +1419,7 @@ const RECAP_2 = {
 // ------------------------------------------------------------
 //  物語の進行
 //  away：その段階のあいだ、一行を離れている子（フィールドの隊列と戦闘に出ない。js/state.js の teamMembers）
-//  heal：目的地に着いたら、会話の前にみんなの HP を全回復する（やられた子も起きる。全員の力がいる仕掛けの前など。js/story.js の arrive）
+//  heal：目的地に着いたら、会話の前にみんなの HP を全回復する（やられた子も起きる。全員の力がいる仕掛けの前・宿から遠いボスの前など。js/story.js の arrive）
 //  review：その会話を見終えたら、iOS のアプリで一度だけ App Store のレビューを頼む（js/story.js の askReview）
 // ------------------------------------------------------------
 const STORY = [
@@ -1432,10 +1432,13 @@ const STORY = [
     { t: 'scene', id: 'c1_01', g: '魚どろぼう' },
     { t: 'scene', id: 'c1_02', g: '流れ星の夜' },
     { t: 'field', zone: 'hill', at: [-1, -6.6], start: ['pokapoka', -17, -4], near: ['pokapoka', 'hill'], yaw: 1.3, scene: 'c1_03', g: '流れ星の落ちた、村はずれの丘へ行く' },
-    { t: 'field', zone: 'pokapoka', at: [0, -9], scene: 'c1_04', g: '村に戻って、村長にクロのことを話す' },
-    { t: 'field', zone: 'forest_in', at: [-2, -9], scene: 'c1_05', battle: '1-1', g: '村の南の、ほしふる森へ' },
+    // 丘の会話（「村に戻ろう、クロ！」）から、そのまま村長の家の前へ。来た道を歩いて戻るだけの段階は置かない（はじめての戦いまでを短く）
+    { t: 'scene', id: 'c1_04', g: '村長の頼み' },
+    // start：村長の頼みを聞いた所（c1_04 の舞台）から、南のほしふる森のほうを向いて歩き出す
+    { t: 'field', zone: 'forest_in', at: [-2, -9], start: ['pokapoka', 0, -7], near: ['pokapoka', 'forest_in'], yaw: 0, scene: 'c1_05', battle: '1-1', g: '村の南の、ほしふる森へ' },
     { t: 'field', zone: 'forest_deep', at: [-4, -5], scene: 'c1_06', battle: '1-2', g: 'ほしふる森の奥へ進む' },
-    { t: 'field', zone: 'rat_nest', at: [0, -7], scene: 'c1_07', battle: '1-3', after: 'c1_08', g: '森の奥の東、ネズミの王国をたずねる' },
+    // heal：はじめてのボス。森で減った HP のままだと、敵をよけて進んだ子（Lv.3 ほど）は勝てないことが多い
+    { t: 'field', zone: 'rat_nest', at: [0, -7], heal: true, scene: 'c1_07', battle: '1-3', after: 'c1_08', g: '森の奥の東、ネズミの王国をたずねる' },
     { t: 'field', zone: 'pokapoka', at: [0, 5], scene: 'c1_09', g: '村に帰って、村長に報告する' },
     { t: 'reward', niboshi: 300, g: '第一章 おしまい' },
   ] },

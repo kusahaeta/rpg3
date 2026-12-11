@@ -1044,7 +1044,6 @@ Object.assign(EN, {
   // ── scenario2.js STORY
   '第一章　流れ星と黒猫': 'Chapter 1　The Shooting Star and the Black Cat',
   '流れ星の落ちた、村はずれの丘へ行く': 'Go to Outskirts Hill, where the shooting star fell',
-  '村に戻って、村長にクロのことを話す': 'Return to the village and tell the Chief about Kuro',
   '村の南の、ほしふる森へ': 'To Starfall Forest, south of the village',
   'ほしふる森の奥へ進む': 'Head deeper into Starfall Forest',
   '森の奥の東、ネズミの王国をたずねる': 'Visit the Mouse Kingdom, east of the forest depths',

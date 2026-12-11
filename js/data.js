@@ -489,7 +489,7 @@ const CHAPTERS = [
     stages: [
       { id: '1-1', name: 'ほしふる森の入口', lv: 1,  tutorial: true, waves: [['slime', 'slime'], ['slime', 'kinoko', 'slime']] },
       { id: '1-2', name: 'ほしふる森の奥',   lv: 3,  waves: [['risu', 'kinoko', 'risu'], ['nezumi', 'slime', 'nezumi']] },
-      { id: '1-3', name: 'ネズミの王国',     lv: 6,  boss: true, waves: [['nezumi', 'nezumi', 'nezumi'], ['king_nezumi']] },
+      { id: '1-3', name: 'ネズミの王国',     lv: 5,  boss: true, waves: [['nezumi', 'nezumi', 'nezumi'], ['king_nezumi']] },
     ] },
   { id: 'c2', name: 'ミャオ街道', bg: 'road', desc: '世界の異変を調べる旅。街道の先で、ふしぎな仲間と出会う。',
     stages: [
