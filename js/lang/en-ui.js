@@ -497,10 +497,11 @@ Object.assign(EN, {
   // ── story.js EndingScreen
   'クリアおめでとう！': 'Congratulations on clearing the game!',
   '　村の猫神社の奥で、ふしぎな夢の世界への道が開いたらしい……': ' They say a path to a strange dream world has opened deep within the village\'s Cat Shrine...',
-  // ── tutorial.js BattleTutorial
-  'たたかいかた': 'How to Fight',
+  // ── tutorial.js TutCard
   '説明をとばす': 'Skip tutorial',
   '{クリック|タップ}で次へ ▶': '{Click|Tap} to continue ▶',
+  // ── tutorial.js BattleTutorial
+  'たたかいかた': 'How to Fight',
   '{0}の番！　まずは通常攻撃の〈{1}〉で、敵をたたいてみよう。': '{0}\'s turn! First, try hitting an enemy with the Basic Attack "{1}."',
   '光っているボタンを{クリック|タップ}すると攻撃。先に敵を{クリック|タップ}すると、ねらう敵を変えられる。': '{Click|Tap} the glowing button to attack. {Click|Tap} an enemy first to change your target.',
   '弱点と弱点ゲージ': 'Weaknesses & Toughness',
@@ -524,6 +525,12 @@ Object.assign(EN, {
   '弱点ゲージが 0 になって、〈弱点撃破〉！　撃破した敵は大きなダメージを受けて、番がおくれる。ゲージは、その敵の次の番でもとにもどる。': 'Toughness hit 0—Weakness Break! A broken enemy takes big damage and loses time before its turn. Its Toughness comes back on its next turn.',
   'HP がへってきたら〈どうぐ〉。〈{0}〉で HP を回復できる。どうぐを使うと、その子の番は終わる。': 'Running low on HP? Use Items! "{0}" restores HP. Using an item ends that cat\'s turn.',
   'ボタンを{クリック|タップ}して開く。': '{Click|Tap} the button to open the list.',
+  // ── tutorial.js WarpTutorial
+  'ぼうけんのこつ': 'Adventure Tip',
+  'ワールドマップから、行ったことのある場所へ〈ひとっとび〉できる。{0}へも、すぐに帰れる！': 'From the World Map, you can warp to any place you\'ve been. You can get back to {0} in a flash!',
+  '光っている MAP のボタンを{クリック|タップ}して、地図を開こう。': '{Click|Tap} the glowing MAP button to open the map.',
+  '◆ のしるしが、いまの目的地。{0}を{クリック|タップ}すると、ひとっとび！': 'The ◆ marks where you\'re headed. {Click|Tap} {0} to warp there!',
+  'ワールドマップは、いつでも MAP のボタンから開ける。': 'You can open the World Map any time with the MAP button.',
   // ── gfx/core.js GFX_TIERS
   'なめらか（60fps）': 'Smooth (60fps)',
   '省エネ（30fps）': 'Eco (30fps)',

@@ -1018,9 +1018,11 @@ html[lang=en] .op-row > b { width: 176px; letter-spacing: 0; }
   border-radius: 99px; border: 1px solid rgba(255, 236, 214, .35); background: rgba(255, 246, 232, .08); }
 .tut-skip:hover { color: #fff; border-color: rgba(255, 236, 214, .7); }
 .tut-text { font-size: 16px; line-height: 1.7; }
+.tut-nb { white-space: nowrap; }
 .tut-keys { margin-top: 6px; padding-top: 6px; border-top: 1px dashed rgba(255, 207, 106, .35); font-size: 14px; line-height: 1.6; color: #ffd9a8; }
 .tut-next { margin-top: 4px; text-align: right; font-size: 12px; font-weight: 700; color: #ffcf6a; animation: blink 1.2s ease-in-out infinite; }
 .battle.cine .tut, .battle.ended .tut { display: none; }
+.tut.fd-tut { z-index: 70; }   /* 探索のひとっとびの説明：ワールドマップ（.overlay）の上にも出す */
 /* スマホは画面ごと縮んで映るので、札の文字と「説明をとばす」を大きく */
 body.touch .tut-card { width: 560px; }
 body.touch .tut-head b { font-size: 22px; }

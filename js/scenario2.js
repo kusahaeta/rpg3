@@ -1421,6 +1421,7 @@ const RECAP_2 = {
 //  away：その段階のあいだ、一行を離れている子（フィールドの隊列と戦闘に出ない。js/state.js の teamMembers）
 //  heal：目的地に着いたら、会話の前にみんなの HP を全回復する（やられた子も起きる。全員の力がいる仕掛けの前・宿から遠いボスの前など。js/story.js の arrive）
 //  review：その会話を見終えたら、iOS のアプリで一度だけ App Store のレビューを頼む（js/story.js の askReview）
+//  tip：その段階の探索で出す説明。'warp'：目的地へ、ワールドマップからひとっとびできること（js/tutorial.js の WarpTutorial）
 // ------------------------------------------------------------
 const STORY = [
   // clearSet：章のおしまいの画面の背景（SceneryView の loc）。区画のその場所を中心に、face の向きを見る。
@@ -1439,7 +1440,8 @@ const STORY = [
     { t: 'field', zone: 'forest_deep', at: [-4, -5], scene: 'c1_06', battle: '1-2', g: 'ほしふる森の奥へ進む' },
     // heal：はじめてのボス。森で減った HP のままだと、敵をよけて進んだ子（Lv.3 ほど）は勝てないことが多い
     { t: 'field', zone: 'rat_nest', at: [0, -7], heal: true, scene: 'c1_07', battle: '1-3', after: 'c1_08', g: '森の奥の東、ネズミの王国をたずねる' },
-    { t: 'field', zone: 'pokapoka', at: [0, 5], scene: 'c1_09', g: '村に帰って、村長に報告する' },
+    // tip：ボスの戦いのあと、ネズミの王国から村までは遠いので、ワールドマップのひとっとびを教える
+    { t: 'field', zone: 'pokapoka', at: [0, 5], scene: 'c1_09', tip: 'warp', g: '村に帰って、村長に報告する' },
     { t: 'reward', niboshi: 300, g: '第一章 おしまい' },
   ] },
   // 第二章：切り通しの見晴らし台から、関所の砦のむこうの、ニャハハ王国のお城と笑顔の塔（つぎの章の行き先）を見る（お城と塔は、まん中の札より上に。下には、野の川と石の橋）
