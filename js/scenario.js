@@ -6,7 +6,8 @@
 //  わらいメーター：シーンの meter: { name, max } と、行の演出の meter: n（笑わせる相手のごきげん。会話の上に出る）
 //  { give: 'キャラ' } 仲間になる ／ { flag: '名前', say: '知らせ' } 物語のフラグ ／ { bond: [a, b, 点] } 友情
 //  演出（js/stage.js）：f 表情 / g 身振り / to 相手 / r 周りの反応 / look 視線 / face 体の向き / stance 立ち方 /
-//    move 歩く / hold 小物 / enter 登場 / exit 退場 / defeat 撃破 / fx 効果 / cam カメラ / later [秒, 演出] / bgm 曲
+//    move 歩く / put その場へ移す（画の切りかえで道のりを飛ばす） / hold 小物 / enter 登場 / exit 退場 / defeat 撃破 / fx 効果 / cam カメラ / later [秒, 演出] / bgm 曲
+//    lock 秒 … そのあいだ、押しても先へ進めない（演出を見せきる。▼ も出さない）
 //    ud { 敵: { 状態 } } 敵の模型へ渡す状態（リスの mood・push・bow など。stage の cast にも書ける。calm: true の敵は、しゃべっても光らない）
 //  stage：どの区画のどこで演じるか（zone / at / face。at は地形マップの区画ならマス座標）。
 //    仲間はその場面までに加わった子が自動で隊列を組み、ほかの人物は向かいに立つ。cast で個別に上書き
@@ -25,11 +26,14 @@ const SCENES = {
   c1_01: { title: '魚どろぼう', bgm: 'village',
     stage: { zone: 'pokapoka', at: [12, 1.5], face: 90, host: 'sakanaya',
       cast: { mike: { at: [0, 0], item: 'fish' }, sakanaya: { at: [0.2, 2.6], face: 'mike' }, sonchou: { at: [-2.5, -5], hidden: true, face: 'mike' } },
-      points: { tree: [120, 30, 20] }, wide: { pos: [-3.4, 2.1, -4.4], look: [0.7, 0.6, 1.8] } },
+      points: { tree: [120, 30, 20] }, wide: { pos: [-3.4, 2.1, -4.4], look: [0.7, 0.6, 1.8] },
+      // open：ゲームのいちばん最初の画。宿屋の屋根の向こうの、にゃんだーの樹を見上げたところから、魚を手にしたミケと魚屋へおろす（台本の「樹が見える、ぽかぽか村」。タイトルの樹からつながる）
+      shots: { open: { pos: [-3.0, 0.8, -2.0], look: [30, 10, 5], to: { pos: [-3.4, 2.1, -4.4], look: [0.7, 0.6, 1.8] } } } },
     lines: [
-      ['n', 'ミャオニアの世界。南の森の向こうに、大きな「にゃんだーの樹」が見える、ぽかぽか村。……今日も、平和な朝。', { cam: 'wide', dur: 7, r: { mike: 'joy' } }],
+      // ミケは盗った魚を胸の前に持って、うっとり見ている（魚屋に見つかるまで）
+      ['n', 'ミャオニアの世界。南の森の向こうに、大きな「にゃんだーの樹」が見える、ぽかぽか村。……今日も、平和な朝。', { cam: 'open', dur: 8, drift: 0, r: { mike: 'joy' }, stance: { mike: 'gazeHand' } }],
       ['n', '……のはずだった。', { cam: 'mike', close: true, r: { mike: ['smile', 'hop'] } }],
-      ['sakanaya', 'あっ！　ミケ！　また魚盗ったね！', { f: 'angry', g: 'point', to: 'mike', r: { mike: ['surprise', 'recoil'] } }],
+      ['sakanaya', 'あっ！　ミケ！　また魚盗ったね！', { f: 'angry', g: 'point', to: 'mike', r: { mike: ['surprise', 'recoil'] }, stance: { mike: 'idle' } }],
       ['mike', 'と、盗ってないよ！　ちょっと持ってるだけ！', { f: 'surprise', g: 'shrug' }],
       ['sakanaya', 'じゃあ、そのよだれは何だい！', { f: 'angry', g: 'point', to: 'mike' }],
       ['mike', 'こ、これは……朝つゆ！', { f: 'worry', g: 'shake' }],
@@ -55,10 +59,13 @@ const SCENES = {
     stage: { zone: 'pokapoka', at: [-18.5, -5.2], face: 100, bg: 'night',
       cast: { mike: { at: [0, 0], stance: 'kneel', f: 'gentle' } },
       points: { crater: [0, 0.5, 75], sky: [0, 14, 40] },
-      wide: { pos: [3.8, 0.7, 4.8], look: [-0.6, 0.85, -0.6] } },
+      wide: { pos: [3.8, 0.7, 4.8], look: [-0.6, 0.85, -0.6] },
+      // night：星空から、家の前に座るミケへカメラをおろす／stars：ミケのうしろから、ミケが話しかけている星空を見上げる（寄りの画が続かないように）
+      shots: { night: { pos: [3.8, 0.6, 4.8], look: [-3, 14, -8], to: { pos: [3.8, 0.7, 4.8], look: [-0.6, 0.85, -0.6] } },
+        stars: { pos: [-0.8, 0.35, -1.5], look: [2, 6, 14] } } },
     lines: [
-      ['n', 'その夜。ミケは家の前に座って、ひとり、星を見ていた。', { cam: 'wide', dur: 8, look: { mike: 'sky' } }],
-      ['mike', '……お父さん、お母さん。ぼく、今日も元気だよ。', { f: 'gentle', g: 'lookUp', look: { mike: 'sky' } }],
+      ['n', 'その夜。ミケは家の前に座って、ひとり、星を見ていた。', { cam: 'night', dur: 5, look: { mike: 'sky' } }],
+      ['mike', '……お父さん、お母さん。ぼく、今日も元気だよ。', { f: 'gentle', g: 'lookUp', look: { mike: 'sky' }, cam: 'stars', dur: 6 }],
       ['mike', '今日はね、魚屋のおばちゃんと村長に、いっぺんに叱られちゃった。', { f: 'pout', look: { mike: 'sky' } }],
       ['mike', '……今日も魚、おいしかった。……へへ。', { f: 'smile', look: { mike: 'sky' } }],
       ['n', 'ミケは、小さいころに両親をモンスターに奪われている。……そのことを思い出すと、胸の奥がちくりと痛む。だから、いつも笑っていることにしていた。', { cam: 'mike', close: true, dur: 8, r: { mike: 'sad' } }],
@@ -76,8 +83,13 @@ const SCENES = {
   c1_03: { title: '空から来た黒猫', bgm: 'village',
     stage: { zone: 'hill', at: [0, 6], face: 0,
       cast: { mike: { at: [0, 0] }, kuro: { at: [0.4, 9.4], stance: 'down', f: 'pained', face: 'mike' } },
-      points: { rock: [0, 1, 10], tree: [10, 30, -120] },
-      wide: { pos: [-3.2, 2.2, 0.6], look: [0.2, 0.4, 8.5] } },
+      // rock：友情の実（区画の starRock。クロのま後ろだと体にかくれるので、クロの左うしろ）／tree：空のにゃんだーの樹（区画ごとに方角がちがうので、点の名前で）
+      points: { rock: [-1.6, 0, 10.4], tree: 'skyTree' },
+      wide: { pos: [-3.2, 2.2, 0.6], look: [0.2, 0.4, 8.5] },
+      // offer：魚を差し出すミケと、起きあがったクロを横から（魚を持つ左手の側。二匹はくぼ地の底なので、見る点は舞台の床より低い）／fruit：割れた友情の実と、クロ／
+      //   treeUp：割れた実から、実の落ちてきた空の樹へ、カメラを上げる（樹の話で、樹を映す。くぼ地のふちに当たらないよう free）
+      shots: { offer: { pos: [-3.72, 0.5, 9.18], look: [0.2, -0.3, 8.4] }, fruit: { pos: [-3.0, 0.9, 8.4], look: [-0.7, -0.3, 10.2] },
+        treeUp: { pos: [-0.6, 0.5, 11.6], look: [-1.6, 0, 10.4], to: { pos: [-0.6, 0.3, 11.6], look: [-161.5, 88, -157.8] }, free: true } } },
     lines: [
       ['n', '翌朝。村はずれの丘の、流れ星の落ちたところへ行ってみると……', { cam: 'wide', dur: 7 }],
       ['mike', '……こ、こわくないし。星を、ひろうだけだし……。', { f: 'worry', g: 'fist', look: { mike: 'rock' } }],
@@ -85,12 +97,14 @@ const SCENES = {
       ['mike', 'ねえ、だいじょうぶ？　生きてる？', { f: 'worry', g: 'offer', to: 'kuro' }],
       ['kuro', '……………', { f: 'pained', stance: { kuro: 'weak' } }],
       ['kuro', '……世界が滅びる。', { f: 'serious', stance: { kuro: 'idle' }, look: { kuro: 'mike' }, r: { mike: 'surprise' } }],
-      ['mike', 'その前に、腹減ってない？', { f: 'smile', g: 'offer', hold: { mike: 'fish' }, to: 'kuro' }],
-      ['kuro', '……は？', { f: 'surprise', g: 'tilt' }],
+      // 魚は、クロが受けとるまで差し出したまま
+      // 魚を持つ左手で差しだす（g: 'offer' は右手で、空の手を出していた）。stance で、そのまま差しだしておく
+      ['mike', 'その前に、腹減ってない？', { f: 'smile', g: 'give', hold: { mike: 'fish' }, to: 'kuro', cam: 'offer', stance: { mike: 'offerL' } }],
+      ['kuro', '……は？', { f: 'surprise', g: 'tilt', cam: 'keep' }],
       ['n', 'ぐうぅ〜〜〜。……黒猫のおなかが、盛大に鳴った。', { cam: 'kuro', close: true, r: { kuro: 'shy' } }],
       ['kuro', '……面倒だ。', { f: 'shy', g: 'turnAway' }],
       ['mike', 'へへっ、はい、半分こ！　ぼくはミケ。きみは？', { f: 'joy', g: 'give', r: { kuro: 'surprise' } }],
-      ['kuro', '……クロだ。', { f: 'serious', hold: { mike: null, kuro: 'fish' } }],
+      ['kuro', '……クロだ。', { f: 'serious', hold: { mike: null, kuro: 'fish' }, stance: { mike: 'idle' } }],
       ['n', 'クロは、半分この魚を、あっというまに平らげた。', { cam: 'kuro', close: true, hold: { kuro: null }, r: { mike: 'surprise' } }],
       ['kuro', '……悪くない。', { f: 'shy', g: 'nod', r: { mike: ['joy', 'laugh'] } }],
       ['mike', 'ねえ、ゆうべの流れ星……もしかして、クロもいっしょに落ちてきたの？', { f: 'smile', g: 'tilt', to: 'kuro' }],
@@ -98,11 +112,12 @@ const SCENES = {
       ['kuro', '……星を、追っていただけだ。', { f: 'serious' }],
       ['mike', 'すっごーい！　空から来た猫だ！', { f: 'joy', g: 'cheer' }],
       ['kuro', '……追っていた、だけだ。', { f: 'angry', g: 'shake' }],
-      ['kuro', '……それに、あれは星じゃない。にゃんだーの樹の、「友情の実」だ。', { f: 'serious', g: 'point', look: { kuro: 'rock', mike: 'rock' }, cam: 'look:rock', dur: 6 }],
+      ['kuro', '……それに、あれは星じゃない。にゃんだーの樹の、「友情の実」だ。', { f: 'serious', g: 'point', look: { kuro: 'rock', mike: 'rock' }, cam: 'fruit', dur: 6 }],
       ['mike', '実！？　食べられる！？', { f: 'joy', g: 'hop', look: { mike: 'rock' } }],
       ['kuro', '……落ちて、割れた。……まだ、熟してもいなかったのに。', { f: 'sad', g: 'lookDown', r: { mike: 'worry' } }],
-      ['mike', '……そういえば、村長さんも言ってた。今年は、樹の実りがとても悪いって。', { f: 'worry', g: 'think', look: { mike: 'tree' } }],
-      ['kuro', '……樹が、弱っているんだ。', { f: 'serious', look: { kuro: 'tree', mike: 'tree' } }],
+      ['mike', '……そういえば、村長さんも言ってた。今年は、樹の実りがとても悪いって。', { f: 'worry', g: 'think', look: { mike: 'tree' }, cam: 'treeUp', dur: 6 }],
+      // 樹を映したまま、クロの声。クロは樹のほうを向いたまま（次の行で、ミケが向きなおってたずねる）
+      ['kuro', '……樹が、弱っているんだ。', { f: 'serious', look: { kuro: 'tree', mike: 'tree' }, face: { kuro: 'tree' }, cam: 'keep' }],
       ['mike', 'あの樹が……？　どうして？', { f: 'worry', g: 'tilt', to: 'kuro' }],
       ['kuro', '……わからない。だから、調べている。', { f: 'serious', g: 'shake' }],
       ['kuro', '……あの樹が枯れたら、ただじゃすまない。……このままだと、世界が滅びる。', { f: 'serious', look: { kuro: 'tree' } }],
@@ -130,28 +145,41 @@ const SCENES = {
       ['kuro', '……引っぱるな。', { f: 'serious', move: { kuro: [1.1, 6] } }],
     ] },
   c1_04: { title: '村長の頼み',
-    stage: { zone: 'pokapoka', at: [0, -7], face: 0, host: 'sonchou', cast: { sonchou: { at: [0, 2.6], face: 'mike' } } },
+    stage: { zone: 'pokapoka', at: [0, -7], face: 0, host: 'sonchou', cast: { sonchou: { at: [0, 2.6], face: 'mike' } },
+      // tree：空の樹（村の真南）／forest：村の南の、ほしふる森の入口
+      points: { tree: 'skyTree', forest: [3, 1, -37] },
+      // 二十行が、ミケの頭ごしに石段の前の村長を見る画ばかりにならないように、行ごとに画を変える
+      //   side：東から三匹を横に／treeBack：空の樹を背にしたミケ（村長のそばの低い所から）／chiefUp：樹を見上げる村長／chiefClose：村長の頼み
+      //   fish：村長の左手の焼き魚が見える東から／south：広場ごしに、南の森の入口と宿屋・武器屋
+      shots: {
+        side: { pos: [3.6, 1.0, 1.4], look: [-0.3, 0.7, 1.2] },
+        treeBack: { pos: [1.1, 0.3, 3.0], look: [-0.5, 1.6, -6] },
+        chiefUp: { pos: [0.8, 0.6, 1.0], look: [0, 0.72, 2.6] },
+        chiefClose: { pos: [0.7, 0.8, 1.0], look: [0, 0.62, 2.6] },
+        fish: { pos: [3.2, 0.9, 0.6], look: [-0.2, 0.62, 1.4] },
+        south: { pos: [1.6, 1.5, 4.2], look: [-0.5, 0.9, -12] },
+      } },
     lines: [
-      ['sonchou', '空から猫が落ちてきた、じゃと？', { f: 'surprise', g: 'surprise', to: 'mike' }],
+      ['sonchou', '空から猫が落ちてきた、じゃと？', { f: 'surprise', g: 'surprise', to: 'mike', cam: 'side' }],
       ['kuro', '……クロだ。', { f: 'serious', g: 'nod', to: 'sonchou' }],
-      ['mike', 'それでね、ゆうべの流れ星は、にゃんだーの樹の実だったんだ！　クロが言うには、樹が弱ってるんだって！', { f: 'worry', g: 'explain', to: 'sonchou' }],
-      ['sonchou', '……ふむ。樹の実りが悪いのは、わしも気になっておった。今年は、森の木の実も、ほとんど実らんかった。', { f: 'worry', g: 'explain' }],
-      ['sonchou', 'そのせいかのう。ほしふる森のネズミどもが、夜な夜な村の食べ物を持っていくんじゃ。', { f: 'worry', g: 'point', look: { all: 'forest' } }],
+      ['mike', 'それでね、ゆうべの流れ星は、にゃんだーの樹の実だったんだ！　クロが言うには、樹が弱ってるんだって！', { f: 'worry', g: 'explain', to: 'sonchou', cam: 'treeBack' }],
+      ['sonchou', '……ふむ。樹の実りが悪いのは、わしも気になっておった。今年は、森の木の実も、ほとんど実らんかった。', { f: 'worry', g: 'explain', look: { sonchou: 'tree' }, cam: 'chiefUp' }],
+      ['sonchou', 'そのせいかのう。ほしふる森のネズミどもが、夜な夜な村の食べ物を持っていくんじゃ。', { f: 'worry', g: 'point', look: { all: 'forest' }, cam: 'south' }],
       ['sonchou', '……ところが、ふしぎでな。持っていったあとには、かならず、どんぐりの帽子がひとつ、置いてある。', { f: 'neutral', g: 'think' }],
       ['mike', 'どんぐりの帽子？　中身は？', { f: 'neutral', g: 'tilt' }],
       ['sonchou', 'ない。帽子だけじゃ。芋が三つ消えれば、帽子が三つ。きっちり、持っていった数だけな。', { f: 'worry', g: 'shake' }],
       ['kuro', '……代金のつもりか。', { f: 'serious', g: 'think' }],
       ['mike', 'どろぼうなのに、お代を置いてくの？　へんなの！', { f: 'surprise', g: 'tilt' }],
-      ['sonchou', '……お代も置かずに「味見」していく誰かさんより、よほど律儀じゃな。', { f: 'serious', g: 'shake', to: 'mike' }],
+      ['sonchou', '……お代も置かずに「味見」していく誰かさんより、よほど律儀じゃな。', { f: 'serious', g: 'shake', to: 'mike', cam: 'side' }],
       ['kuro', '……盗ったのか。', { f: 'serious', g: 'tilt', to: 'mike' }],
       ['mike', '味見！', { f: 'joy', g: 'raise' }],
-      ['sonchou', '森の奥に、ネズミの王国があるらしい。ミケ、クロどの。様子を見てきてはくれんか。……無理はするでないぞ。', { f: 'gentle', g: 'offer' }],
-      ['sonchou', 'それと、これを持っていきなさい。わしの昼めしにするつもりじゃった、焼き魚じゃ。一匹ずつな。腹が減っては、何もできん。', { f: 'gentle', g: 'give', hold: { sonchou: 'fish' } }],
+      ['sonchou', '森の奥に、ネズミの王国があるらしい。ミケ、クロどの。様子を見てきてはくれんか。……無理はするでないぞ。', { f: 'gentle', g: 'offer', cam: 'chiefClose' }],
+      ['sonchou', 'それと、これを持っていきなさい。わしの昼めしにするつもりじゃった、焼き魚じゃ。一匹ずつな。腹が減っては、何もできん。', { f: 'gentle', g: 'give', hold: { sonchou: 'fish' }, cam: 'fish' }],
       ['mike', 'やったあ！　森に着いたら、すぐ食べようっと！', { f: 'joy', g: 'cheer', hold: { sonchou: null, mike: 'fish' } }],
       ['kuro', '……俺は、あとでいい。', { f: 'serious', g: 'nod', hold: { mike: null } }],
       ['mike', '任せて！　行こう、クロ！', { f: 'joy', g: 'fist', to: 'kuro' }],
       ['kuro', '……面倒だ。', { f: 'serious', g: 'turnAway', later: [1.6, { r: { kuro: ['neutral', 'nod'] } }] }],
-      ['n', '【目的】村の南から、ほしふる森へ。（村の武器屋では「にぼし」で武器を鍛えられる。宿屋で休むとHPが回復する）', { cam: 'wide', dur: 6 }],
+      ['n', '【目的】村の南から、ほしふる森へ。（村の武器屋では「にぼし」で武器を鍛えられる。宿屋で休むとHPが回復する）', { cam: 'south', dur: 6 }],
     ] },
   c1_05: { title: 'ほしふる森', cast: ['e:slime'], bgm: 'zone',
     stage: { zone: 'forest_in', at: [-2, -8], face: 0,
@@ -160,9 +188,10 @@ const SCENES = {
     lines: [
       ['n', 'ほしふる森。夜になると、空から小さな星が降るという森。昼間でも、光の粒がきらきらと舞っている。', { cam: 'wide', dur: 7, look: { all: 'sky' } }],
       ['mike', 'わあ……！　きらきらしてる！', { f: 'joy', g: 'cheer' }],
-      ['mike', 'よーし、森に着いた！　いただきまー——', { f: 'joy', g: 'raise', hold: { mike: 'fish' } }],
+      // 魚を高く持ち上げたまま、クロの「待て」で止まる（身振りだけだと、読んでいるあいだに手が下がって、魚が体にかくれた）
+      ['mike', 'よーし、森に着いた！　いただきまー——', { f: 'joy', g: 'raise', hold: { mike: 'fish' }, stance: { mike: 'raise' } }],
       ['kuro', '……待て。何か来る。', { f: 'serious', stance: { kuro: 'ready' }, look: { kuro: [0, 1, 6] } }],
-      ['e:slime', 'ぷにーっ！', { enter: 'e:slime', r: { mike: 'surprise' } }],
+      ['e:slime', 'ぷにーっ！', { enter: 'e:slime', r: { mike: 'surprise' }, stance: { mike: 'idle' } }],
       ['mike', 'スライムだ！　……あっ、ぼくの魚、見てる！　ぜったい見てる！', { f: 'surprise', g: 'recoil', hold: { mike: null } }],
       ['kuro', '……森じゅう、腹をすかせている。魚のにおいに、寄ってきたんだ。', { f: 'serious', g: 'explain' }],
       ['kuro', '……下がってろ。俺一人でいい。', { f: 'serious', g: 'turnAway', move: { kuro: [0.4, 1.4] } }],
@@ -185,15 +214,18 @@ const SCENES = {
       ['kuro', '……来るぞ。', { f: 'serious', stance: { all: 'ready' } }],
     ] },
   c1_07: { title: 'ネズミの王国', cast: ['e:king_nezumi'], bgm: 'boss',
-    stage: { zone: 'rat_nest', at: [0, -6], face: 0, cast: { 'e:king_nezumi': { at: [0, 9.5] } }, points: { food: [-10, 1, 2] } },
+    // food：村から持ってきた食べ物の山（区画の foodPile）。hall：一行のうしろから、食べ物の山と、奥の王さま
+    stage: { zone: 'rat_nest', at: [0, -6], face: 0, cast: { 'e:king_nezumi': { at: [0, 9.5] } }, points: { food: [-4.5, 0.8, 6] },
+      // belly：おなかの鳴った王さまを、顔からおなかまで（寄りの画では、口とおなかしか映らなかった）
+      shots: { hall: { pos: [-1.2, 1.6, -3.4], look: [-2.6, 0.7, 6.5] }, belly: { pos: [1.0, 1.15, 3.6], look: [0, 1.1, 9.5] } } },
     lines: [
-      ['n', '大きな木の根の下に、ネズミたちの王国があった。村から持ってきた食べ物が、山のように積まれている。', { cam: 'wide', dur: 7, look: { all: 'food' } }],
+      ['n', '大きな木の根の下に、ネズミたちの王国があった。村から持ってきた食べ物が、山のように積まれている。', { cam: 'hall', dur: 7, look: { all: 'food' } }],
       ['mike', 'あーっ！　村の食べ物！　……あれ？　ぜんぜん食べてない？', { f: 'surprise', g: 'point', look: { mike: 'food' } }],
       ['e:king_nezumi', '……誰だ。俺の王国に、勝手に入ってくるやつは。', { look: { all: 'e:king_nezumi' } }],
       ['kuro', '……村の食べ物を、返してもらう。', { f: 'serious', stance: { kuro: 'ready' } }],
       ['e:king_nezumi', '返さん！　これは……これは、みんなの冬のぶんだ！'],
       ['mike', 'でも、ひと口も食べてないよね？　ねえ、話を聞いて——', { f: 'worry', g: 'offer' }],
-      ['n', 'ぐぎゅるるる〜〜〜。……王さまのおなかが、広間じゅうに鳴りひびいた。', { cam: 'e:king_nezumi', close: true, r: { mike: 'surprise' } }],
+      ['n', 'ぐぎゅるるる〜〜〜。……王さまのおなかが、広間じゅうに鳴りひびいた。', { cam: 'belly', dur: 5, r: { mike: 'surprise' } }],
       ['mike', '……おなか、鳴った。', { f: 'neutral', g: 'point' }],
       ['e:king_nezumi', '鳴ってない！！', { shake: 0.25 }],
       ['kuro', '……鳴ったな。', { f: 'serious', g: 'nod' }],
@@ -202,19 +234,25 @@ const SCENES = {
     ] },
   c1_08: { title: '「食べたかったんだよ」', bgm: 'sad', extra: ['kodomo_nezumi'],
     stage: { zone: 'rat_nest', at: [0, -6], face: 0, host: 'king_npc',
-      cast: { king_npc: { at: [0, 3.4], stance: 'kneel', face: 'mike', f: 'sad' }, kodomo_nezumi: { at: [3, 6], hidden: true, face: 'king_npc' } } },
+      cast: { king_npc: { at: [0, 3.4], stance: 'kneel', face: 'mike', f: 'sad' }, kodomo_nezumi: { at: [3, 6], hidden: true, face: 'king_npc' } },
+      // kingCry：ひざをついた王さまの泣き顔を、ななめ前から（ミケの頭ごしだと、顔が半分かくれた）。話すあいだに、ゆっくり寄る
+      //   kingKid：子ネズミの肩ごしに、子ネズミへ話す王さまの顔
+      shots: { kingCry: { pos: [-1.8, 1.25, 0.4], look: [0.2, 0.75, 3.5], to: { pos: [-1.3, 1.15, 1.2], look: [0.15, 0.8, 3.45] } },
+        kingKid: { pos: [1.6, 1.0, 6.1], look: [0.1, 0.5, 3.4] } } },
     lines: [
-      ['king_npc', '……くそっ……。', { f: 'sad', g: 'lookDown' }],
-      ['king_npc', '俺だって……食べたかったんだよ……。', { f: 'cry', g: 'bothChest', r: { mike: 'sad', kuro: 'serious' } }],
-      ['king_npc', '今年は、森のどんぐりが、ぜんぜん実らなかった。子どもたちに……食わせてやれなくて……。', { f: 'cry', g: 'lookDown' }],
+      ['king_npc', '……くそっ……。', { f: 'sad', g: 'lookDown', cam: 'kingCry', dur: 12 }],
+      ['king_npc', '俺だって……食べたかったんだよ……。', { f: 'cry', g: 'bothChest', r: { mike: 'sad', kuro: 'serious' }, cam: 'keep' }],
+      ['king_npc', '今年は、森のどんぐりが、ぜんぜん実らなかった。子どもたちに……食わせてやれなくて……。', { f: 'cry', g: 'lookDown', cam: 'keep' }],
       ['kodomo_nezumi', '王さま！', { enter: 'kodomo_nezumi', move: { kodomo_nezumi: [1.1, 4.2] }, speed: 3, f: 'worry' }],
-      ['king_npc', 'だから、村の食べ物に手を出した。……去年のどんぐりの帽子を、ひとつずつ置いてな。来年、森が実ったら、帽子の数だけ、返しに行くつもりだった。', { f: 'sad', g: 'lookDown' }],
-      ['king_npc', '……でも、帽子を置いたって、盗みは盗みだ。盗んだものを子どもに食わせるのは、どうしても……できなかった。', { f: 'sad', g: 'shake' }],
+      ['king_npc', 'だから、村の食べ物に手を出した。……去年のどんぐりの帽子を、ひとつずつ置いてな。来年、森が実ったら、帽子の数だけ、返しに行くつもりだった。', { f: 'sad', g: 'lookDown', cam: 'kingKid', dur: 8 }],
+      // 子ネズミに向いたまま言う（向きなおると、前の行のカメラに背中が映った）
+      ['king_npc', '……でも、帽子を置いたって、盗みは盗みだ。盗んだものを子どもに食わせるのは、どうしても……できなかった。', { f: 'sad', g: 'shake', to: 'kodomo_nezumi', cam: 'keep' }],
       ['mike', '…………。', { f: 'sad', look: { mike: 'king_npc' } }],
-      ['n', 'ミケは、朝からずっと食べそこねていた焼き魚を、取り出した。', { cam: 'mike', close: true, hold: { mike: 'fish' }, look: { mike: 'king_npc' } }],
-      ['mike', '……じゃあ、これ。ぼくの魚、分けてあげる。', { f: 'gentle', g: 'give', to: 'king_npc' }],
+      // 魚は胸の前に持って見せ、王さまが受けとるまで差し出したまま
+      ['n', 'ミケは、朝からずっと食べそこねていた焼き魚を、取り出した。', { cam: 'mike', hold: { mike: 'fish' }, look: { mike: 'king_npc' }, stance: { mike: 'gazeHand' } }],
+      ['mike', '……じゃあ、これ。ぼくの魚、分けてあげる。', { f: 'gentle', g: 'give', to: 'king_npc', stance: { mike: 'offerL' } }],
       ['king_npc', '……いいのか。お前だって、腹が減ってるんだろ。', { f: 'surprise', g: 'surprise' }],
-      ['mike', 'おなかが減ってるときに、ひとりで食べても、おいしくないもん！', { f: 'joy', g: 'hop', hold: { mike: null, king_npc: 'fish' }, r: { kuro: 'surprise' } }],
+      ['mike', 'おなかが減ってるときに、ひとりで食べても、おいしくないもん！', { f: 'joy', g: 'hop', hold: { mike: null, king_npc: 'fish' }, stance: { mike: 'idle' }, r: { kuro: 'surprise' } }],
       ['kuro', '……（こいつ……）', { f: 'surprise', cam: 'kuro', close: true }],
       { bond: ['mike', 'kuro', 8] },
       ['king_npc', '……恩に着る。村の食べ物は、今日のうちに、ひとつ残らず返しに行く。……この借りは、いつか必ず返す。', { f: 'gentle', g: 'bow', stance: { king_npc: 'idle' } }],
@@ -223,14 +261,19 @@ const SCENES = {
       // 朝の半分こ（c1_03）を、クロが返す。まだ「借りを返すだけ」と言う
       ['n', 'ぐうぅ〜〜〜。……こんどは、ミケのおなかが鳴った。', { cam: 'mike', close: true, r: { mike: 'shy' } }],
       ['mike', '……へへ。', { f: 'shy', g: 'shrug' }],
-      ['kuro', '……半分だ。', { f: 'serious', g: 'give', to: 'mike', hold: { kuro: 'fish' } }],
+      ['kuro', '……半分だ。', { f: 'serious', g: 'give', to: 'mike', hold: { kuro: 'fish' }, stance: { kuro: 'offerL' } }],
       ['mike', 'えっ！？　クロ、自分のぶん、食べてなかったの？', { f: 'surprise', g: 'surprise', to: 'kuro' }],
-      ['kuro', '……朝の借りを、返すだけだ。', { f: 'shy', g: 'turnAway', hold: { kuro: null, mike: 'fish' } }],
+      ['kuro', '……朝の借りを、返すだけだ。', { f: 'shy', g: 'turnAway', hold: { kuro: null, mike: 'fish' }, stance: { kuro: 'idle' } }],
       ['mike', 'へへっ。……うん、半分こ！', { f: 'joy', g: 'cheer', hold: { mike: null }, r: { king_npc: 'gentle' } }],
     ] },
   c1_09: { title: '旅立ち', bgm: 'hope',
     stage: { zone: 'pokapoka', at: [0, 10], face: 0, host: 'sonchou',
-      cast: { sonchou: { at: [-0.8, 2.6], face: 'mike' }, sakanaya: { at: [4, 5], hidden: true, face: 'mike' } } },
+      cast: { sonchou: { at: [-0.8, 2.6], face: 'mike' }, sakanaya: { at: [4, 5], hidden: true, face: 'mike' } },
+      // depart：見送る二人の背中ごしに、歩きだして振り向く二匹
+      // lane：北の門（出口 a。札「ミャオ街道・ひょうたん池」）へ続く、高台にはさまれた道。二匹の背中を低く追う（free：道の両わきの高台で、カメラを寄せない）
+      //   門の手前の街灯（[-9.2, 17]）より前から撮る。二匹は会話ウィンドウより上、門の札は画の上のほうに入ったまま
+      shots: { depart: { pos: [3.0, 1.7, -2.4], look: [-6, 0.6, 12], fov: 32 },
+        lane: { pos: [-11, 1.1, 18], look: [-11, -0.4, 44], free: true, to: { pos: [-11, 1.1, 28], look: [-11, 1.2, 48] } } } },
     lines: [
       ['sonchou', 'そうか……ネズミたちも、腹をすかせておったのか。', { f: 'sad', g: 'lookDown' }],
       ['sonchou', '……どんぐりの帽子は、大事にとっておこう。来年、森が実ったら、みんなで笑い話にできるようにの。', { f: 'gentle', g: 'nod' }],
@@ -260,7 +303,18 @@ const SCENES = {
       ['kuro', '……友になった覚えは、ない。', { f: 'serious', g: 'turnAway' }],
       ['mike', 'じゃあ、これからだね！', { f: 'joy', g: 'fist', to: 'kuro' }],
       ['kuro', '…………。', { f: 'serious', cam: 'kuro', close: true }],
-      ['n', 'こうして、ミケとクロの冒険が始まった。', { cam: 'wide', dur: 7, r: { mike: ['joy', 'wave'] } }],
+      // 旅立ち：二匹が村長と魚屋のあいだを抜けて歩きだす → ミケが振り向いて二回手をふる（クロは道のほうで待って、ミケを見る）→ 歩きだしたところで、
+      //   北の門へ続く道の画へ切りかえる（広場を歩く道のりは put で飛ばす）。二匹は門の札「ミャオ街道」の下をくぐって、門の外の野原へ
+      //   lock：押してもすぐ章のおわりへ切りかわらないよう、道を歩いていく背中まで見せきる（切りかえは 5.1 秒、lock は 8.6 秒）
+      ['n', 'こうして、ミケとクロの冒険が始まった。', { cam: 'depart', dur: 6, drift: 0.15, lock: 8.6,
+        move: { mike: [[0.25, 2.5], [-0.6, 4.7]], kuro: [[-1.95, 2.3], [-2.0, 5.2]] }, speed: 2.2,
+        face: { sonchou: 'mike', sakanaya: 'mike' }, look: { sonchou: 'mike', sakanaya: 'mike' },
+        r: { sonchou: ['gentle', 'wave'], sakanaya: ['smile', 'wave'], mike: 'joy' },
+        later: [2.3, { face: { mike: 'sonchou', kuro: [-7, 13] }, look: { kuro: 'mike', mike: 'sonchou' }, r: { mike: ['joy', 'wave'], sonchou: ['gentle', 'wave'], sakanaya: ['smile', 'wave'] },
+          later: [1.2, { r: { mike: ['joy', 'wave'] },
+            later: [1.0, { move: { mike: [-3.6, 9.5], kuro: [-4.4, 9.6] }, speed: 1.6, look: { kuro: null, mike: null },
+              later: [0.6, { cam: 'lane', dur: 10, put: { mike: [-10.4, 24], kuro: [-11.6, 23.7] },
+                move: { mike: [[-10.4, 41], [-10.4, 66]], kuro: [[-11.6, 40.7], [-11.6, 65.7]] }, speed: 1.6 }] }] }] }] }],
     ] },
 
   // ================= 第二章　にゃんこ大集合 =================

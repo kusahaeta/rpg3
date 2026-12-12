@@ -636,6 +636,7 @@ kbd { display: inline-block; font-family: inherit; font-size: 11px; background: 
 .dl-text { font-size: 20px; line-height: 1.75; min-height: 70px; text-shadow: 0 2px 4px #000; }
 .dl-box.narr .dl-text { color: #e8e2cf; font-style: italic; text-align: center; }
 .dl-next { position: absolute; right: 230px; bottom: 26px; color: var(--gold); animation: markBob .8s infinite; font-size: 14px; }
+.dl-box.wait .dl-next { visibility: hidden; }   /* 行の lock：演出を見せるあいだは先へ進めない */
 .dl-choices { position: absolute; right: 90px; top: 50%; transform: translateY(-60%); display: flex; flex-direction: column; gap: 10px; min-width: 380px; }
 .dl-choice { text-align: left; padding: 12px 22px; font-size: 17px; background: linear-gradient(90deg, rgba(20, 24, 50, .92), rgba(20, 24, 50, .7)); border: 1px solid rgba(232, 199, 122, .45);
   clip-path: polygon(12px 0, 100% 0, 100% 100%, 0 100%, 0 12px); transition: .15s; animation: fadeIn .3s both; }
