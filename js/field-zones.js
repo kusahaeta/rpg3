@@ -152,7 +152,7 @@ const FIELD_ZONES = {
       '##########################',
     ],
     anchor: [-22.5, -16], anchorFrom: 'pokapoka', exits: [{ key: 'a', to: 'pokapoka' }],
-    notes: [{ at: [-2.5, -3.5], mark: 1.3, when: 'scene:c1_03', title: '友情の実のかけら', text: 'えぐれた地面に、流れ星に見えた実のかけらが残っている。ほんのりあたたかく、かすかに光っている。' }],
+    notes: [{ at: [-2.5, -3.5], mark: 1.3, when: 'scene:c1_03', title: '友情の実のかけら', text: 'えぐれた地面に、流れ星に見えた実のかけらが残っている。……灰色のからになって、もう光らない。' }],
     map2d: [610, 380] },
 
   forest_in: { ci: 0, glimmer: true, name: 'ほしふる森・入口', bgm: 'forest', mapName: 'ほしふる森', w: 60, d: 72, stage: '1-1', arenas: [[-2, -18, 0]], build: 'forest', bg: 'forest', groups: 5, chests: 3, crystals: 3, foesAfter: '1-1',
@@ -8555,23 +8555,127 @@ class ZoneKit {
     const y0 = flat(x, z);
     for (let i = 0; i < 14; i++) { const a = this.r() * Math.PI * 2, d = r * (1.1 + this.r() * 0.45), s = 0.12 + this.r() * 0.22, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (Math.abs(flat(px, pz) - y0) < 0.1) this.stone(px, 0.1 + this.gy(px, pz), pz, s, [0, a, 0], 'rockDark'); }
   }
-  // 友情の実（流れ星に見えた、樹から落ちた実）：熟す前に落ちて、二つに割れた実。割れ目の果肉が光る（クロの「落ちて、割れた」）。
+  // 友情の実（流れ星に見えた、樹から落ちた実）：熟す前に落ちて、地面に当たって割れた実。割れ目の果肉が光る（クロの「落ちて、割れた」）。
   //   もとは光る八面体の石で、実にも割れた物にも見えなかった。色は、空のにゃんだーの樹になっている友情の実（TREE_FRUIT_COLS の桃色）の、熟す前のうすい色
-  starRock(x, z, s = 1, col = '#ffc8e0') {
-    const R = 0.62 * s, g = new THREE.Group(), y0 = this.gy(x, z);
-    g.position.set(x, y0, z); g.rotation.y = 0.5; this.add(g);
+  //   割れ方：大きいかけら（光る種が残っている）と小さいかけら（種のぬけたくぼみ）に、ぎざぎざにちぎれて、まわりに皮のかけらが飛んでいる。
+  //   どちらも丸い背を下にしてころがっている（もとは、同じ形の半球二つが、平らな丸い切り口を見せて縁で立っていて、割れたように見えなかった）
+  //   光は、翌朝の場面（c1_03）でミケの目の前で消えて、灰色のからになる（第六章の灰色の笑いの実・第七章の灰色の葉の前ぶれ）。
+  //   o.dead：はじめから灰色のから。g.userData.fadeOut()：光がすうっと消えていく（舞台の fx: 'fruitFade'。区画の時計で進むので、行の lock と合う）
+  starRock(x, z, s = 1, col = '#ffc8e0', o = {}) {
+    const R = 0.62 * s, g = new THREE.Group(), y0 = this.gy(x, z), v = this.v, YAW = 0.5;
+    g.position.set(x, y0, z); g.rotation.y = YAW; this.add(g);
     const skin = new THREE.MeshStandardMaterial({ color: '#ffc2da', emissive: '#ff5a9e', emissiveIntensity: 0.35, roughness: 0.45 });
-    const flesh = glowMat('#ffd0e4', 1.3), seedMat = glowMat('#fff2b0', 2.6), leaf = toon('#6abf52');
-    for (const sd of [-1, 1]) {   // 割れた半分ずつ：切り口を上へ向けて、少しはなれて転がっている
-      const half = new THREE.Group(); half.position.set(sd * R * 0.75, R * 0.55, 0); half.rotation.z = sd * -1.05; g.add(half);
-      const sh = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14, 0, Math.PI), skin); sh.rotation.y = sd > 0 ? Math.PI / 2 : -Math.PI / 2; sh.castShadow = true; half.add(sh);
-      const cut = new THREE.Mesh(new THREE.CircleGeometry(R * 0.96, 24), flesh); cut.rotation.y = sd > 0 ? -Math.PI / 2 : Math.PI / 2; cut.position.x = -sd * 0.002; half.add(cut);
-      const seed = new THREE.Mesh(new THREE.SphereGeometry(R * 0.26, 12, 8), seedMat); seed.scale.x = 0.5; seed.position.x = -sd * 0.01; half.add(seed);   // まん中の光る種（流れ星に見えた光）
-      if (sd > 0) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.08, 6), toon('#8a6a3a')); st.position.set(R * 0.3, R * 0.95, 0); st.rotation.z = -0.4; half.add(st);
-        const lf = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), leaf); lf.scale.set(1.5, 0.3, 0.8); lf.position.set(R * 0.48, R * 1.02, 0.03); half.add(lf); }
-    }
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(col, 0.8), blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(3 * s); sp.position.set(x, y0 + R * 0.8, z); this.scene.add(sp);
-    this.tick((dt, t) => { sp.material.opacity = 0.7 + Math.sin(t * 3) * 0.3; });
+    // 果肉：頂点の色が果肉の色（種のまわりは赤み、なかほどはクリーム色、皮の近くは桃色）。光っているあいだは少し自ら光り、
+    //   消えたあとは光を受けて、ちぎれた面のでこぼこが見える。光が消えるときは、頂点の色を灰色へ寄せる
+    const FE = 0.3, flesh = new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, emissive: '#ffe2ec', emissiveIntensity: FE, roughness: 0.8 });
+    // 種：光っているあいだは強く光り（流れ星に見えた光）、消えたあとは光を受ける灰色の種（光らない材質の灰色だと、平たい穴に見えた）
+    const SE = 2.4, seedMat = new THREE.MeshStandardMaterial({ color: '#fff2b0', emissive: '#fff2b0', emissiveIntensity: SE, roughness: 0.5 }), leaf = toon('#6abf52');
+    // かけらの形は区画の乱数を使わずに決める（使うと、あとに置く小物の位置・色が変わる）
+    const tri = a => Math.asin(Math.sin(a)) * 2 / Math.PI;
+    const rad = (th, ps) => R * (1 + 0.035 * Math.sin(2 * ps + 1) * Math.sin(th) + 0.02 * Math.cos(3 * th));   // まん丸にしない
+    const at = (th, ps) => { const r = rad(th, ps); return V3(Math.sin(th) * Math.cos(ps) * r, Math.cos(th) * r, Math.sin(th) * Math.sin(ps) * r); };
+    // かけら一つ：割れ目の面の向きを +Y として、皮は +Y からの角度 θ が割れ目のふち edge(ψ) までの側（top）か、その先の側。
+    //   切り口は、まん中からふちへ輪で張り、まん中を少しふくらませてでこぼこにする（平らやへこみだと、割れた卵の殻に見えた）。
+    //   ふちのすぐ内側は皮の色の細い帯（皮の厚み）。pit：まん中に種のぬけたくぼみ。
+    //   皮と帯は材質 0（皮）、果肉は材質 1。皮と切り口は、ふちで同じ位置の別の頂点（ふちの角を丸めない）
+    const piece = (top, edge, o2 = {}) => {
+      const ns = o2.ns || 40, nu = o2.nu || 8, K = o2.K || 6, ph = o2.ph || 0, LIP = 0.93;
+      const pos = [], cols = [], skinI = [], lipI = [], fleshI = [];
+      const add = (p, c = [1, 1, 1]) => { pos.push(p.x, p.y, p.z); cols.push(c[0], c[1], c[2]); return pos.length / 3 - 1; };
+      // 三角形の向き：ref の側を表にする
+      const face = (list, a, b, c, ref) => {
+        const A = V3().fromArray(pos, a * 3), n = V3().fromArray(pos, b * 3).sub(A).cross(V3().fromArray(pos, c * 3).sub(A));
+        if (n.dot(ref) < 0) list.push(a, c, b); else list.push(a, b, c);
+      };
+      const thAt = (u, ps) => top ? u * edge(ps) : Math.PI - u * (Math.PI - edge(ps));
+      // 皮
+      const pole = add(at(top ? 0 : Math.PI, 0)), S = [];
+      for (let i = 1; i <= nu; i++) { S[i] = []; for (let j = 0; j < ns; j++) { const ps = j / ns * Math.PI * 2; S[i][j] = add(at(thAt(i / nu, ps), ps)); } }
+      const out = i => V3().fromArray(pos, i * 3);   // 皮の表は、実の中心から外
+      for (let j = 0; j < ns; j++) { const j1 = (j + 1) % ns; face(skinI, pole, S[1][j], S[1][j1], out(S[1][j]));
+        for (let i = 1; i < nu; i++) { face(skinI, S[i][j], S[i + 1][j], S[i + 1][j1], out(S[i + 1][j])); face(skinI, S[i][j], S[i + 1][j1], S[i][j1], out(S[i][j1])); } }
+      // 切り口
+      const rimP = [], N = V3(0, top ? -1 : 1, 0), C = V3();
+      for (let j = 0; j < ns; j++) { rimP[j] = V3().fromArray(pos, S[nu][j] * 3); C.add(rimP[j]); }
+      C.multiplyScalar(1 / ns);
+      const disp = (t, ps) => {
+        const f = Math.min(1, t / LIP);
+        let d = R * (0.08 * (1 - f * f) + (0.03 * Math.sin(2 * ps + ph) * t + 0.02 * Math.sin(5 * ps + ph + t * 4) + 0.01 * Math.sin(11 * ps - ph * 1.7 + t * 9)) * Math.sin(f * Math.PI));
+        if (o2.pit) d -= R * 0.3 * Math.exp(-((t / 0.3) ** 2));
+        return d;
+      };
+      const fleshCol = (t, ps) => {
+        const n = 0.03 * Math.sin(3 * ps + ph + t * 5) + 0.015 * Math.sin(7 * ps - t * 4 + ph * 2);
+        const core = Math.exp(-((t / 0.3) ** 2)), rimK = Math.max(0, (t - 0.6) / (LIP - 0.6));
+        const c = [0.92, 0.83 - 0.38 * core - 0.35 * rimK + n, 0.69 - 0.2 * core - 0.12 * rimK + n];
+        if (o2.pit) { const p = Math.exp(-((t / 0.3) ** 2)); c[0] *= 1 - 0.4 * p; c[1] *= 1 - 0.55 * p; c[2] *= 1 - 0.5 * p; }
+        return c;
+      };
+      const ts = []; for (let k = 1; k < K; k++) ts.push(LIP * k / (K - 1)); ts.push(1);
+      const mid = add(C.clone().addScaledVector(N, disp(0, 0)), fleshCol(0, 0)), F = [];
+      ts.forEach((t, k) => { F[k] = []; for (let j = 0; j < ns; j++) { const ps = j / ns * Math.PI * 2; F[k][j] = add(C.clone().lerp(rimP[j], t).addScaledVector(N, disp(t, ps)), fleshCol(Math.min(t, LIP), ps)); } });
+      for (let j = 0; j < ns; j++) { const j1 = (j + 1) % ns; face(fleshI, mid, F[0][j], F[0][j1], N);
+        for (let k = 0; k < ts.length - 1; k++) { const L = k === ts.length - 2 ? lipI : fleshI; face(L, F[k][j], F[k + 1][j], F[k + 1][j1], N); face(L, F[k][j], F[k + 1][j1], F[k][j1], N); } }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
+      geo.setIndex([...skinI, ...lipI, ...fleshI]); geo.addGroup(0, skinI.length + lipI.length, 0); geo.addGroup(skinI.length + lipI.length, fleshI.length, 1);
+      geo.computeVertexNormals();
+      const m = new THREE.Mesh(geo, [skin, flesh]); m.castShadow = true;
+      // 灰色のからの頂点の色（果肉の明るさのむらだけ残す）
+      const cg = new Float32Array(cols.length);
+      for (let i = 0; i < cols.length; i += 3) { const L = 0.22 + 0.16 * (0.3 * cols[i] + 0.6 * cols[i + 1] + 0.1 * cols[i + 2]); cg[i] = L; cg[i + 1] = L * 0.95; cg[i + 2] = L * 0.9; }
+      return { m, C, N, c0: Float32Array.from(cols), cg };
+    };
+    // 置く：割れ目の向き（flip で裏返す・tilt でかたむける・yaw で向ける）と、地面の高さ（群れは y0 の高さで YAW だけ回してある）。lift：かけらの中心の、地面からの高さ
+    const put = (m, lx, lz, yaw, tilt, flip, lift) => {
+      m.quaternion.setFromAxisAngle(V3(0, 1, 0), yaw).multiply(new THREE.Quaternion().setFromAxisAngle(V3(1, 0, 0), tilt)).multiply(new THREE.Quaternion().setFromAxisAngle(V3(0, 0, 1), flip ? Math.PI : 0));
+      const c = Math.cos(YAW), sn = Math.sin(YAW);
+      m.position.set(lx, this.gy(x + lx * c + lz * sn, z - lx * sn + lz * c) - y0 + lift, lz); g.add(m);
+    };
+    // 割れ目のふち：大小の二つにわかれる（ふちが +Y の側の半球より 0.24 だけ先にあるので、+Y の側が大きい）。二つのかけらは同じふちで、合わせるとぴったりの形。
+    //   ぎざぎざが大きいと、切り口より高く皮がとがって、割れた卵の殻に見えた
+    const edge = ps => Math.PI / 2 + 0.24 + 0.12 * (0.55 * Math.sin(3 * ps + 0.7) + 0.3 * Math.sin(7 * ps + 1.6) + 0.15 * Math.sin(13 * ps + 0.5)) + 0.045 * tri(9 * ps + 0.3);
+    const big = piece(true, edge, { ph: 0.4 }), small = piece(false, edge, { ph: 2.1, pit: true }), parts = [big, small];
+    // 切り口は、舞台のカメラ（西・南南西）と丘へ来る道から見えるよう、西寄りへかたむける（yaw は、世界の向きから群れの YAW を引いた角度）。
+    //   大きいかけらは、かたむけすぎると、樹へカメラを上げる画（北東の近くから見おろす）で切り口が真横になる
+    put(big.m, -R * 0.3, R * 0.2, -1.15 - YAW, 0.35, true, R * 0.96);   // 大きいかけら：裏返して、切り口を上に
+    put(small.m, R * 1.65, -R * 0.55, -0.8 - YAW, 1.05, false, R * 0.96);   // 小さいかけら：横に転がって、切り口が南西を向く
+    // まん中の光る種（流れ星に見えた光）：大きいかけらに残っている。半分ほど果肉に埋まる（切り口のふくらみより少し内側に中心）
+    const seedP = big.C.clone().addScaledVector(big.N, R * 0.02), seed = new THREE.Mesh(new THREE.SphereGeometry(R * 0.22, 14, 10), seedMat);
+    seed.scale.set(0.95, 0.75, 1.3); seed.position.copy(seedP); big.m.add(seed);
+    // 軸と葉：大きいかけらの、割れ目のふちのすぐ内側（実のてっぺんは、割れ目の上にあった）。軸は外へ、葉は切り口の面にそって寝かせる
+    const sb = at(edge(0) - 0.07, 0), nrm = sb.clone().normalize();
+    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.014, 0.06, 6), toon('#8a6a3a')); st.quaternion.setFromUnitVectors(V3(0, 1, 0), nrm); st.position.copy(sb).addScaledVector(nrm, 0.028); big.m.add(st);
+    const lx = nrm.clone(), ly = big.N.clone().addScaledVector(nrm, -big.N.dot(nrm)).normalize(), lz = V3().crossVectors(lx, ly);
+    const lf = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 6), leaf); lf.scale.set(1.5, 0.3, 0.8); lf.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(lx, ly, lz));
+    lf.position.copy(sb).addScaledVector(nrm, 0.07).addScaledVector(lz, 0.03); big.m.add(lf);
+    // 飛び散った皮のかけら：皮を上にしたもの（up なし）と、果肉を上にしたもの
+    [[2.9, 0.6, true], [2.5, 2.2, false], [3.3, 3.6, true], [2.4, 5.1, false]].forEach(([d, a, up], i) => {
+      const e2 = ps => 0.42 + 0.1 * Math.sin(3 * ps + i * 1.9) + 0.06 * tri(7 * ps + i), bit = piece(true, e2, { nu: 3, ns: 14, K: 2, ph: i });
+      put(bit.m, Math.cos(a) * d * R, Math.sin(a) * d * R, a * 1.7, (i % 2 ? -1 : 1) * 0.18, up, up ? R + 0.004 : 0.01 - R * Math.cos(e2(0)));
+      parts.push(bit);
+    });
+    g.updateMatrixWorld(true);
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(col, 0.7), blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(2.4 * s); sp.position.copy(big.m.localToWorld(seedP.clone())); this.scene.add(sp);
+    // 光が消えていく（k：0 で光っている、1 で消えきった灰色のから）。皮・種・葉と果肉の頂点の色を灰色へ寄せ、まわりのにじみを消す。
+    //   皮・果肉・種は自ら光るのをやめる（1 をこえる明るさがなくなると、にじまない）
+    const greys = [[skin.color, '#a8978f'], [seedMat.color, '#958a84'], [leaf.color, '#8e8670']].map(([c, to]) => [c, c.clone(), new THREE.Color(to)]);
+    let k = o.dead ? 1 : 0, want = k, e = 0;
+    const set = () => {
+      e = k * k * (3 - 2 * k); for (const [c, a, b] of greys) c.copy(a).lerp(b, e);
+      for (const P of parts) { const A = P.m.geometry.attributes.color; for (let i = 0; i < A.array.length; i++) A.array[i] = P.c0[i] + (P.cg[i] - P.c0[i]) * e; A.needsUpdate = true; }
+      skin.emissiveIntensity = 0.35 * (1 - e); flesh.emissiveIntensity = FE * (1 - e); seedMat.emissiveIntensity = SE * (1 - e); sp.visible = e < 1;
+    };
+    set();
+    g.userData.fadeOut = () => { want = 1; };
+    this.tick((dt, t) => {
+      if (k < want) {
+        k = Math.min(want, k + dt / 2.4); set();
+        // 割れ目から、光の粒がすうっと昇って消える（消えはじめのうちだけ）
+        if (k < 0.7 && Math.random() < dt * 10) v.p.emit(V3(x + (Math.random() - 0.5) * R, y0 + R * 0.7, z + (Math.random() - 0.5) * R), V3(0, 0.45, 0), hdr(col, 1.6), { life: 1.4, size: 0.07, drag: 0 });
+      }
+      sp.material.opacity = (0.7 + Math.sin(t * 3) * 0.3) * (1 - e);
+    });
     this.col(x, z, 0.8 * s, 1.2 * s);
     return g;
   }
@@ -10197,7 +10301,10 @@ const ZONE_BUILD = {
     K.crater(0, -2, 4);
     // 友情の実：流れ星の夜のあとから。翌朝の場面でクロのそばに倒れていても邪魔にならないよう、はじめから小さく。
     //   翌朝の場面（c1_03）では、倒れているクロの左うしろ。クロのま後ろ（0, -4）だと、引きの画でも「友情の実」の画でもクロの体にかくれた
-    if (storyCond('scene:c1_02') && !storyCond('scene:c1_03')) K.starRock(-1.6, -4.4, 0.4); else if (storyCond('scene:c1_03')) K.starRock(-2.5, -3.5, 0.4);
+    //   その場面で、光が消えて灰色のからになる（fx: 'fruitFade'）。そのあとは、ずっと灰色のから。
+    //   あらすじで見直すときも、その場面のときの姿（光っている実）で出す（seenAt）
+    if (K.seenAt('c1_03')) K.starRock(-2.5, -3.5, 0.4, undefined, { dead: true });
+    else if (storyCond('scene:c1_02')) { const fr = K.starRock(-1.6, -4.4, 0.4); if (K.v.hooks) K.v.hooks.fruitFade = () => fr.userData.fadeOut(); }
     K.roundTree(-14, 8, 1.7, 'leaf', { lush: true, fruit: '#ff9a9a' }); K.bench(-11, 10, 0.5);
     K.flowers(-8, 14, 16, 2.5); K.flowers(12, 6, 12, 2, ['#ffe07a', '#ffffff']); K.flowers(-16, -16, 16, 3); K.flowers(14, -16, 12, 2.5, ['#ffe07a', '#ffffff']);
     for (const [x, z, sz] of [[16, -18, 1.2], [-17, -18, 0.9], [22, 3, 0.8]]) K.rock(x, z, sz);
