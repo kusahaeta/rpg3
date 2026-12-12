@@ -380,6 +380,7 @@ class BattleView extends BaseView {
     this.bloomStrength = 0.55;
     this.ents = new Map();
     this.hitGlow = 1;   // 敵が受ける命中の光の強さ（技のあいだだけ変える。attackEnd で 1 に戻る）
+    this.breakGlow = 1;   // 弱点撃破の白い光の強さ（いっせいに何体も撃破する技で、画面が白く飛ばないよう、技のあいだだけ弱める。attackEnd で 1 に戻る）
     this.partners = new Set();   // 技を撃つ子のほかに、持ち場をはなれている子（友情技の相方）
     this.late = new Set();   // 毎フレーム、体の骨を動かしたあとに呼ぶ（update の最後）
     this.markGeo = new THREE.RingGeometry(0.75, 0.9, 64);
@@ -775,7 +776,7 @@ class BattleView extends BaseView {
     } else if (src.alive) this.tweenPose(m, POSES.ready, 0.3);
     m.group.rotation.y = Math.PI;
     if (this.kkb) { for (const x of this.kkb.marks) x.ctl.fade(); this.kkb = null; }   // 黒白連撃のしるし（決めまで行かなかったとき）
-    this.lastAttack = null; this.hitGlow = 1; this.breakX = null;
+    this.lastAttack = null; this.hitGlow = 1; this.breakGlow = 1; this.breakX = null;
     this.wide();
   }
 
@@ -811,7 +812,7 @@ class BattleView extends BaseView {
     this.fx.sprite(p, col, (big ? 2.6 : 1.5) * sz, 0.3, { k: 4 * k });
     this.fx.sprite(p, '#ffffff', (big ? 1.2 : 0.7) * sz, 0.15, { k: 4 * k });
     if (!e.ally) this.fx.ring(p, col, { r: big ? 1.6 : 1.0, life: 0.35, face: this.camera.position, width: 0.1, k: 3 * k });
-    this.p.burst(p, col, big ? 50 : 24, { speed: big ? 7 : 4.5, life: 0.5, size: 0.09, drag: 4 });
+    this.p.burst(p, hdr(col, e.ally ? 3 : 1 + 2 * k), big ? 50 : 24, { speed: big ? 7 : 4.5, life: 0.5, size: 0.09, drag: 4 });   // 粒も（白っぽい色の粒が何十も重なると、光の足し算で白い霧になる）
     if (crit) this.p.burst(p, '#ffe066', 30, { speed: 8, life: 0.6, size: 0.07, drag: 4 });
     e.model.flash(e.ally ? '#ff3040' : '#ffffff', e.ally ? 1.2 : 1.6 * Math.max(0.4, k));
     const g = e.model.group, home = e.home.clone();
@@ -824,15 +825,15 @@ class BattleView extends BaseView {
   }
   breakFx(t, elem) {
     const e = this.ent(t); if (!e) return;
-    const col = ELEMENTS[elem].color, p = this.hitPoint(t);
+    const col = ELEMENTS[elem].color, p = this.hitPoint(t), k = this.breakGlow;
     GFX.slowmo(0.25, 0.55);
-    GFX.flash('#ffffff', 0.45, 0.35);
+    GFX.flash('#ffffff', 0.45 * k, 0.35);
     GFX.shake(0.35);
-    this.fx.shards(p, col, 22, 6);
-    this.fx.ring(e.home.clone().add(V3(0, 0.05, 0)), col, { r: e.model.radius * 4, life: 0.8, width: 0.25 });
-    this.fx.ring(p, '#ffffff', { r: 3, life: 0.5, face: this.camera.position, width: 0.05 });
-    this.fx.sprite(p, col, 5, 0.6, { k: 3 });
-    this.p.burst(p, col, 90, { speed: 10, life: 0.9, size: 0.1, drag: 3 });
+    this.fx.shards(p, col, Math.round(22 * (0.5 + 0.5 * k)), 6);
+    this.fx.ring(e.home.clone().add(V3(0, 0.05, 0)), col, { r: e.model.radius * 4, life: 0.8, width: 0.25, k: 3 * k });
+    this.fx.ring(p, '#ffffff', { r: 3, life: 0.5, face: this.camera.position, width: 0.05, k: 3 * k });
+    this.fx.sprite(p, col, 5 * (0.25 + 0.75 * k), 0.6, { k: 3 * k });
+    this.p.burst(p, hdr(col, 1 + 2 * k), Math.round(90 * (0.5 + 0.5 * k)), { speed: 10, life: 0.9, size: 0.1, drag: 3 });
   }
   // 持続ダメージ・凍結が入るときの演出（kind：burn・shock・bleed・freeze・entangle）。
   //   まず体の上で燃えあがる・氷が突き出る……が起きて、DOT_LEAD 秒後に「当たり」（光る・粒が散る）。
