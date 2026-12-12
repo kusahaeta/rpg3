@@ -380,6 +380,7 @@ class BattleView extends BaseView {
     this.bloomStrength = 0.55;
     this.ents = new Map();
     this.hitGlow = 1;   // 敵が受ける命中の光の強さ（技のあいだだけ変える。attackEnd で 1 に戻る）
+    this.hitRing = true;   // 敵が受ける命中の光の輪（技のあいだだけ消せる。attackEnd で戻る）
     this.breakGlow = 1;   // 弱点撃破の白い光の強さ（いっせいに何体も撃破する技で、画面が白く飛ばないよう、技のあいだだけ弱める。attackEnd で 1 に戻る）
     this.partners = new Set();   // 技を撃つ子のほかに、持ち場をはなれている子（友情技の相方）
     this.late = new Set();   // 毎フレーム、体の骨を動かしたあとに呼ぶ（update の最後）
@@ -776,7 +777,7 @@ class BattleView extends BaseView {
     } else if (src.alive) this.tweenPose(m, POSES.ready, 0.3);
     m.group.rotation.y = Math.PI;
     if (this.kkb) { for (const x of this.kkb.marks) x.ctl.fade(); this.kkb = null; }   // 黒白連撃のしるし（決めまで行かなかったとき）
-    this.lastAttack = null; this.hitGlow = 1; this.breakGlow = 1; this.breakX = null;
+    this.lastAttack = null; this.hitGlow = 1; this.hitRing = true; this.breakGlow = 1; this.breakX = null;
     this.wide();
   }
 
@@ -811,7 +812,7 @@ class BattleView extends BaseView {
     const k = e.ally ? 0.45 : this.hitGlow, sz = e.ally ? 0.6 : 0.4 + 0.6 * k;
     this.fx.sprite(p, col, (big ? 2.6 : 1.5) * sz, 0.3, { k: 4 * k });
     this.fx.sprite(p, '#ffffff', (big ? 1.2 : 0.7) * sz, 0.15, { k: 4 * k });
-    if (!e.ally) this.fx.ring(p, col, { r: big ? 1.6 : 1.0, life: 0.35, face: this.camera.position, width: 0.1, k: 3 * k });
+    if (!e.ally && this.hitRing) this.fx.ring(p, col, { r: big ? 1.6 : 1.0, life: 0.35, face: this.camera.position, width: 0.1, k: 3 * k });   // hitRing：技が自分の形の光を見せるあいだは false（attackEnd で戻る）
     this.p.burst(p, hdr(col, e.ally ? 3 : 1 + 2 * k), big ? 50 : 24, { speed: big ? 7 : 4.5, life: 0.5, size: 0.09, drag: 4 });   // 粒も（白っぽい色の粒が何十も重なると、光の足し算で白い霧になる）
     if (crit) this.p.burst(p, '#ffe066', 30, { speed: 8, life: 0.6, size: 0.07, drag: 4 });
     e.model.flash(e.ally ? '#ff3040' : '#ffffff', e.ally ? 1.2 : 1.6 * Math.max(0.4, k));

@@ -192,8 +192,28 @@ function scorchTex(lava) {
   g.fillStyle = gr; g.fillRect(0, 0, S, S);
   return (TexCache[key] = new THREE.CanvasTexture(evenTint(c)));
 }
+// ---------- きちょうめんな雷雨（シロ・まじめな杖）の絵 ----------
+const KICHO = '#ffd23c';   // 雷の金（雷の属性の色）
+const KICHO_RAIN = '#e8f0ff';   // 雨の白
+const KICHO_CLOUD = '#646a84';   // 雨雲の色
+const KICHO_STORM = [0.42, 0.48, 0.66];   // 雨雲の下の暗さ（画面の色の掛け算）
+const KICHO_NOTES = [523, 587, 659, 698, 784, 880, 988];   // 杖の七つの目もりが、根もとから順にともる音（ドレミファソラシ）
+const KICHO_CELL = 1;   // 地面に引くます目の一辺
+// 杖を敵へまっすぐ向ける（杖の向きは swordAim で）。KICHO_TAP は、そこから前へかがんで、杖の先で地面をとんと突く形
+const KICHO_POINT = { ...POSES.cast, lean: -0.02, headX: 0.04 };
+const KICHO_TAP = { ...POSES.cast, hipsY: -0.04, lean: 0.14, headX: 0.16, armRx: -1.25 };
+// 四角い枠（白、アルファ付き）。fill：中の塗りの濃さ
+function kichoSquareTex(fill = 0) {
+  const key = 'kichoSq' + fill;
+  if (TexCache[key]) return TexCache[key];
+  const S = 128, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d');
+  if (fill) { g.fillStyle = `rgba(255,255,255,${fill})`; g.fillRect(0, 0, S, S); }
+  g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.strokeRect(5, 5, S - 10, S - 10);
+  return (TexCache[key] = new THREE.CanvasTexture(evenTint(c)));
+}
 // 杖を天へつき上げる（杖の向きは swordAim で真上へ）。胸をはって、あごを上げる
-const TENSAI_UP = { ...POSES.staffUp, lean: -0.15, headX: -0.28, legLx: -0.3, legRx: 0.3 };
+const TENSAI_UP ={ ...POSES.staffUp, lean: -0.15, headX: -0.28, legLx: -0.3, legRx: 0.3 };
 // ドヤ顔：敵に背を向けて、右手の杖を外の斜め上へ立てる（杖の向きは swordAim で）。左手は腰。あごを上げて、首を少しかしげる
 //   （2頭身では、肩にかつぐと杖が大きな頭のうしろにかくれる）
 const TENSAI_DOYA = { lean: -0.06, roll: 0.06, headX: -0.2, headY: -0.15, armRx: -0.5, armRz: -1.1, elbowR: -0.6, armLx: 0.25, armLz: 0.55, elbowL: -1.4, legLx: -0.12, legRx: 0.18, kneeR: 0.12 };
@@ -1717,6 +1737,113 @@ const MOVES = {
       stay.t = 300; this.late.add(stay);
     },
   },
+  // ---------------- シロ（まじめな杖）：説明書どおりの、きっちりした魔法 ----------------
+  // きちょうめんな雷雨：まず、はかる。杖を敵へまっすぐ向けると、杖の七つの目もりが根もとから順にともり、杖の先で地面をとんと突く。
+  //   突いたところから光の線が地面をまっすぐ走り、敵の足もとに、同じ大きさのます目をきっちり引く（方眼紙）。
+  //   空が暗くなって、底のまっすぐな雨雲が左から順に並び、等しい間の雨が降る。雷は直角に折れながら落ちて（定規で引いたような稲妻）、
+  //   ねらった敵のます目を光らせる（kichoStrike。二つめからは hop）。七つ落としきると、ます目の線を電気が走り（kichoShock）、
+  //   雨は空中でぴたりと止まって消え、雲もます目も順にたたまれる（kichoDone）。シロを映すのは、はじめの「はかる」だけ
+  kichoStorm: {
+    async attack(e, ts, c) {
+      const m = e.model, h = e.home;
+      this.fit = null;   // 背の高い敵に合わせて引かない
+      this.hitGlow = 0.4; this.breakGlow = 0.5;   // 命中・撃破の光で、雷と雨が白くうもれないように（attackEnd で戻る）
+      this.hitRing = false;   // 命中の丸い輪を出さない（この技の光は四角）
+      this.focus(e);
+      const K = this.kichoBegin(e), S = K.stage = this.kichoStage(h);
+      this.face(e, V3(h.x, 0, S.gz1));   // ます目へまっすぐ（ななめを向かない）
+      // ① はかる：杖を持つがわの真横から（杖が定規のように横に見える）。杖を敵へまっすぐ向けると、目もりが根もとから順にともる
+      const P1 = V3(h.x + 3.5, 0.8, h.z - 0.8), L1 = V3(h.x - 0.1, 0.62, h.z - 1.3);
+      K.rail(1.2, P1, P1.clone().add(V3(-0.25, 0, 0)), L1, L1, 38, 36, Ease.out);
+      if (m.face) m.face.set('serious');
+      this.weaponGrow(m, 1.6, 0.15);   // 細い杖で、そのままでは目もりが見えない
+      const aim = K.aim = this.swordAim(m), d0 = aim.dir.clone(), fwd = V3(0, 0.1, -1).normalize();
+      let from = { ...m.pose };
+      await GFX.tween(0.2, k => {
+        for (const key of POSE_KEYS) m.pose[key] = lerp(from[key], KICHO_POINT[key] || 0, k);
+        aim.dir.copy(d0).lerp(fwd, k).normalize();
+      }, Ease.out);
+      const rings = K.rings = this.kichoRings(m);
+      for (let i = 0; i < 7; i++) { rings.on(i); Sfx.tone(KICHO_NOTES[i], 0.14, 'triangle', 0.03); await GFX.delay(0.045); }
+      await GFX.delay(0.08);
+      // とん：前へかがんで、杖の先で少し前の地面を突く（手が少し下がるぶんも見こんで、先がちょうど地面に着く向きに）
+      const hand = m.handPos().add(V3(0, -0.05, 0)), len = m.tipPos().distanceTo(m.handPos());
+      const ahead = Math.sqrt(Math.max(0, len * len - (hand.y - 0.03) ** 2)), at = V3(hand.x, 0.03, hand.z - ahead);
+      const d1 = aim.dir.clone(), d2 = at.clone().sub(hand).normalize();
+      from = { ...m.pose };
+      await GFX.tween(0.08, k => {
+        for (const key of POSE_KEYS) m.pose[key] = lerp(from[key], KICHO_TAP[key] || 0, k);
+        aim.dir.copy(d1).lerp(d2, k).normalize();
+      }, Ease.in);
+      Sfx.tone(196, 0.09, 'sine', 0.07, -50); Sfx.noise(0.05, 0.06, 1800);   // とん
+      rings.off();
+      this.fx.sprite(at.clone().setY(0.08), KICHO, 0.45, 0.2, { k: 2.4 });
+      this.kichoSquare(at, [0.25, 0.25], 3.2, 0.3);
+      GFX.tween(0.6, k => { K.S = k; }, Ease.inOut);   // 突いたとたん、空が暗くなる
+      // 光の線が、ます目の手前のはしへ、まっすぐ走る（カメラも線を追って前を向く）
+      K.grid = this.kichoGrid(S, at);
+      Sfx.noise(0.3, 0.05, 5200);   // しゅっ
+      const P2 = this.camera.position.clone();
+      await K.rail(0.24, P2, P2.clone().add(V3(0, 0.15, -0.6)), L1, V3(at.x - 0.3, 0.1, at.z - 4.2), 36, 40, Ease.in);
+      // ② ます目と雨雲：敵の列の正面の少し高いところから（仲間は隠す）。ます目がひろがり、雨雲が左から順に並んで、雨が降りだす
+      this.focus(null);
+      K.rail(8, S.P, S.P.clone().lerp(S.L, 0.08), S.L, S.L, S.fov, S.fov - 2, Ease.out);   // ゆっくり寄る（次の画で止まる）
+      K.cloud = this.kichoCloud(S);
+      Sfx.noise(1.0, 0.09, 260); Sfx.tone(65, 0.9, 'sawtooth', 0.035, -12);   // ごろごろ……
+      GFX.delay(0.25).then(() => { if (this.kicho === K && !K.ended) K.rain = this.kichoRain(S); });   // 雲が並びかけたところで、雨が降りだす
+      await K.grid.done;
+      await GFX.delay(0.05);
+      // ③ 落雷（一つめ。二つめからは hop）
+      await this.kichoStrike(ts[0]);
+    },
+    async hop(e, te, c) {
+      if (!this.kicho) { this.thunder(te, c.col, 1); await GFX.delay(0.06); return; }
+      this.fit = null;
+      await this.kichoStrike(te);
+    },
+  },
+  // 七つ落としきったあと：雷の落ちたます目から外へ、ます目の線を電気が走り、雨も金に光って、敵がしびれる（このあと技の run で感電をかける）
+  kichoShock: {
+    async attack(e, ts) {
+      this.focus(null);   // motion が仲間を出すので、すぐ隠す（カメラは仲間のうしろにいる）
+      const K = this.kicho; if (!K) return;
+      this.fit = null;
+      if (!ts.length) return;
+      K.zap = 1; K.F = 1;
+      K.grid.surge();
+      Sfx.zap(); Sfx.noise(0.45, 0.1, 4200); Sfx.zap();
+      for (const t of ts) this.sparks(t, 0.45);
+      await GFX.delay(0.25);
+    },
+  },
+  // 雨があがる：雨は空中でぴたりと止まってから、ふっと消える。雲は左から順に、ます目は引いた順の逆にたたまれて、空が明るくなる。
+  //   カメラは敵の列のまま（シロは映さない）
+  kichoDone: {
+    async attack(e) {
+      this.focus(null);
+      const K = this.kicho; if (!K) return;
+      if (!K.rain || !K.cloud || !K.grid) { this.kichoEnd(K); return; }
+      const m = e.model;
+      this.fit = null;
+      // 隠れているあいだに、シロの構えを戻しておく（引きの画にもどったとき、かがんだままにならないよう）
+      this.tweenPose(m, POSES.ready, 0.3);
+      if (K.aim) { K.aim.release(0.3); K.aim = null; }
+      this.weaponGrow(m, 1, 0.3);
+      K.rain.freeze(); Sfx.tone(1319, 0.08, 'triangle', 0.03);   // ぴたっ
+      await GFX.delay(this.b.aliveEnemies().length ? 0.3 : 0.15);   // 感電の文字を見せる
+      K.rain.fade(0.15);
+      K.cloud.fold(0.4);
+      GFX.tween(0.6, k => { K.S = 1 - k; }, Ease.inOut);
+      Sfx.wind(0.5, 0.03, 900, 2400, 0.1);   // ふっ
+      await GFX.delay(0.1);
+      await K.grid.fold(0.35);
+      Sfx.tone(1568, 0.05, 'square', 0.02);   // かちっ（しまいおえた）
+      await GFX.delay(0.08);
+      this.kichoEnd(K);
+      // いつもの引きの画へ切りかえる（敵の列の正面からなめらかに引くと、仲間の列を通りぬける）
+      this.wide(); this.camera.position.copy(this.camPos); this.curLook.copy(this.camLook);
+    },
+  },
   // ---------------- シロ（大ばくはつの杖）：まんがの爆発。火の玉と、もくもくの黒い煙 ----------------
   // ぼんっ：火花をちらす玉がぽーんと山なりに飛んでいき、敵の前でぼんっ（となりの敵にも小さく）
   pon: {
@@ -2685,6 +2812,289 @@ Object.assign(BattleView.prototype, {
     await GFX.delay(0.4);
     // いつもの引きの画へ切りかえてから、クロが戻る（なめらかに引くと、戻るクロの頭のすぐ上をカメラが通る）
     this.wide(); this.camera.position.copy(this.camPos); this.curLook.copy(this.camLook);
+  },
+  // ---------- シロ（まじめな杖）の技の部品 ----------
+  // fx から途中で外す（次のコマで片づく）
+  fxKill(o) { const it = this.fx.items.find(x => x.obj === o); if (it) it.life = 0; },
+  // きちょうめんな雷雨のあいだの持ちもの（this.kicho）：画ごとのカメラのレール・雨雲の下の暗さ・目もり・ます目・雲・雨。kichoEnd で片づける
+  kichoBegin(e) {
+    const U = GFX.grade.uniforms, m = e.model;
+    const K = this.kicho = { e, shot: 0, n: 0, S: 0, F: 0, zap: 0, t0: U.tint.value.clone(), d0: U.desat.value, was: m.face && m.face.expr, until: GFX.time + 30, hiss: 0 };
+    // カメラのレール（次の画に切りかえたら、前のレールは止まる）
+    K.rail = (dur, p0, p1, l0, l1, f0, f1 = f0, ease = Ease.inOut) => {
+      const id = ++K.shot, P = V3(), L = V3();
+      this.cut(p0, l0, { fov: f0 });
+      return GFX.tween(dur, k => { if (id === K.shot) { this.setCam(P.lerpVectors(p0, p1, k), L.lerpVectors(l0, l1, k), { snap: true }); this.setFov(lerp(f0, f1, k)); } }, ease);
+    };
+    // 雨雲の下の暗さ（S：0〜1）と、雷が落ちた瞬間のあかるさ（F）・雨に電気が走るあいだ（zap）を、毎コマ画面の色へ。雨の音もここで足しつづける
+    K.tick = dt => {
+      if (GFX.time > K.until) { this.kichoEnd(K); return; }   // 技が途中で終わったとき（ふつうは kichoDone で片づく）
+      K.F *= Math.exp(-dt * 9); K.zap *= Math.exp(-dt * 3.5);
+      const s = K.S * (1 - 0.65 * K.F);
+      U.tint.value.setRGB(K.t0.r * lerp(1, KICHO_STORM[0], s), K.t0.g * lerp(1, KICHO_STORM[1], s), K.t0.b * lerp(1, KICHO_STORM[2], s));
+      U.desat.value = lerp(K.d0, Math.max(K.d0, 0.3), K.S);
+      if (K.rain && K.rain.on && GFX.time >= K.hiss) { Sfx.wind(1.4, 0.04, 5200, 4700, 0.35); K.hiss = GFX.time + 1.05; }   // ざあっ（止まるまで）
+    };
+    this.late.add(K.tick);
+    return K;
+  },
+  kichoEnd(K) {
+    if (K.ended) return;
+    K.ended = true; K.shot++;   // カメラのレールを止める
+    const U = GFX.grade.uniforms, m = K.e.model;
+    this.late.delete(K.tick); U.tint.value.copy(K.t0); U.desat.value = K.d0;
+    for (const k of ['rings', 'grid', 'cloud', 'rain']) if (K[k]) K[k].kill();
+    if (K.aim) K.aim.release(0.2);
+    this.weaponGrow(m, 1, 0.2);
+    if (m.face) m.face.set(K.was || 'neutral');
+    if (this.kicho === K) this.kicho = null;
+  },
+  // 敵がわの画の寸法：雲の底の高さ y（いちばん背の高い敵の頭の上）・雲を並べる半幅 span・地面のます目（gx0〜gx1、手前のはし gz0〜うしろのはし gz1）と、
+  //   カメラ（列の正面の少し高いところ）。h：線を引きはじめるシロの立ち位置（ます目は、シロの前まで横にのばす）
+  kichoStage(h) {
+    let ents = this.b.aliveEnemies().map(u => this.ent(u)).filter(Boolean);
+    if (!ents.length) ents = [{ home: this.enemyCenter(), model: { radius: 0.6 } }];
+    const xs = ents.map(x => x.home.x), cx = (Math.max(...xs) + Math.min(...xs)) / 2;
+    const zF = Math.max(...ents.map(x => x.home.z + x.model.radius)), zB = Math.min(...ents.map(x => x.home.z - x.model.radius)), zc = (zF + zB) / 2;
+    const half = Math.max(...ents.map(x => Math.abs(x.home.x - cx) + x.model.radius));
+    const y = Math.max(2.8, ...ents.map(x => x.u ? this.foeTop(x) + 1.1 : 0)), span = Math.max(1.3, half - 0.3);
+    // ます目：列のまんなかを、ます目のまんなかに。横は列のはしの外に半ます以上、縦は列の手前・うしろに
+    const C = KICHO_CELL, nH = Math.max(2, Math.ceil(half + 0.4 - C / 2));
+    const nL = Math.max(nH, Math.ceil((cx - h.x + 0.4) / C - 0.5)), nR = Math.max(nH, Math.ceil((h.x - cx + 0.4) / C - 0.5));
+    const nF = Math.max(1, Math.ceil((zF + 0.9 - zc) / C - 0.5)), nB = Math.max(1, Math.ceil((zc - zB + 0.4) / C - 0.5));
+    const gx0 = cx - (nL + 0.5) * C, gx1 = cx + (nR + 0.5) * C, gz0 = zc + (nF + 0.5) * C, gz1 = zc - (nB + 0.5) * C;
+    // カメラ：雲の上の端が上の帯より下に、ます目の手前の一列が下の仲間の札より上に、列のはしの敵が左右に入るまで引く
+    const fov = 50, T = Math.tan(fov * Math.PI / 360), up = Math.atan(0.8 * T), dn = Math.atan(0.56 * T), yC = 1.9, top = y + 0.6;
+    let D = 4, pitch = 0;
+    for (; D < 40; D += 0.1) {
+      const a1 = Math.atan2(top - yC, D), a0 = Math.atan2(-yC, zc + D - gz0 + 0.5 * C);
+      if (a1 - a0 <= up + dn && (half + 0.9) / (zc + D - zF) <= T * this.camera.aspect * 0.92) { pitch = (a1 - up + a0 + dn) / 2; break; }
+    }
+    return { cx, zF, zB, zc, half, y, span, gx0, gx1, gz0, gz1, fov, P: V3(cx + 0.35, yC, zc + D), L: V3(cx, yC + Math.tan(pitch) * D, zc) };
+  },
+  // 杖の七つの目もり：根もとから順に on(i) で金にともり（輪を光る材質にかえて、小さな光もそえる）、off() で消える
+  kichoRings(m) {
+    const hold = m.extras.hold, ws = V3(), gold = new THREE.MeshBasicMaterial({ color: hdr(KICHO, 2.2), fog: false });
+    const rings = hold.children.filter(o => o.isMesh && o.geometry.parameters && o.geometry.parameters.height === 0.006).sort((a, b) => a.position.y - b.position.y);
+    const mats = rings.map(r => r.material);
+    const sp = rings.map(r => {
+      const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(KICHO, 2.4), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, opacity: 0, fog: false }));
+      r.getWorldScale(ws); s.scale.setScalar(0.12 / ws.x); s.renderOrder = 12; r.add(s);
+      return s;
+    });
+    const s0 = sp.map(s => s.scale.x);
+    const back = () => rings.forEach((r, i) => { r.material = mats[i]; });
+    return {
+      on: i => { const s = sp[i]; if (!s) return; rings[i].material = gold; GFX.tween(0.14, k => { s.material.opacity = Math.min(1, k * 2) * (1 - 0.4 * k); s.scale.setScalar(s0[i] * (1.8 - 0.8 * Ease.out(k))); }); },
+      off: () => { sp.forEach((s, i) => GFX.tween(0.25, k => { s.material.opacity = Math.min(s.material.opacity, 1 - k); s.scale.setScalar(s0[i] * (1 + k)); })); GFX.delay(0.12).then(back); },
+      kill: () => { back(); sp.forEach(s => { s.removeFromParent(); s.material.dispose(); }); gold.dispose(); },
+    };
+  },
+  // 地面の四角い光：p を中心に、size（[横, 縦]）から grow 倍へひろがって消える
+  kichoSquare(p, size, grow, life, { k = 2.2 } = {}) {
+    const mat = new THREE.MeshBasicMaterial({ map: kichoSquareTex(), color: hdr(KICHO, k), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, fog: false });
+    const ms = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    ms.rotation.x = -Math.PI / 2; ms.position.set(p.x, 0.045, p.z); ms.renderOrder = 4;
+    return this.fx.add(ms, life, t => { const s = lerp(1, grow, Ease.out(t)); ms.scale.set(size[0] * s, size[1] * s, 1); mat.opacity = 1 - t; });
+  },
+  // 方眼のます目：from（杖で突いたところ）から光の線がまっすぐ手前のはしへ走り、そこから左右へ、そしてうしろへと、等しい間の線を引いていく
+  //   （線は一本ずつ板で、一回の InstancedMesh）。done：引きおえる約束。cell(p, r)：その足もとのます目（aim() でねらい、hit() で光る）。
+  //   surge()：光ったます目から外へ、線を電気が走る。fold(秒)：引いた順の逆にたたむ（約束）
+  kichoGrid(S, from) {
+    const C = KICHO_CELL, { gx0, gx1, gz0, gz1 } = S;
+    const nx = Math.round((gx1 - gx0) / C), nz = Math.round((gz0 - gz1) / C), X = i => gx0 + i * C, Z = j => gz0 - j * C;
+    const ex = clamp(from.x, gx0, gx1), V0 = 12, V1 = 20, V2 = 14;   // 線が手前のはしに着くところ。走る線・手前のはしを左右へ・うしろへ引く速さ
+    const segs = [], add = (a, b, t0, v, w) => segs.push({ a, b, t0, dur: a.distanceTo(b) / v, w });
+    // 走る線（突いたところから、手前のはしまで）
+    const tE = Math.max(0, from.z - gz0) / V0;
+    add(V3(from.x, 0, from.z), V3(ex, 0, gz0), 0, V0, 0.07);
+    // 手前のはしの線（着いたところから左右へ）・縦の線（手前のはしからうしろへ）・うしろの横の線（縦の線が着いたところから外へ）
+    const tCol = i => tE + Math.abs(X(i) - ex) / V1;
+    for (let j = 0; j <= nz; j++) for (let i = 0; i < nx; i++) {
+      const xa = X(i), xb = X(i + 1), z = Z(j), t = j * C / V2;
+      if (j === 0 && ex > xa && ex < xb) { add(V3(ex, 0, z), V3(xa, 0, z), tE, V1, 0.1); add(V3(ex, 0, z), V3(xb, 0, z), tE, V1, 0.1); continue; }
+      const na = Math.abs(xa - ex) <= Math.abs(xb - ex);
+      add(V3(na ? xa : xb, 0, z), V3(na ? xb : xa, 0, z), tCol(na ? i : i + 1) + t, V1, 0.1);
+    }
+    for (let i = 0; i <= nx; i++) for (let j = 0; j < nz; j++) add(V3(X(i), 0, Z(j)), V3(X(i), 0, Z(j + 1)), tCol(i) + j * C / V2, V2, 0.06);
+    const tEnd = Math.max(...segs.map(s => s.t0 + s.dur));
+    // 線を引く音：手前のはしと、うしろの線が一列ずつ引かれるたびに、かちっ
+    let dead = false;
+    for (let j = 0; j <= nz; j++) GFX.delay(tE + j * C / V2).then(() => { if (!dead) Sfx.tone(2093, 0.025, 'triangle', 0.016); });
+    const geo = new THREE.PlaneGeometry(1, 1); geo.rotateX(-Math.PI / 2);
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.92, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, fog: false });
+    const mesh = new THREE.InstancedMesh(geo, mat, segs.length); mesh.frustumCulled = false; mesh.renderOrder = 3;
+    const base = hdr(KICHO, 1.25), hot = hdr(KICHO, 2.6), col = new THREE.Color();
+    segs.forEach((s, i) => mesh.setColorAt(i, base));
+    // 走る線の先の光
+    const head = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(KICHO, 2.6), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true, fog: false }));
+    head.scale.setScalar(0.55); head.renderOrder = 12; mesh.add(head);
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V3(), Sc = V3(), cells = new Map();
+    let age = 0, surgeAt = -1, foldAt = -1, foldDur = 0.4, doneRes, foldRes;
+    const done = new Promise(r => { doneRes = r; });
+    const fk = () => foldDur / tEnd;
+    const ctl = {
+      done,
+      cell: (p, r) => {
+        const i0 = clamp(Math.floor((p.x - r - gx0) / C), 0, nx - 1), i1 = clamp(Math.floor((p.x + r - gx0) / C), 0, nx - 1);
+        const j0 = clamp(Math.floor((gz0 - p.z - r) / C), 0, nz - 1), j1 = clamp(Math.floor((gz0 - p.z + r) / C), 0, nz - 1);
+        const key = [i0, i1, j0, j1].join();
+        if (!cells.has(key)) cells.set(key, this.kichoCell(V3((X(i0) + X(i1 + 1)) / 2, 0, (Z(j0) + Z(j1 + 1)) / 2), [(i1 - i0 + 1) * C, (j1 - j0 + 1) * C], () => (foldAt < 0 ? 1 : clamp(1 - (age - foldAt) / 0.2, 0, 1))));
+        return cells.get(key);
+      },
+      surge: () => {
+        surgeAt = age;
+        const lit = [...cells.values()].filter(c => c.lit).map(c => c.p);
+        for (const s of segs) { const m0 = s.a.clone().lerp(s.b, 0.5); s.d = lit.length ? Math.min(...lit.map(q => Math.abs(q.x - m0.x) + Math.abs(q.z - m0.z))) : 0; }
+        for (const c of cells.values()) if (c.lit) c.hit();
+      },
+      fold: (d = 0.4) => { foldAt = age; foldDur = d; return new Promise(r => { foldRes = r; }); },
+      kill: () => { dead = true; for (const c of cells.values()) c.kill(); this.fxKill(mesh); if (doneRes) doneRes(); if (foldRes) foldRes(); },
+    };
+    this.fx.add(mesh, 30, (k, o, dt) => {
+      age += dt;
+      if (doneRes && age >= tEnd) { doneRes(); doneRes = null; }
+      segs.forEach((s, i) => {
+        let g = clamp((age - s.t0) / s.dur, 0, 1);
+        if (foldAt >= 0) g = Math.min(g, clamp(1 - (age - foldAt - (tEnd - s.t0 - s.dur) * fk()) / (s.dur * fk()), 0, 1));
+        const L = s.a.distanceTo(s.b) * g, alongX = Math.abs(s.b.x - s.a.x) > 1e-4;
+        P.lerpVectors(s.a, s.b, g / 2); P.y = 0.035;
+        if (g <= 0) Sc.set(0, 0, 0); else Sc.set(alongX ? L + s.w : s.w, 1, alongX ? s.w : L + s.w);
+        mesh.setMatrixAt(i, M.compose(P, Q, Sc));
+        if (surgeAt >= 0) { const u = age - surgeAt - s.d / 16; mesh.setColorAt(i, col.copy(base).lerp(hot, u > 0 ? Math.exp(-u * 4) : 0)); }
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      if (surgeAt >= 0) mesh.instanceColor.needsUpdate = true;
+      // 走る線の先の光（手前のはしに着いたら、左右へ分かれる線にとけて消える）
+      const s0 = segs[0], g0 = clamp(age / Math.max(1e-3, s0.dur), 0, 1);
+      head.position.lerpVectors(s0.a, s0.b, g0).setY(0.08); head.material.opacity = age < s0.dur ? 1 : Math.max(0, 1 - (age - s0.dur) / 0.15);
+      if (foldAt >= 0 && age - foldAt > foldDur + 0.05) { if (foldRes) { foldRes(); foldRes = null; } ctl.kill(); }
+    });
+    return ctl;
+  },
+  // ねらったます目（p：まんなか、size：[横, 縦]）。aim() で枠がまたたき、hit() で白く光ってから、うすい金の塗りで残る。vis()：たたむときの見え方
+  kichoCell(p, size, vis) {
+    const mat = new THREE.MeshBasicMaterial({ map: kichoSquareTex(0.35), color: hdr(KICHO, 1.4), transparent: true, opacity: 0, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, fog: false });
+    const ms = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat);
+    ms.rotation.x = -Math.PI / 2; ms.position.set(p.x, 0.04, p.z); ms.scale.set(size[0], size[1], 1); ms.renderOrder = 4;
+    let age = 0, aimAt = -1, hitAt = -1;
+    const ctl = { p, size, lit: false, aim: () => { aimAt = age; }, hit: () => { hitAt = age; ctl.lit = true; }, kill: () => this.fxKill(ms) };
+    this.fx.add(ms, 30, (k, o, dt) => {
+      age += dt;
+      let op = 0, b = 1.4;
+      if (ctl.lit) { const h = age - hitAt; op = lerp(0.55, 1, Math.exp(-h * 5)); b = lerp(1.4, 3.6, Math.exp(-h * 7)); }
+      if (aimAt >= 0 && (!ctl.lit || hitAt < aimAt)) { const a = age - aimAt; if (a < 0.13) { op = Math.max(op, Math.floor(a / 0.03) % 2 ? 0.35 : 1); b = 2.2; } }   // ちかちかっと、ねらう
+      mat.opacity = op * vis(); mat.color.copy(hdr(KICHO, b));
+    });
+    return ctl;
+  },
+  // 雨雲：同じ大きさの玉を、前とうしろの列と、まんなかの大きな列にまっすぐ並べる。底はみな同じ高さで、定規で切ったようにまっすぐ。
+  //   左から順に、ぽこぽことふくらむ。トゥーンの面で描く（一回の InstancedMesh）。雷が落ちると、中から白く光る。fold(秒)：左から順にしぼんで消える
+  kichoCloud(S) {
+    const W = S.span + 1.1, dx = 0.62, n = Math.max(4, Math.round(2 * W / dx)), list = [];
+    for (const [k, dz, r] of [[n, 0.42, 0.46], [n - 1, -0.42, 0.46], [n - 2, 0, 0.6]]) {
+      for (let i = 0; i < k; i++) {
+        const x = S.cx + (i - (k - 1) / 2) * dx;
+        list.push({ p: V3(x, S.y, S.zc + dz), r, u: (x - S.cx + W) / (2 * W) });   // u：左のはしから右のはしへ 0〜1
+      }
+    }
+    const geo = new THREE.SphereGeometry(1, 16, 12), pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) if (pos.getY(i) < 0) pos.setY(i, 0);   // 下の半分をつぶして、底をまっすぐに
+    geo.scale(1, 0.9, 1); geo.computeVertexNormals();
+    const mat = new THREE.MeshToonMaterial({ color: KICHO_CLOUD, gradientMap: TOON_GRAD, transparent: true });
+    const mesh = new THREE.InstancedMesh(geo, mat, list.length); mesh.frustumCulled = false; mesh.renderOrder = 4;
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Sc = V3(), K = this.kicho, base = new THREE.Color(KICHO_CLOUD).multiplyScalar(0.3), lit = new THREE.Color('#e4e6ff');   // 中から光るのは白（金だと、暗い雲と混ざって茶色く見えた）
+    let age = 0, out = -1, outDur = 0.5;
+    const ctl = { fold: (d = 0.5) => { out = age; outDur = d; }, kill: () => this.fxKill(mesh) };
+    this.fx.add(mesh, 30, (k, o, dt) => {
+      age += dt;
+      list.forEach((c, i) => {
+        let s = Ease.back(clamp((age - c.u * 0.35) / 0.22, 0, 1));
+        if (out >= 0) s *= 1 - Ease.in(clamp((age - out - c.u * (outDur - 0.18)) / 0.18, 0, 1));
+        mesh.setMatrixAt(i, M.compose(c.p, Q, Sc.setScalar(Math.max(1e-4, c.r * s))));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      mat.opacity = 0.96;
+      mat.emissive.copy(base).lerp(lit, K ? Math.min(0.7, K.F * 0.5 + K.zap * 0.3) : 0);
+      if (out >= 0 && age - out > outDur + 0.05) ctl.kill();
+    });
+    return ctl;
+  },
+  // まっすぐな雨：同じ長さのすじが、等しい間の列になって、まっすぐ同じ速さで落ちる（雲の底から地面まで）。
+  //   一回の InstancedMesh で、すじはカメラのほうへ向ける。電気が走ると（kicho.zap）金に光る。freeze()：空中でぴたりと止まる。fade(秒)：消える
+  kichoRain(S) {
+    const W = S.half + 1.7, dx = 0.34, H = S.y, V = 11, L = 0.5, cols = Math.round(2 * W / dx) + 1, drops = [];
+    for (let z = S.zF + 2.2, j = 0; z >= S.zB - 0.5; z -= 0.68, j++)
+      for (let i = 0; i < cols; i += GFX.low ? 2 : 1) for (const h of [0, 0.5]) drops.push({ x: S.cx - W + i * dx + (j % 2) * dx / 2, z, ph: ((i * 3 + j * 2) % 8) / 8 + h });
+    const geo = new THREE.PlaneGeometry(0.02, L); geo.translate(0, -L / 2, 0);   // すじの上の端を原点に
+    const mat = new THREE.MeshBasicMaterial({ color: KICHO_RAIN, transparent: true, opacity: 0, depthWrite: false, fog: false });
+    const mesh = new THREE.InstancedMesh(geo, mat, drops.length); mesh.frustumCulled = false; mesh.renderOrder = 10;
+    const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), P = V3(), ONE = V3(1, 1, 1), NONE = V3(0, 0, 0), Y = V3(0, 1, 0), K = this.kicho;
+    const rain = new THREE.Color(KICHO_RAIN), zap = hdr(KICHO, 2.2);
+    let age = 0, t = 0, frozen = false, fadeAt = -1, fadeDur = 0.15;
+    const ctl = { on: true, freeze: () => { frozen = true; ctl.on = false; }, fade: (d = 0.15) => { fadeAt = age; fadeDur = d; ctl.on = false; }, kill: () => { ctl.on = false; this.fxKill(mesh); } };
+    this.fx.add(mesh, 30, (k, o, dt) => {
+      age += dt; if (!frozen) t += dt;
+      const cam = this.camera.position;
+      drops.forEach((d, i) => {
+        const f = t * V / H + d.ph, cyc = Math.floor(f), born = (cyc - d.ph) * H / V;   // このすじが雲を出た時刻（降りはじめより前は出さない）
+        P.set(d.x, H - (f - cyc) * (H + L) + L, d.z);
+        Q.setFromAxisAngle(Y, Math.atan2(cam.x - d.x, cam.z - d.z));
+        mesh.setMatrixAt(i, M.compose(P, Q, born >= 0 ? ONE : NONE));
+      });
+      mesh.instanceMatrix.needsUpdate = true;
+      const fade = fadeAt < 0 ? 1 : Math.max(0, 1 - (age - fadeAt) / fadeDur);
+      mat.opacity = (0.45 * Math.min(1, t / 0.3) + (K ? K.zap * 0.45 : 0)) * fade;   // 暗い戦場（洞窟・夜）では、雨はよく見える
+      mat.color.copy(rain).lerp(zap, K ? Math.min(1, K.zap) : 0);
+      if (fadeAt >= 0 && age > fadeAt + fadeDur) ctl.kill();
+    });
+    return ctl;
+  },
+  // 定規で引いたような稲妻：a（上）から b（下）へ、同じ長さの縦の線を、同じ幅の横の線で直角につなぐ（横はカメラの左右）。
+  //   上から順に一本ずつ、すばやく引かれる。線は四角い棒（外のにじみ・金の芯・白い芯で、どれも一回の InstancedMesh）
+  kichoBolt(a, b, { w = 0.24, n = 5, life = 0.38 } = {}) {
+    const R = V3(1, 0, 0).applyQuaternion(this.camera.quaternion); R.y = 0; R.normalize();
+    const off = [0]; for (let i = 1; i < n - 1; i++) off.push(i % 2 ? w : -w); off.push(0);   // 縦の線ごとの横のずれ（はじめと終わりは、まっすぐ上下）
+    const at = (i, o) => a.clone().lerp(b, i / n).addScaledVector(R, o), segs = [];
+    for (let i = 0; i < n; i++) {
+      const p0 = at(i, off[i]), p1 = at(i + 1, off[i]);
+      segs.push({ c: p0.clone().lerp(p1, 0.5), len: p0.distanceTo(p1), h: false });
+      if (i < n - 1 && off[i] !== off[i + 1]) { const q = at(i + 1, off[i + 1]); segs.push({ c: p1.clone().lerp(q, 0.5), len: p1.distanceTo(q), h: true }); }
+    }
+    const qH = new THREE.Quaternion().setFromUnitVectors(V3(1, 0, 0), R), Q0 = new THREE.Quaternion(), M = new THREE.Matrix4(), Sc = V3(), g = new THREE.Group();
+    const layer = (t, color, add, op) => {
+      const ms = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, transparent: true, opacity: op, depthWrite: false, fog: false }), segs.length);
+      ms.userData = { op, t }; ms.renderOrder = 12; ms.frustumCulled = false; g.add(ms); return ms;
+    };
+    const ls = [layer(0.26, hdr(KICHO, 1.6), true, 0.4), layer(0.09, hdr(KICHO, 1.3), false, 1), layer(0.034, hdr('#ffffff', 3), true, 1)];
+    const draw = 0.04;   // 上から下まで引ききる秒
+    return this.fx.add(g, life, k => {
+      const s = k * life, shown = Math.min(segs.length, Math.floor(s / draw * segs.length) + 1);
+      const on = k < 0.45 ? 1 : 1 - (k - 0.45) / 0.55, fl = 0.75 + 0.25 * Math.sin(s * 90);   // ばちばちとまたたく
+      ls.forEach((ms, li) => {
+        const t = ms.userData.t;
+        segs.forEach((sg, i) => ms.setMatrixAt(i, M.compose(sg.c, sg.h ? qH : Q0, i < shown ? (sg.h ? Sc.set(sg.len + t, t, t) : Sc.set(t, sg.len + t, t)) : Sc.set(0, 0, 0))));
+        ms.instanceMatrix.needsUpdate = true;
+        ms.material.opacity = ms.userData.op * on * (li === 1 ? 1 : fl);
+      });
+    });
+  },
+  // 一撃：ねらった敵の足もとのます目が、ちかちかっと光り、その真上の雲から、直角に折れる稲妻がまっすぐ落ちる。
+  //   落ちた瞬間に resolve（そこでダメージ）。ます目が光り、四角い光が外へひろがって、火花は線にそって十字に散る
+  async kichoStrike(te) {
+    const K = this.kicho, S = K.stage, p = te.home;
+    K.n++;
+    const cell = K.grid.cell(p, te.model.radius * 0.5);   // 大きな敵は、足もとのます目をまとめて
+    cell.aim(); Sfx.tone(1568, 0.04, 'square', 0.022);   // かちっ
+    await GFX.delay(0.09);
+    this.kichoBolt(V3(p.x, S.y, p.z), V3(p.x, 0.04, p.z));
+    await GFX.delay(0.04);
+    cell.hit(); K.F = 1;
+    this.kichoSquare(cell.p, cell.size, 1 + 2.2 / Math.max(...cell.size), 0.35, { k: 2.6 });
+    const g0 = V3(cell.p.x, 0.12, cell.p.z), col = hdr(KICHO, 2.4);
+    for (const d of [V3(1, 0, 0), V3(-1, 0, 0), V3(0, 0, 1), V3(0, 0, -1)]) for (let i = 0; i < 3; i++) this.p.emit(g0, d.clone().multiplyScalar(4 + i * 1.6).setY(0.6), col, { life: 0.32, size: 0.07, drag: 4 });
+    this.squash(te, 0.16);
+    Sfx.zap(); Sfx.noise(0.3, 0.16, 800); Sfx.tone(90, 0.25, 'sawtooth', 0.04, -40);
   },
   // ---------- シロ（大ばくはつの杖）の技の部品 ----------
   // 杖を立てたシロを、前の斜め下から（顔と杖の先が見えるように）

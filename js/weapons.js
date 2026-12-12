@@ -139,10 +139,12 @@ const WEAPONS = {
       run: (B, s, t) => B.single(s, t, 1.0, 10, 'basic') },
     skill: { name: 'ちゃんとサンダー', elem: 'lightning', target: 'blast', anim: 'bolt', desc: '指定した敵単体に攻撃力160%、隣接する敵に攻撃力60%の雷ダメージ。失敗しない。',
       run: (B, s, t) => B.blast(s, t, 1.6, 0.6, 20, 10, 'skill') },
-    ult: { name: 'きちょうめんな雷雨', elem: 'lightning', target: 'bounce', anim: 'bolt', desc: 'ランダムな敵に攻撃力70%の雷ダメージを7回。そのあと敵全体を50%の基礎確率で感電（攻撃力40%、2ターン）。',
+    ult: { name: 'きちょうめんな雷雨', elem: 'lightning', target: 'bounce', anim: 'kichoStorm', desc: 'ランダムな敵に攻撃力70%の雷ダメージを7回。そのあと敵全体を50%の基礎確率で感電（攻撃力40%、2ターン）。',
       run: async (B, s, t) => {
         const r = await B.bounce(s, 7, 0.7, 6, 'ult', { heavy: true }, t);
+        await B.motion(s, 'kichoShock', B.aliveEnemies());   // ます目の線と雨に電気が走る
         B.aliveEnemies().forEach(e => B.dot(s, e, { type: 'shock', mult: 0.4, turns: 2, chance: 0.5 }));
+        await B.motion(s, 'kichoDone');   // 雨がぴたりと止まり、雲とます目が順にたたまれる
         return r;
       } } },
   shiro_ice: { owner: 'shiro', name: 'こおりの杖', tier: 2, get: { chest: ['tower_top', 0] },
