@@ -277,9 +277,17 @@ class Actor {
     });
     if (!item || !this.m.armL) return;
     const g = new THREE.Group();
-    if (item === 'fish') {   // 焼き魚
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.06, 12, 8), toon('#c8a070')); f.scale.set(0.6, 2.2, 0.9); g.add(f);
-      const t = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.07, 3), toon('#a8804a')); t.position.y = 0.16; t.scale.z = 0.3; g.add(t);
+    if (item === 'fish') {   // 焼き魚：第一章の話のまん中の小物（味見・半分こ・分けてあげる）。寄りの画の外からでも魚と分かる大きさと形（尾びれ・背びれ・目）、
+      //   白い毛の子が持っても毛にとけない、こんがりした濃い色。もとは高さ 0.26・幅 0.07 の薄茶の玉で、手の中で見えなかった
+      const body = toon('#d98a3e'), fin = toon('#a8582a');
+      const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10), body); f.scale.set(0.5, 1.75, 0.95); g.add(f);   // 長さ 0.35・高さ 0.19・厚み 0.1
+      const t = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.13, 4), fin); t.position.y = 0.22; t.rotation.set(Math.PI, Math.PI / 4, 0); t.scale.set(0.3, 1, 1); g.add(t);
+      const d = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 4), fin); d.position.set(0, 0.02, 0.085); d.rotation.set(-0.35, Math.PI / 4, 0); d.scale.set(0.25, 1, 1); g.add(d);
+      for (const sx of [-1, 1]) {   // 目（両側）と、焼き目の筋
+        const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), toon('#fff8ec')); e.position.set(sx * 0.04, -0.12, 0.03); g.add(e);
+        const p = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), toon('#2a1a14')); p.position.set(sx * 0.058, -0.123, 0.032); g.add(p);
+        for (const y of [-0.03, 0.05]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 6), fin); s.scale.set(0.12, 0.12, 1); s.position.set(sx * 0.044, y, 0); s.rotation.x = 0.5; g.add(s); }
+      }
     } else if (item === 'rawFish') {   // 生の魚（シロの魔法で降ってくる魚と同じ色）。焼き魚より大きく、遠くからでも見える
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), toon('#8ab8d8')); f.scale.set(0.55, 2, 0.8); f.position.y = 0.12; g.add(f);
       const t = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.1, 3), toon('#6a98b8')); t.position.y = 0.36; t.scale.z = 0.3; g.add(t);
@@ -400,6 +408,8 @@ class StageView extends BaseView {
     this.st = st; this.sc = scene; this.id = id; this.bg = bg; this.set = set; this.lines = setLines(scene, set);
     this.bloomStrength = { cave: 0.7, root: 0.7, end: 0.7, night: 0.8, tower: 0.6 }[bg] || 0.45; this.exposure = st.exposure || { meadow: 0.95, road: 0.95, dream: 0.9 }[bg] || 1;
     this.hooks = Object.assign({}, STAGE_FX);
+    // 舞台の時計（later と同じ進み方。重い端末では、ふつうの時計よりゆっくり進む）。行の lock は、これで数える
+    this.clock = 0;
     // 舞台の座標系：原点 O、前 F（一行が向いている方向）、右 R
     const [ox, oz] = zonePoint(Z, st.at), th = st.face * Math.PI / 180;
     this.F = V3(Math.sin(th), 0, -Math.cos(th)); this.R = V3(Math.cos(th), 0, Math.sin(th));
@@ -422,7 +432,15 @@ class StageView extends BaseView {
     if (name instanceof THREE.Vector3) return name;
     if (Array.isArray(name)) return this.WP(name);   // 舞台から見た座標 [右, 前] または [右, 高さ, 前]
     if (this.actors[name]) return this.actors[name].headPos();
-    const p = (this.st.points || {})[name]; return p ? this.WP(p) : null;
+    if (name === 'skyTree') return this.skyTree();
+    const p = (this.st.points || {})[name]; return typeof p === 'string' ? this.point(p) : p ? this.WP(p) : null;   // points.tree: 'skyTree' のように、ほかの点の名前でもよい
+  }
+  // 空のにゃんだーの樹の、樹冠のまん中（感情の実のまん中）。樹の方角は区画ごとにちがうので、舞台の座標で書くと外れる（丘では 50° ずれて、樹のないほうを見上げていた）
+  skyTree() {
+    const ft = this.env && this.env.farTree; if (!ft) return null;
+    ft.g.updateMatrixWorld(true);
+    if (!ft.fruits.length) return ft.g.position.clone().add(V3(0, 40 * ft.g.scale.y, 0));
+    return ft.fruits.reduce((c, f) => c.add(f.getWorldPosition(V3())), V3()).multiplyScalar(1 / ft.fruits.length);
   }
   // ---------- 配役 ----------
   // 舞台の cast がなければ、仲間は一行の隊列、ほかの人物は向かい、敵はさらに奥へ自動で並べる
@@ -525,9 +543,11 @@ class StageView extends BaseView {
   }
   shot(kind, o = {}) {
     const st = this.st;
-    let pos, look;
+    let pos, look, to = null;
     if (typeof kind === 'object') { pos = this.WP(kind.pos); look = this.WP(kind.look); }
-    else if (st.shots && st.shots[kind]) { pos = this.WP(st.shots[kind].pos); look = this.WP(st.shots[kind].look); const S = st.shots[kind]; if (S.free || S.fov) o = { ...o, free: !!S.free, fov: S.fov }; }   // free：区画の外までカメラを引く／fov：画角（遠くから全体を映す）
+    // free：区画の外までカメラを引く／fov：画角（遠くから全体を映す）／to：{ pos, look } の画まで、dur のあいだにカメラを動かす（空の樹を見上げた画から、村の一行へおろす。drift のかわり）
+    //   look は点の名前でもよい（look: 'tree'）
+    else if (st.shots && st.shots[kind]) { const S = st.shots[kind]; pos = this.WP(S.pos); look = typeof S.look === 'string' ? this.point(S.look) : this.WP(S.look); if (S.free || S.fov) o = { ...o, free: !!S.free, fov: S.fov }; to = S.to || null; }
     else if (kind === 'wide') { const w = st.wide || { pos: [-2.6, 1.8, -3.6], look: [0, 0.75, 1.8] }; pos = this.WP(w.pos); look = this.WP(w.look); }
     else if (kind.startsWith('look:')) {   // 一行の後ろから、ある点を見上げる
       // 一行のいちばん後ろの子より、さらに後ろから
@@ -551,6 +571,7 @@ class StageView extends BaseView {
     } else if (this.actors[kind]) return this.single(this.actors[kind], o);
     else { const w = st.wide || { pos: [-2.6, 1.8, -3.6], look: [0, 0.75, 1.8] }; pos = this.WP(w.pos); look = this.WP(w.look); }
     this.cut(pos, look, o);
+    if (to) { const L = this.WP(to.look), P = this.WP(to.pos); this.cam.l1 = L; this.cam.p1 = o.free ? P : this.unblock(L, P); this.cam.ease = 'inOut'; }
   }
   centroid() {
     const vis = this.party.filter(a => a.visible()); if (!vis.length) return this.O.clone();
@@ -739,6 +760,12 @@ class StageView extends BaseView {
     each(d.look, (a, v) => { if (v === a.key) return; a.look = v === null ? null : this.point(v) && !this.actors[v] ? this.point(v) : v; });
     each(d.face, (a, v) => { a.faceT = typeof v === 'number' ? v : this.actors[v] ? v : Array.isArray(v) ? this.W(v[0], v[1]) : this.point(v); });
     each(d.stance, (a, v) => { a.setStance(v === 'ready' ? (CHAR_ACT[a.base] || {}).ready || 'ready' : v); if (v === 'ready' && !a.foe) a.showWeapon(true); });
+    // put：その場へ一瞬で移す（画を切りかえるときに、道のりを飛ばす）。同じ演出に move があれば、その一点めのほうへ向けておく
+    each(d.put, (a, v) => {
+      a.place(this.W(v[0], v[1])); a.path = null;
+      const m = d.move && d.move[a.key], q = m && (Array.isArray(m[0]) ? m[0] : m);
+      if (q) { const w = this.W(q[0], q[1]); a.yaw = Math.atan2(w.x - a.pos.x, w.z - a.pos.z); }
+    });
     each(d.move, (a, v) => { const pts = (Array.isArray(v[0]) ? v : [v]).map(p => this.W(p[0], p[1])); a.walkTo(pts, d.speed || 1.6); });
     each(d.hold, (a, v) => a.hold(v));
     each(d.ud, (a, v) => Object.assign(a.m.group.userData, v));
@@ -858,6 +885,7 @@ class StageView extends BaseView {
   // ---------- 毎フレーム ----------
   update(dt, t, rdt) {
     const d = Math.min(rdt, 0.05);
+    this.clock += d;
     this.env.update(d, t);
     for (const f of this.zoneTicks) f(d, t);
     for (const f of this.emitters) f(d);
@@ -885,9 +913,15 @@ class StageView extends BaseView {
     // カメラ
     const c = this.cam;
     c.t = Math.min(c.dur, c.t + d);
-    const e = Ease.out(c.t / c.dur);
+    const e = Ease[c.ease || 'out'](c.t / c.dur);   // to のある画は、ゆっくり動きだして、ゆっくり止まる
     this.camera.position.lerpVectors(c.p0, c.p1, e);
-    this.lookNow.lerp(V3().lerpVectors(c.l0, c.l1, e), 1 - Math.exp(-10 * d));
+    // 見る先が動く画（to）は、カメラから見た向きでまぜる。点のまま混ぜると、足もとの実から遠くの樹へ上げるとき、動きだしてすぐ樹のほうを向いてしまう
+    let L = c.l1;
+    if (c.l0.distanceToSquared(c.l1) > 1e-6) {
+      const P = this.camera.position, a = V3().subVectors(c.l0, P), b = V3().subVectors(c.l1, P), na = a.length(), nb = b.length();
+      L = P.clone().addScaledVector(a.normalize().lerp(b.normalize(), e).normalize(), na + (nb - na) * e);
+    }
+    this.lookNow.lerp(L, 1 - Math.exp(-10 * d));
     this.camera.lookAt(this.lookNow);
     const key = this.env.key;
     key.position.set(this.O.x + 6, this.O.y + 12, this.O.z + 8); key.target.position.copy(this.O);

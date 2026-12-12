@@ -707,11 +707,12 @@ function treeTint(th) {
   const m = THEMES.meadow, mix = t => new THREE.Color(t.key).lerp(new THREE.Color(t.sky), 0.4).multiplyScalar(t.light || 1), a = mix(th), b = mix(m);
   return new THREE.Color(Math.min(1.2, a.r / b.r), Math.min(1.2, a.g / b.g), Math.min(1.2, a.b / b.b));
 }
+// 空のにゃんだーの樹の方位（P = (sin, -cos)）。turn：戦場のように区画を回して置くときは、その分だけ樹も回す
+const treeYaw = T => (T.zone && T.zone.treeAt ? T.zone.treeAt[0] : treeAngle(T.zone)) - (T.turn || 0);
 function farTree(T) {
   // treeLook：[距離, 大きさ, 高さ]。ぽかぽか村の見え方が基準。ほかの区画は、樹から遠いほど小さく（treeSize）
   const h = treeHealth(), zt = T.zone && T.zone.treeAt, [dist, sc, y] = (T.zone && T.zone.treeLook) || [230, treeSize(T.zone), -6], th = T.th;
-  // turn：戦場のように区画を回して置くときは、その分だけ樹も回す
-  const a = (zt ? zt[0] : treeAngle(T.zone)) - T.turn, d = zt ? zt[1] : dist, P = V3(Math.sin(a) * d, y, -Math.cos(a) * d);
+  const a = treeYaw(T), d = zt ? zt[1] : dist, P = V3(Math.sin(a) * d, y, -Math.cos(a) * d);
   const I = farTreeImage(h), [fx, fy, side] = I.frame;
   // 一枚絵の板：いつもカメラのほうへ向く（樹はどこから見てもほぼ同じ形）。区画の空の色をかけ、下ほど地平線の霧の色にかすむ。
   //   leaf.emissive：第八章で樹が光るとき（treeShine）に足す色
@@ -783,8 +784,12 @@ function mesas(T, o = {}) {
 function puffClouds(T, n = 10, col = '#ffffff', y0 = 30) {
   const m = new THREE.MeshStandardMaterial({ color: col, roughness: 1, emissive: col, emissiveIntensity: 0.25, fog: false });
   const list = [];
+  // 空のにゃんだーの樹の手前には置かない（樹冠と同じ高さに浮かぶので、「樹が見える」画で樹をかくしていた）。
+  //   雲は角度の増えるほうへ流れるので、流れてくる側は広めにあける（数分は樹にかからない）
+  const ty = treeYaw(T), ta = Math.atan2(-Math.cos(ty), Math.sin(ty)), front = a => { const d = Math.atan2(Math.sin(a - ta), Math.cos(a - ta)); return d > -0.75 && d < 0.4; };
   for (let i = 0; i < n; i++) {
-    const g = new THREE.Group(), a = Math.random() * Math.PI * 2, r = 90 + Math.random() * 80;
+    let a = Math.random() * Math.PI * 2; for (let k = 0; k < 8 && front(a); k++) a = Math.random() * Math.PI * 2;
+    const g = new THREE.Group(), r = 90 + Math.random() * 80;
     // 雲ひとつ（玉 5 つ）を一つの形にまとめる（玉ごとに描くと、雲 14 個で 70 回。非力なスマホでは描く回数が重い）
     const puffs = [];
     for (let k = 0; k < 5; k++) { const p = new THREE.SphereGeometry(4 + Math.random() * 4, 12, 8); p.scale(1, 0.7, 1); p.translate(k * 5 - 10, Math.random() * 3, Math.random() * 3); puffs.push(p); }
@@ -800,7 +805,7 @@ function motes(T, col, rate = 20, o = {}) {
     if (Math.random() > dt * rate) return;
     const f = T.focus;
     T.particles.emit(V3(f.x + (Math.random() - 0.5) * 26, f.y + (o.fall ? 8 + Math.random() * 4 : 0.2 + Math.random() * 2), f.z + (Math.random() - 0.5) * 20),
-      V3((Math.random() - 0.5) * (o.drift || 0.4), o.fall ? -(0.6 + Math.random() * 0.6) : 0.3 + Math.random() * 0.5, (Math.random() - 0.5) * 0.3), hdr(col, o.k || 1.4), { life: o.life || 5, size: o.size || 0.06, drag: 0 });
+      V3((Math.random() - 0.5) * (o.drift || 0.4), o.fall ? -(0.6 + Math.random() * 0.6) : (0.3 + Math.random() * 0.5) * (o.rise || 1), (Math.random() - 0.5) * 0.3), hdr(col, o.k || 1.4), { life: o.life || 5, size: o.size || 0.06, drag: 0 });
   });
 }
 
@@ -816,6 +821,8 @@ const ENV_PROPS = {
   forest(T) {
     hills(T, '#4a7a3a', 130, 16, 24);
     motes(T, '#fff4a8', 30, { fall: true, size: 0.07, life: 6, k: 2.6, drift: 0.2 });   // ほしふる：光の粒が降る
+    // ほしふる森（zone.glimmer）：昼間でも、目の高さに光の粒がふわふわ舞う（台本の「光の粒がきらきらと舞っている」。降る粒は高いところにしか見えず、会話の画に映らなかった）
+    if (T.zone && T.zone.glimmer) motes(T, '#fff2a0', GFX.low ? 8 : 18, { size: 0.32, life: 5, k: 2.6, drift: 0.5, rise: 0.4 });   // 大きさ 0.12 では 4px ほどで見えなかった
     // こもれびの光の柱：ふち（面を斜めに見るところ）と上下の端は、ぼかして消す（筒の形が見えないように）
     const rays = [];
     for (let i = 0; i < (T.bare ? 4 : GFX.low ? 3 : 8); i++) {   // 軽量の画質では少なく（足し算の大きな面は、非力なスマホで重い）

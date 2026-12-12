@@ -155,7 +155,7 @@ const FIELD_ZONES = {
     notes: [{ at: [-2.5, -3.5], mark: 1.3, when: 'scene:c1_03', title: '友情の実のかけら', text: 'えぐれた地面に、流れ星に見えた実のかけらが残っている。ほんのりあたたかく、かすかに光っている。' }],
     map2d: [610, 380] },
 
-  forest_in: { ci: 0, name: 'ほしふる森・入口', bgm: 'forest', mapName: 'ほしふる森', w: 60, d: 72, stage: '1-1', arenas: [[-2, -18, 0]], build: 'forest', bg: 'forest', groups: 5, chests: 3, crystals: 3, foesAfter: '1-1',
+  forest_in: { ci: 0, glimmer: true, name: 'ほしふる森・入口', bgm: 'forest', mapName: 'ほしふる森', w: 60, d: 72, stage: '1-1', arenas: [[-2, -18, 0]], build: 'forest', bg: 'forest', groups: 5, chests: 3, crystals: 3, foesAfter: '1-1',
     world: true, arch: 'woods', chestAt: [[-25, -29], [-25, 7], [23, 25]],
     // 村から北の端へ入ると、北の広場（戦い。ねこ地蔵は広場の北のくぼみ）→ 小川の橋 → 南の広場 → 南の端から奥へ。西の小さな広場・北西の茂み・南東の高台は行き止まり
     map: [
@@ -203,7 +203,7 @@ const FIELD_ZONES = {
     notes: [{ at: [14, 7], face: 0, post: ['ほしふる森', '星をひろった者は、友を得る'], title: '古い立て札', text: '「ほしふる森——夜になると、空から小さな星が降る。星をひろった者は、友を得るという」' }],
     map2d: [470, 450] },
 
-  forest_deep: { ci: 0, name: 'ほしふる森・奥', bgm: 'forest', parent: 'forest_in', w: 64, d: 72, stage: '1-2', arenas: [[-4, 0, 0]], build: 'forestDeep', bg: 'forest', groups: 6, chests: 3, crystals: 3,
+  forest_deep: { ci: 0, glimmer: true, name: 'ほしふる森・奥', bgm: 'forest', parent: 'forest_in', w: 64, d: 72, stage: '1-2', arenas: [[-4, 0, 0]], build: 'forestDeep', bg: 'forest', groups: 6, chests: 3, crystals: 3,
     world: true, arch: 'woods', chestAt: [[-25, -19], [23, -27], [-21, 15]],
     // 入口から北の端へ入り、北の大広場（戦い）を抜けると、ねこ地蔵の広場。東の端からネズミの王国へ、南の端から樹の根もとへ。東に星の泉、西に巨木の根の高台（石段）、北東と南西は行き止まりの小さな広場
     // 星の泉：三つのくぼみを重ねた、東西に長い泉。南は木立の入り江まで
@@ -8555,14 +8555,25 @@ class ZoneKit {
     const y0 = flat(x, z);
     for (let i = 0; i < 14; i++) { const a = this.r() * Math.PI * 2, d = r * (1.1 + this.r() * 0.45), s = 0.12 + this.r() * 0.22, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (Math.abs(flat(px, pz) - y0) < 0.1) this.stone(px, 0.1 + this.gy(px, pz), pz, s, [0, a, 0], 'rockDark'); }
   }
-  // 友情の実のかけら（流れ星に見えた、樹から落ちた実の残り）
-  starRock(x, z, s = 1, col = '#fff0a8') {
-    const m = this.mesh(new THREE.OctahedronGeometry(0.6 * s, 0), new THREE.MeshStandardMaterial({ color: '#fff8e0', emissive: col, emissiveIntensity: 1.2, roughness: 0.3, flatShading: true }), x, 0.5 * s, z, { ry: 0.4 });
-    m.scale.y = 1.3;
-    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(col, 0.8), blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(3 * s); sp.position.copy(m.position); this.scene.add(sp);
-    this.tick((dt, t) => { m.rotation.y += dt * 0.3; sp.material.opacity = 0.7 + Math.sin(t * 3) * 0.3; });
+  // 友情の実（流れ星に見えた、樹から落ちた実）：熟す前に落ちて、二つに割れた実。割れ目の果肉が光る（クロの「落ちて、割れた」）。
+  //   もとは光る八面体の石で、実にも割れた物にも見えなかった。色は、空のにゃんだーの樹になっている友情の実（TREE_FRUIT_COLS の桃色）の、熟す前のうすい色
+  starRock(x, z, s = 1, col = '#ffc8e0') {
+    const R = 0.62 * s, g = new THREE.Group(), y0 = this.gy(x, z);
+    g.position.set(x, y0, z); g.rotation.y = 0.5; this.add(g);
+    const skin = new THREE.MeshStandardMaterial({ color: '#ffc2da', emissive: '#ff5a9e', emissiveIntensity: 0.35, roughness: 0.45 });
+    const flesh = glowMat('#ffd0e4', 1.3), seedMat = glowMat('#fff2b0', 2.6), leaf = toon('#6abf52');
+    for (const sd of [-1, 1]) {   // 割れた半分ずつ：切り口を上へ向けて、少しはなれて転がっている
+      const half = new THREE.Group(); half.position.set(sd * R * 0.75, R * 0.55, 0); half.rotation.z = sd * -1.05; g.add(half);
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(R, 20, 14, 0, Math.PI), skin); sh.rotation.y = sd > 0 ? Math.PI / 2 : -Math.PI / 2; sh.castShadow = true; half.add(sh);
+      const cut = new THREE.Mesh(new THREE.CircleGeometry(R * 0.96, 24), flesh); cut.rotation.y = sd > 0 ? -Math.PI / 2 : Math.PI / 2; cut.position.x = -sd * 0.002; half.add(cut);
+      const seed = new THREE.Mesh(new THREE.SphereGeometry(R * 0.26, 12, 8), seedMat); seed.scale.x = 0.5; seed.position.x = -sd * 0.01; half.add(seed);   // まん中の光る種（流れ星に見えた光）
+      if (sd > 0) { const st = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.016, 0.08, 6), toon('#8a6a3a')); st.position.set(R * 0.3, R * 0.95, 0); st.rotation.z = -0.4; half.add(st);
+        const lf = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), leaf); lf.scale.set(1.5, 0.3, 0.8); lf.position.set(R * 0.48, R * 1.02, 0.03); half.add(lf); }
+    }
+    const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(col, 0.8), blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(3 * s); sp.position.set(x, y0 + R * 0.8, z); this.scene.add(sp);
+    this.tick((dt, t) => { sp.material.opacity = 0.7 + Math.sin(t * 3) * 0.3; });
     this.col(x, z, 0.8 * s, 1.2 * s);
-    return m;
+    return g;
   }
   // 巨木（ほしふる森）
   bigTree(x, z, s = 1, leaf = 'leaf2', glowFruit) {
@@ -8737,6 +8748,47 @@ class ZoneKit {
     const g = new THREE.CylinderGeometry(0.8 * s, 0.8 * s, 0.6 * s, 3, 1); const m = this.mesh(g, 'cheese', x, 0.3 * s, z, { ry: this.r() * 3 });
     for (let i = 0; i < 3; i++) this.mesh(new THREE.SphereGeometry(0.1 * s, 6, 4), '#e8b830', x + (this.r() - 0.5) * 0.6 * s, 0.61 * s, z + (this.r() - 0.5) * 0.4 * s, { noShadow: true });
     this.col(x, z, 0.6 * s, 0.6 * s);
+  }
+  // 村から持ってきた食べ物の山（ネズミの王国。第一章）：村の木箱・たる・麻袋に、りんご・焼き魚・パン・野菜。ひと口も手をつけていない（台本の「山のように積まれている」「ぜんぜん食べてない？」）。
+  //   前は +Z（ry で回す）。区画の乱数は使わない（ほかの小物の置き場所を変えない）。材質ごとにまとめて描く
+  foodPile(x, z, ry = 0) {
+    const y0 = this.gy(x, z), c = Math.cos(ry), sn = Math.sin(ry), P = (u, v) => [x + u * c + v * sn, z - u * sn + v * c];
+    // 部品を置く：大きさ → 部品の向き → 山ぜんたいの向き（ry）の順に
+    const at = (geo, mat, u, h, v, rot, sc) => {
+      if (sc) geo.scale(...sc);
+      if (rot) geo.applyMatrix4(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(rot[0] || 0, rot[1] || 0, rot[2] || 0)));
+      const [px, pz] = P(u, v); this.mg(mat, geo, px, y0 + h, pz, [0, ry, 0]);
+    };
+    const T = col => this.toonM(col), box = this.crateMat(), F = this.benchMats().frame;
+    // 木箱（ふたなしで、中身が見える）：板の箱と、上のふちの角材
+    const crate = (u, v, s, h0 = 0, rY = 0) => {
+      at(new THREE.BoxGeometry(s, s, s).translate(0, s / 2, 0), box, u, h0, v, [0, rY, 0]);
+      for (const sd of [-1, 1]) {
+        at(new THREE.BoxGeometry(s + 0.04, 0.07, 0.07).translate(0, s, sd * s / 2), F, u, h0, v, [0, rY, 0]);
+        at(new THREE.BoxGeometry(0.07, 0.07, s + 0.04).translate(sd * s / 2, s, 0), F, u, h0, v, [0, rY, 0]);
+      }
+    };
+    // 山盛り：玉を、下の段ほど広く並べる
+    const heap = (u, v, h0, r, cols, rows, gap) => rows.forEach((n, row) => { for (let i = 0; i < n * n; i++) {
+      const a = (i % n - (n - 1) / 2) * gap, b = (Math.floor(i / n) - (n - 1) / 2) * gap;
+      at(new THREE.SphereGeometry(r, 10, 8), T(cols[(i + row) % cols.length]), u + a, h0 + r * (0.9 + row * 1.5), v + b); } });
+    crate(-0.95, -0.35, 0.8); heap(-0.95, -0.35, 0.8, 0.12, ['#e8483a', '#d83a3a', '#f06a48'], [3, 2], 0.24);   // りんご
+    crate(0.05, -0.55, 0.8, 0, 0.15); crate(0.08, -0.55, 0.62, 0.8, -0.2);
+    for (let i = 0; i < 4; i++) {   // 上の箱に、焼き魚（ミケが持っているのと同じ色）を横にして並べる
+      const u = 0.08 + (i - 1.5) * 0.14, h = 0.8 + 0.62 + 0.05;
+      at(new THREE.SphereGeometry(0.1, 10, 8), T('#d98a3e'), u, h, -0.5, [Math.PI / 2, 0, 0], [0.8, 1.6, 0.45]);
+      at(new THREE.ConeGeometry(0.07, 0.11, 4), T('#a8582a'), u, h, -0.5 - 0.2, [Math.PI / 2, 0, 0], [1, 1, 0.35]);
+    }
+    const [bx, bz] = P(1.05, -0.25); this.barrel(bx, bz);
+    heap(1.05, -0.25, 1.1, 0.1, ['#ffa83a', '#f2e6c8', '#ffb84a'], [2], 0.2);   // たるの上に、みかんとかぶ
+    heap(0.15, 0.55, 0, 0.13, ['#f2e6c8', '#c8a060', '#ffa83a', '#e8483a'], [3, 2, 1], 0.27);   // 前の野菜の山（かぶ・いも・みかん・りんご）
+    for (const [u, v, s] of [[-1.45, 0.45, 1], [-0.75, 0.8, 0.85]]) {   // 麻袋（口をしばった、ふくらんだ袋）
+      at(new THREE.SphereGeometry(0.32 * s, 14, 10), T('#d8c49a'), u, 0.3 * s, v, null, [1, 0.95, 0.85]);
+      at(new THREE.CylinderGeometry(0.08 * s, 0.12 * s, 0.14 * s, 8), T('#c8b080'), u, 0.62 * s, v);
+      at(new THREE.TorusGeometry(0.085 * s, 0.02 * s, 6, 12), T('#8a6a3a'), u, 0.6 * s, v, [Math.PI / 2, 0, 0]);
+    }
+    for (const [u, v, r] of [[-0.35, 0.95, 0.5], [0.6, 1.0, -0.4]]) at(new THREE.CapsuleGeometry(0.1, 0.24, 4, 10), T('#d8a058'), u, 0.12, v, [0, r, Math.PI / 2]);   // パン
+    this.boxCol(x, z, 3.2, 2.2, 1.5, ry);
   }
   //   y0：山の下の高さ（豊かな森だけ。なければ地面）
   acorns(x, z, n = 8, y0) {
@@ -10143,8 +10195,9 @@ const ZONE_BUILD = {
   hill(K) {
     K.flora({ trees: [['round', 4], ['pine', 1]], leaf: ['#6abf52', '#5ab04a', '#7ac85a'], fruit: '#ff9a9a', bush: 0.7, flower: ['#ffffff', '#ffe07a', '#ffb8d8'] });
     K.crater(0, -2, 4);
-    // 友情の実：流れ星の夜のあとから。翌朝の場面でクロのそばに倒れていても邪魔にならないよう、はじめから小さく
-    if (storyCond('scene:c1_02') && !storyCond('scene:c1_03')) K.starRock(0, -4, 0.4); else if (storyCond('scene:c1_03')) K.starRock(-2.5, -3.5, 0.4);
+    // 友情の実：流れ星の夜のあとから。翌朝の場面でクロのそばに倒れていても邪魔にならないよう、はじめから小さく。
+    //   翌朝の場面（c1_03）では、倒れているクロの左うしろ。クロのま後ろ（0, -4）だと、引きの画でも「友情の実」の画でもクロの体にかくれた
+    if (storyCond('scene:c1_02') && !storyCond('scene:c1_03')) K.starRock(-1.6, -4.4, 0.4); else if (storyCond('scene:c1_03')) K.starRock(-2.5, -3.5, 0.4);
     K.roundTree(-14, 8, 1.7, 'leaf', { lush: true, fruit: '#ff9a9a' }); K.bench(-11, 10, 0.5);
     K.flowers(-8, 14, 16, 2.5); K.flowers(12, 6, 12, 2, ['#ffe07a', '#ffffff']); K.flowers(-16, -16, 16, 3); K.flowers(14, -16, 12, 2.5, ['#ffe07a', '#ffffff']);
     for (const [x, z, sz] of [[16, -18, 1.2], [-17, -18, 0.9], [22, 3, 0.8]]) K.rock(x, z, sz);
@@ -10193,6 +10246,8 @@ const ZONE_BUILD = {
     for (const [x, z] of [[-20, -8], [-22, -6], [-24, -14], [-8, -12]]) K.cheese(x, z, 0.8 + K.r() * 0.5);
     for (const [x, z] of [[-6, -18], [6, -18], [-15, -14], [16, -12]]) K.mushroom(x, z, 1.2, null, '#ffd27a');
     K.acorns(-16, -2, 8); K.acorns(22, -16, 8); K.acorns(-10, 8, 6);
+    // 村から持ってきた食べ物の山：王さまが村へ返しに行く（c1_08）まで。広間のまん中の、玉座の手前の左
+    if (!storyCond('scene:c1_08') && !K.inBattleView(-4.5, -12, 1.6)) K.foodPile(-4.5, -12, 0.5);
   },
 
   // ---------------- 第二章 ----------------
