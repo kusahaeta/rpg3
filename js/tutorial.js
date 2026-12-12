@@ -16,9 +16,93 @@
 //  文は PC もスマホも同じで、{クリック|タップ} だけを操作のしかたで出しわける（.pc-only・.touch-only。とちゅうで持ちかえても合う）
 // ============================================================
 const TUT_IDS = ['basic', 'weak', 'sp', 'skill', 'order', 'ult', 'bond', 'speed', 'break', 'item'];
-const tutInput = s => s.replace(/\{([^{}|]*)\|([^{}]*)\}/g, '<span class="pc-only">$1</span><span class="touch-only">$2</span>');
+// 〈〉でくくった名前（技・ひとっとび など）は、とちゅうで折り返さない
+const tutInput = s => s.replace(/\{([^{}|]*)\|([^{}]*)\}/g, '<span class="pc-only">$1</span><span class="touch-only">$2</span>')
+  .replace(/〈[^〈〉]*〉/g, '<span class="tut-nb">$&</span>');
 
-class BattleTutorial {
+// 説明の札：光の輪（指す所）・矢じるし・札（.tut-card）。root（#app の 1280×720 の画面）の上に重ねる。label：札の左上の見出し
+// 戦闘のチュートリアル（BattleTutorial）と、探索のひとっとびの説明（WarpTutorial）で使う
+class TutCard {
+  constructor(root, label) {
+    this.root = root;
+    this.tip = null;       // 出している説明
+    this.off = false;
+    const el = this.el = document.createElement('div');
+    el.className = 'tut';
+    el.innerHTML = `<div class="tut-ring"></div><div class="tut-arrow"></div>
+      <div class="tut-card"><div class="tut-head"><span class="tut-label">${label}</span><b></b><span role="button" class="tut-skip">${Tx('説明をとばす')}</span></div>
+        <div class="tut-text"></div><div class="tut-keys"></div><div class="tut-next">${tutInput(Tx('{クリック|タップ}で次へ ▶'))}</div></div>`;
+    root.appendChild(el);
+    this.card = el.querySelector('.tut-card'); this.ring = el.querySelector('.tut-ring'); this.arrow = el.querySelector('.tut-arrow');
+    el.querySelector('.tut-skip').addEventListener('click', e => { e.stopPropagation(); Sfx.click(); this.skip(); });
+    this.track = this.track.bind(this);
+  }
+
+  get seen() { return Save.data.tutorial || (Save.data.tutorial = {}); }
+  has(id) { return !!this.seen[id]; }
+  mark(id) { if (!this.seen[id]) { this.seen[id] = 1; Save.save(); } }
+  // ほかを押した：札をゆらす
+  nudge() {
+    const c = this.card; c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge');
+    Sfx.click();
+  }
+
+  open(tip, modal) {
+    const c = this.card, fresh = !this.tip;
+    this.tip = tip;
+    this.el.classList.add('show');
+    this.el.classList.toggle('modal', modal);
+    c.querySelector('.tut-head b').textContent = tip.title;
+    c.querySelector('.tut-text').innerHTML = tutInput(tip.text);
+    const k = c.querySelector('.tut-keys'); k.innerHTML = tip.keys ? tutInput(tip.keys) : ''; k.hidden = !tip.keys;
+    c.querySelector('.tut-next').hidden = !modal;
+    this.ring.classList.toggle('circle', !!tip.circle);
+    c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
+    this.place(fresh || modal);
+    if (!this.raf) this.raf = requestAnimationFrame(this.track);
+  }
+  close() { this.tip = null; this.el.classList.remove('show', 'modal'); }
+
+  // 輪と矢じるしは毎コマ指す所に合わせる（3D の敵の名札はカメラで動く）。札はなめらかに追う
+  track() {
+    this.raf = 0;
+    if (this.off || !this.tip || !this.root.isConnected) return;
+    this.place(false);
+    this.raf = requestAnimationFrame(this.track);
+  }
+  // 位置は画面（#app の 1280×720。縮めて映していても）の座標で
+  place(snap) {
+    const tip = this.tip, root = this.root, sp = [].concat(tip.spot()).filter(e => e && e.isConnected);
+    if (!sp.length) return;
+    const box = root.getBoundingClientRect(), s = box.width / root.offsetWidth || 1;
+    const rel = els => {
+      const rs = [].concat(els).map(e => e.getBoundingClientRect()), l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top));
+      return { x: (l - box.left) / s, y: (t - box.top) / s, w: (Math.max(...rs.map(r => r.right)) - l) / s, h: (Math.max(...rs.map(r => r.bottom)) - t) / s };
+    };
+    const r = rel(sp), P = 9, rs = this.ring.style;
+    rs.left = r.x - P + 'px'; rs.top = r.y - P + 'px'; rs.width = r.w + P * 2 + 'px'; rs.height = r.h + P * 2 + 'px';
+    // 札：指す所の上・下・右・左の順に、画面に収まる所（戦闘では、左は行動順の列、上は WAVE の文字をよける）。あいだに矢じるしが入る
+    const n = tip.near ? rel(tip.near()) : r, c = this.card;
+    const W = root.offsetWidth, H = root.offsetHeight, cw = c.offsetWidth, ch = c.offsetHeight, G = 38, X0 = 104, Y0 = 60, M = 14;
+    const cx = clamp(n.x + n.w / 2 - cw / 2, X0, W - cw - M), cy = clamp(n.y + n.h / 2 - ch / 2, Y0, H - ch - M);
+    const at = { above: { x: cx, y: n.y - ch - G }, below: { x: cx, y: n.y + n.h + G }, right: { x: n.x + n.w + G, y: cy }, left: { x: n.x - cw - G, y: cy } };
+    const order = [tip.side, 'above', 'below', 'right', 'left'].filter(Boolean);
+    const fits = p => p.x >= X0 - 0.5 && p.x + cw <= W - M + 0.5 && p.y >= Y0 - 0.5 && p.y + ch <= H - M + 0.5;
+    const side = order.find(k => fits(at[k])), p = side ? at[side] : { x: (W - cw) / 2, y: Y0 };
+    // 矢じるし：札のある側から、指す所を指す（札が置けずに上のまん中へ逃げたときは、上から）
+    const A = 22, D = P + 5, as = this.arrow.style, dir = side || 'above';
+    this.arrow.className = 'tut-arrow ' + dir;
+    const ax = dir === 'right' ? r.x + r.w + D : dir === 'left' ? r.x - D - A : r.x + r.w / 2 - A / 2;
+    const ay = dir === 'below' ? r.y + r.h + D : dir === 'above' ? r.y - D - A : r.y + r.h / 2 - A / 2;
+    as.left = Math.round(ax) + 'px'; as.top = Math.round(ay) + 'px';
+    const k = snap || this.cx == null ? 1 : 0.25;
+    this.cx = this.cx == null ? p.x : this.cx + (p.x - this.cx) * k;
+    this.cy = this.cy == null ? p.y : this.cy + (p.y - this.cy) * k;
+    c.style.left = Math.round(this.cx) + 'px'; c.style.top = Math.round(this.cy) + 'px';
+  }
+}
+
+class BattleTutorial extends TutCard {
   // 見ていない説明があれば作る（オートで戦っているときは出さない）
   static make(B) {
     const seen = Save.data.tutorial || {};
@@ -26,27 +110,14 @@ class BattleTutorial {
   }
 
   constructor(B) {
+    super(B.root, Tx('たたかいかた'));
     this.B = B;
     this.lock = null;      // 教えている操作：{ kind: 'basic' | 'skill' | 'ult', u }
     this.pending = [];     // 次の区切り（味方・敵の番のはじめ、ウェーブのはじめ）で見せる説明：{ id, x }
     this.modal = null;     // 読むだけの説明を出しているあいだ：{ id, resolve, at }
-    this.tip = null;       // 出している説明
-    this.off = false;
-    const el = this.el = document.createElement('div');
-    el.className = 'tut';
-    el.innerHTML = `<div class="tut-ring"></div><div class="tut-arrow"></div>
-      <div class="tut-card"><div class="tut-head"><span class="tut-label">${Tx('たたかいかた')}</span><b></b><span role="button" class="tut-skip">${Tx('説明をとばす')}</span></div>
-        <div class="tut-text"></div><div class="tut-keys"></div><div class="tut-next">${tutInput(Tx('{クリック|タップ}で次へ ▶'))}</div></div>`;
-    B.root.appendChild(el);
-    this.card = el.querySelector('.tut-card'); this.ring = el.querySelector('.tut-ring'); this.arrow = el.querySelector('.tut-arrow');
-    el.querySelector('.tut-skip').addEventListener('click', e => { e.stopPropagation(); Sfx.click(); this.skip(); });
-    el.addEventListener('click', () => this.next());
-    this.track = this.track.bind(this);
+    this.el.addEventListener('click', () => this.next());
   }
 
-  get seen() { return Save.data.tutorial || (Save.data.tutorial = {}); }
-  has(id) { return !!this.seen[id]; }
-  mark(id) { if (!this.seen[id]) { this.seen[id] = 1; Save.save(); } }
   later(id, x = {}) { if (!this.has(id) && !this.pending.some(p => p.id === id)) this.pending.push({ id, x }); }
 
   // ---------------- 説明の中身 ----------------
@@ -143,10 +214,6 @@ class BattleTutorial {
     if (k === ' ' || k === 'enter') { e.preventDefault(); this.next(); }
     return k !== 'escape';
   }
-  nudge() {
-    const c = this.card; c.classList.remove('nudge'); void c.offsetWidth; c.classList.add('nudge');
-    Sfx.click();
-  }
 
   // ---------------- 札の出し入れ ----------------
   async flush() {
@@ -183,21 +250,6 @@ class BattleTutorial {
     if (this.tip && this.tip.key === id + u.uid) return;
     this.open({ ...this.def(id, { u }), key: id + u.uid }, false);
   }
-  open(tip, modal) {
-    const c = this.card, fresh = !this.tip;
-    this.tip = tip;
-    this.el.classList.add('show');
-    this.el.classList.toggle('modal', modal);
-    c.querySelector('.tut-head b').textContent = tip.title;
-    c.querySelector('.tut-text').innerHTML = tutInput(tip.text);
-    const k = c.querySelector('.tut-keys'); k.innerHTML = tip.keys ? tutInput(tip.keys) : ''; k.hidden = !tip.keys;
-    c.querySelector('.tut-next').hidden = !modal;
-    this.ring.classList.toggle('circle', !!tip.circle);
-    c.classList.remove('pop'); void c.offsetWidth; c.classList.add('pop');
-    this.place(fresh || modal);
-    if (!this.raf) this.raf = requestAnimationFrame(this.track);
-  }
-  close() { this.tip = null; this.el.classList.remove('show', 'modal'); }
   skip() {
     TUT_IDS.forEach(id => { this.seen[id] = 1; });
     Save.save();
@@ -211,42 +263,99 @@ class BattleTutorial {
     if (m) m.resolve();
     this.el.remove();
   }
+}
 
-  // 輪と矢じるしは毎コマ指す所に合わせる（3D の敵の名札はカメラで動く）。札はなめらかに追う
-  track() {
-    this.raf = 0;
-    if (this.off || !this.tip || !this.B.root.isConnected) return;
-    this.place(false);
-    this.raf = requestAnimationFrame(this.track);
+// ============================================================
+//  探索のひとっとびの説明（物語の段階に tip: 'warp' があるとき。第一章のボスのあと、ネズミの王国から村へ帰るとき）
+//    map   探索の画面：右上の MAP のボタンを指す（PC は M のキーでも開ける）
+//    go    ワールドマップ：その段階の目的地を指す。押すとひとっとび。地図を閉じたら map にもどる
+//  指す所のほかは暗くして、探索の操作はとめる（ほかを押すと札をゆらす。とめているあいだは busy なので、敵も寄ってこない）
+//  会話・メニューなど、ほかのものが開いているあいだは出さずに待つ
+//  ひとっとびしたとき・「説明をとばす」で、見たことにする（Save.data.tutorial.warp）
+// ============================================================
+class WarpTutorial extends TutCard {
+  // いまいる区画から、その段階の目的地へひとっとびできるときに作る（区画の名前が消えかけるころに出す）
+  static make(v) {
+    const cur = typeof Story !== 'undefined' && Story.current(), st = cur && cur.step;
+    if (!st || st.t !== 'field' || st.tip !== 'warp' || (Save.data.tutorial || {}).warp) return;
+    const top = id => FIELD_ZONES[id].parent || id, to = top(st.zone);
+    if (top(v.zoneId) === to || !zoneOpen(to) || FIELD_ZONES[to].noAnchor || !(Save.data.fieldVisited || {})[to]) return;
+    setTimeout(() => { if (Game.activeField === v && !v.moving && !v.tut && !(Save.data.tutorial || {}).warp) v.tut = new WarpTutorial(v, to); }, 2400);
   }
-  // 位置は画面（#app の 1280×720。縮めて映していても）の座標で
-  place(snap) {
-    const tip = this.tip, root = this.B.root, sp = [].concat(tip.spot()).filter(e => e && e.isConnected);
-    if (!sp.length) return;
-    const box = root.getBoundingClientRect(), s = box.width / root.offsetWidth || 1;
-    const rel = els => {
-      const rs = [].concat(els).map(e => e.getBoundingClientRect()), l = Math.min(...rs.map(r => r.left)), t = Math.min(...rs.map(r => r.top));
-      return { x: (l - box.left) / s, y: (t - box.top) / s, w: (Math.max(...rs.map(r => r.right)) - l) / s, h: (Math.max(...rs.map(r => r.bottom)) - t) / s };
-    };
-    const r = rel(sp), P = 9, rs = this.ring.style;
-    rs.left = r.x - P + 'px'; rs.top = r.y - P + 'px'; rs.width = r.w + P * 2 + 'px'; rs.height = r.h + P * 2 + 'px';
-    // 札：指す所の上・下・右・左の順に、画面に収まる所（左は行動順の列、上は WAVE の文字をよける）。あいだに矢じるしが入る
-    const n = tip.near ? rel(tip.near()) : r, c = this.card;
-    const W = root.offsetWidth, H = root.offsetHeight, cw = c.offsetWidth, ch = c.offsetHeight, G = 38, X0 = 104, Y0 = 60, M = 14;
-    const cx = clamp(n.x + n.w / 2 - cw / 2, X0, W - cw - M), cy = clamp(n.y + n.h / 2 - ch / 2, Y0, H - ch - M);
-    const at = { above: { x: cx, y: n.y - ch - G }, below: { x: cx, y: n.y + n.h + G }, right: { x: n.x + n.w + G, y: cy }, left: { x: n.x - cw - G, y: cy } };
-    const order = [tip.side, 'above', 'below', 'right', 'left'].filter(Boolean);
-    const fits = p => p.x >= X0 - 0.5 && p.x + cw <= W - M + 0.5 && p.y >= Y0 - 0.5 && p.y + ch <= H - M + 0.5;
-    const side = order.find(k => fits(at[k])), p = side ? at[side] : { x: (W - cw) / 2, y: Y0 };
-    // 矢じるし：札のある側から、指す所を指す（札が置けずに上のまん中へ逃げたときは、上から）
-    const A = 22, D = P + 5, as = this.arrow.style, dir = side || 'above';
-    this.arrow.className = 'tut-arrow ' + dir;
-    const ax = dir === 'right' ? r.x + r.w + D : dir === 'left' ? r.x - D - A : r.x + r.w / 2 - A / 2;
-    const ay = dir === 'below' ? r.y + r.h + D : dir === 'above' ? r.y - D - A : r.y + r.h / 2 - A / 2;
-    as.left = Math.round(ax) + 'px'; as.top = Math.round(ay) + 'px';
-    const k = snap || this.cx == null ? 1 : 0.25;
-    this.cx = this.cx == null ? p.x : this.cx + (p.x - this.cx) * k;
-    this.cy = this.cy == null ? p.y : this.cy + (p.y - this.cy) * k;
-    c.style.left = Math.round(this.cx) + 'px'; c.style.top = Math.round(this.cy) + 'px';
+
+  constructor(v, to) {
+    super(v.root, Tx('ぼうけんのこつ'));
+    this.v = v; this.to = to;
+    this.phase = null;     // いま指している所：'map' | 'go'（null：ほかのものが開いているので待つ）
+    this.held = false;     // 探索の操作をとめている（v.busy を立てたのは、この説明）
+    this.el.classList.add('fd-tut');
+    // 光の輪の中を押したら、その操作。ほかを押したら札をゆらす。押した指は、探索の画面（スティック・視点・攻撃）に渡さない
+    this.el.addEventListener('pointerdown', e => e.stopPropagation());
+    this.el.addEventListener('click', e => {
+      const r = this.ring.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) this.nudge();
+      else if (this.phase === 'map') { Sfx.click(); this.openMap(); }
+      else if (this.phase === 'go') this.go();
+    });
+    this.tick = this.tick.bind(this);
+    this.tick();
+  }
+
+  // spot：光の輪で指す所（地図では、目的地のしるし ◆ もいっしょに囲む）
+  def(ph) {
+    const v = this.v, Z = FIELD_ZONES[this.to], name = Z.mapName || Z.name;
+    return ph === 'map'
+      ? { title: Tx('ひとっとび'), spot: () => v.root.querySelector('.fd-tr [data-map]'),
+        text: Tx('ワールドマップから、行ったことのある場所へ〈ひとっとび〉できる。{0}へも、すぐに帰れる！', name),
+        keys: Tx('光っている MAP のボタンを{クリック|タップ}して、地図を開こう。') }
+      : { title: Tx('ひとっとび'), spot: () => { const b = v.root.querySelector(`.overlay .wm-node[data-z="${this.to}"]`); return b && [b, b.querySelector('.qm')]; },
+        text: Tx('◆ のしるしが、いまの目的地。{0}を{クリック|タップ}すると、ひとっとび！', name),
+        keys: Tx('ワールドマップは、いつでも MAP のボタンから開ける。') };
+  }
+  // 読むだけの説明と同じく、まわりを暗くする。進むのは指す所を押したときだけなので「次へ」は出さない
+  open(tip) {
+    super.open(tip, true);
+    this.card.querySelector('.tut-next').hidden = true;
+  }
+
+  // 毎コマ：いま開いているものに合わせて、指す所を変える（地図は M のキー・メニューからも開け閉めできる）
+  tick() {
+    this.loop = 0;
+    if (this.off) return;
+    const v = this.v;
+    // ほかの区画・画面へ移った（見たことにはしない。段階が同じなら、次の探索の画面でまた出る）
+    if (!v.root.isConnected || v.moving || Game.activeField !== v) { this.end(); return; }
+    const ph = v.overlayOpen ? (v.root.querySelector('.overlay .wm-box') ? 'go' : null)
+      : this.held || !(v.busy || v.talk || v.flight) ? 'map' : null;
+    if (ph === 'map') { if (!this.held) v.keys.clear(); v.busy = this.held = true; }
+    if (ph !== this.phase) {
+      this.phase = ph;
+      if (ph) { this.open(this.def(ph)); Sfx.select(); } else this.close();
+    }
+    this.loop = requestAnimationFrame(this.tick);
+  }
+  openMap() {
+    if (this.held) { this.held = false; this.v.busy = false; }
+    this.v.mapMenu();
+  }
+  // 目的地を押した：見たことにして、地図のそのボタンを押す（ひとっとび）
+  go() {
+    const b = this.v.root.querySelector(`.overlay .wm-node[data-z="${this.to}"]`);
+    this.mark('warp'); this.end();
+    if (b) b.click();
+  }
+  // キー（FieldView.onKey から）：MAP のボタンを指しているあいだは、M で地図を開く。ほかのキーは探索に渡さない
+  key(k, isDown) {
+    if (this.off || this.phase !== 'map') return false;
+    if (isDown && k === 'm') this.openMap();
+    return true;
+  }
+  skip() { this.mark('warp'); this.end(); }
+  end() {
+    if (this.off) return;
+    this.off = true; this.close(); this.el.remove();
+    cancelAnimationFrame(this.loop);
+    if (this.held) { this.held = false; if (!this.v.moving) this.v.busy = false; }
+    if (this.v.tut === this) this.v.tut = null;
   }
 }

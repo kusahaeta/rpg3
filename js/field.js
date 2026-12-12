@@ -509,6 +509,7 @@ class FieldView extends BaseView {
       GFX.setView(v);
       App.mount(v.root);
       Game.activeField = v;
+      WarpTutorial.make(v);
       v.root.querySelector('.fd-wipe').classList.add('on');
       requestAnimationFrame(() => requestAnimationFrame(() => v.root.querySelector('.fd-wipe').classList.remove('on')));
       v.showZoneTitle();
@@ -3076,6 +3077,7 @@ class FieldView extends BaseView {
   }
   onKey(e, isDown) {
     const k = e.key.toLowerCase();
+    if (this.tut && this.tut.key(k, isDown)) return;   // ひとっとびの説明（js/tutorial.js の WarpTutorial）
     if (isDown && k === 'escape') { this.talk ? this.advanceTalk() : this.menu(); return; }
     if (isDown && k === 'm' && !this.talk) { this.mapMenu(); return; }
     if (isDown && (k === 'f' || k === ' ' || k === 'enter') && this.talk) { e.preventDefault(); this.advanceTalk(); return; }
@@ -3499,6 +3501,7 @@ function FieldScreen(zoneId) {
   GFX.setView(v);
   Game.activeField = v;
   if (v.timeObj) v.checkTimeTrap(v.timeObj);
+  WarpTutorial.make(v);
   // 戦闘の外で深まった友情（会話・宿・物語）の知らせ。戦闘で深まったぶんは、戦闘の結果に出る
   const news = (Save.data.bondNews || []).splice(0); if (news.length) Save.save();
   news.forEach((n, i) => setTimeout(() => { const [a, b] = n.k.split('|'); v.toast(Tx('♥ {0}と{1}の友情が Lv.{2} に！ {3}', CHARS[a].name, CHARS[b].name, n.lv, BOND_INFO[n.lv - 1])); }, 1600 + i * 900));
