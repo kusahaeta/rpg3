@@ -74,7 +74,7 @@ Object.assign(EN, {
   // ── field-zones.js FIELD_ZONES.hill
   '村はずれの丘': 'Outskirts Hill',
   '友情の実のかけら': 'Friendship Fruit Fragment',
-  'えぐれた地面に、流れ星に見えた実のかけらが残っている。ほんのりあたたかく、かすかに光っている。': 'In the gouged earth lies a fragment of the fruit that looked like a shooting star. It\'s faintly warm and gently glowing.',
+  'えぐれた地面に、流れ星に見えた実のかけらが残っている。……灰色のからになって、もう光らない。': 'In the gouged earth lies a fragment of the fruit that looked like a shooting star. ...It\'s become a gray husk, and will never glow again.',
   // ── field-zones.js FIELD_ZONES.forest_in
   'ほしふる森・入口': 'Starfall Forest: Entrance',
   'ほしふる森': 'Starfall Forest',

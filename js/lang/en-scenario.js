@@ -68,6 +68,7 @@ Object.assign(EN, {
   '……それに、あれは星じゃない。にゃんだーの樹の、「友情の実」だ。': '...Besides, that wasn\'t a star. It was a "Friendship Fruit" from the Nyander Tree.',
   '実！？　食べられる！？': 'A fruit?! Can you eat it?!',
   '……落ちて、割れた。……まだ、熟してもいなかったのに。': '...It fell and broke. ...It wasn\'t even ripe yet.',
+  '割れた実の光が、ミケの目の前で、すうっと消えていった。……あとには、灰色のからだけが残った。': 'Right before Mike\'s eyes, the light of the broken fruit slowly faded away. ...All that remained was a gray husk.',
   '……そういえば、村長さんも言ってた。今年は、樹の実りがとても悪いって。': '...Come to think of it, the Chief said the tree\'s harvest was really bad this year.',
   '……樹が、弱っているんだ。': '...The tree is getting weaker.',
   'あの樹が……？　どうして？': 'That tree...? Why?',
