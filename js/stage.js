@@ -779,6 +779,7 @@ class StageView extends BaseView {
     const played = Sfx.played;
     if (d.fx) [].concat(d.fx).forEach(f => { const i = f.indexOf(':'), n = i < 0 ? f : f.slice(0, i), arg = i < 0 ? undefined : f.slice(i + 1); const h = this.hooks[n]; if (h) h.call(this, arg); else if (n === 'glow') this.chestGlow(arg); });
     if (d.bgm) Music.play(d.bgm);
+    if (d.tune) Music.once(d.tune);   // 登場人物の演奏など、一度だけ流す曲（そのあいだ BGM は小さく）
     if (d.roar) [].concat(d.roar).forEach(k => Object.values(this.actors).filter(a => a.base === k).forEach(a => a.roar()));
     if (d.shake) GFX.shake(d.shake);
     if (d.flash) GFX.flash(d.flash, 0.5, 0.6);

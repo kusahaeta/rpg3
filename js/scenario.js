@@ -7,6 +7,7 @@
 //  { give: 'キャラ' } 仲間になる ／ { flag: '名前', say: '知らせ' } 物語のフラグ ／ { bond: [a, b, 点] } 友情
 //  演出（js/stage.js）：f 表情 / g 身振り / to 相手 / r 周りの反応 / look 視線 / face 体の向き / stance 立ち方 /
 //    move 歩く / put その場へ移す（画の切りかえで道のりを飛ばす） / hold 小物 / enter 登場 / exit 退場 / defeat 撃破 / fx 効果 / cam カメラ / later [秒, 演出] / bgm 曲
+//    tune 一度だけ流す曲（登場人物の演奏。js/audio.js の TRACKS。流すあいだ BGM は小さくなる）
 //    lock 秒 … そのあいだ、押しても先へ進めない（演出を見せきる。▼ も出さない）
 //    ud { 敵: { 状態 } } 敵の模型へ渡す状態（リスの mood・push・bow など。stage の cast にも書ける。calm: true の敵は、しゃべっても光らない）
 //  stage：どの区画のどこで演じるか（zone / at / face。at は地形マップの区画ならマス座標）。
@@ -360,7 +361,7 @@ const SCENES = {
       ['buchi', '……そうだ。夕焼けの中で、日が暮れるまで、ふたりで鳴らしてた。', { f: 'gentle', g: 'handChest' }],
       ['mike', 'その曲、聞かせてよ！　ぼく、聞いてみたい！', { f: 'joy', g: 'offer' }],
       ['buchi', '……しょうがないね。一曲だけだよ。', { f: 'shy', g: 'shrug', face: { buchi: 'hachi', hachi: 'buchi' } }],
-      ['n', 'ぴいひゃら、とん、とん。……笛と太鼓は、はじめはぎこちなく、やがて、ぴたりと重なった。', { cam: 'wide', dur: 7, r: { mike: ['joy', 'cheer'], kuro: 'gentle' } }],
+      ['n', 'ぴいひゃら、とん、とん。……笛と太鼓は、はじめはぎこちなく、やがて、ぴたりと重なった。', { tune: 'duet', cam: 'wide', dur: 7, r: { mike: ['joy', 'cheer'], kuro: 'gentle' } }],
       ['hachi', '……ははっ。……なんだ、まだ合うじゃないか。', { f: 'smile', g: 'laugh', to: 'buchi' }],
       ['buchi', '……ばか。あんたが走りすぎなんだよ。', { f: 'smile', g: 'laugh' }],
       ['hachi', '……もう少しだけ、いっしょに行くか。池に寄ってから、北へな。', { f: 'gentle', g: 'nod' }],
@@ -586,7 +587,9 @@ const SCENES = {
   c2_03b: { title: '樹の声', bgm: 'village',
     stage: { zone: 'woods_valley', at: [8, 17], face: 180,
       cast: { tama: { at: [0.2, 2.4], face: [0, 0] } },
-      points: { far: [105, 30, 218] } },
+      // far：空のにゃんだーの樹（区画ごとに方角がちがうので、点の名前で）。tree：タマの背中ごしに、林の上の樹を見上げる（樹は右前、約 30°）
+      points: { far: 'skyTree' },
+      shots: { tree: { pos: [-1.06, 0.5, 1.0], look: 'far', free: true, fov: 55 } } },
     lines: [
       ['n', '戦いが終わると、タマが大きなあくびをした。', { cam: 'look:tama', dur: 5 }],
       ['tama', '……ふあ……。……おわった？', { f: 'sleepy', g: 'tilt' }],
@@ -594,7 +597,7 @@ const SCENES = {
       ['tama', '……ゆめのなかで、おうえんしてた。', { f: 'smile', g: 'nod' }],
       ['mike', 'ゆめの中なら、しかたないね！', { f: 'joy', g: 'laugh' }],
       ['kuro', '……しかたなくない。', { f: 'serious', r: { shiro: ['smile', 'laugh'] } }],
-      ['n', 'そのとき、タマが、ふと南の空を見上げた。', { look: { tama: 'far' }, face: { tama: 'far' }, cam: 'tama', close: true }],
+      ['n', 'そのとき、タマが、ふと南の空を見上げた。', { look: { tama: 'far' }, face: { tama: 'far' }, cam: 'tree', dur: 6 }],
       ['tama', '……あっちの、おおきな木……。……ないてる。', { f: 'sad', g: 'lookUp', look: { tama: 'far' } }],
       ['mike', 'おおきな木って……にゃんだーの樹？　あんなに遠いのに？', { f: 'surprise', g: 'tilt', look: { mike: 'far' } }],
       ['tama', '……わかんない。……でも、ずっと、さみしいって……いってる気がする。', { f: 'sad', g: 'shake' }],
@@ -827,10 +830,12 @@ const SCENES = {
   // 切り通しの見晴らし台：北に関所の砦と、ニャハハ王国のお城と笑顔の塔。ふり返ると、ここまで来た道
   c2_05b: { title: '見晴らし台', bgm: 'hope',
     stage: { zone: 'road2_gate', at: [-22, -26.5], face: 0,
-      points: { fort: [32, -8, 122], castle: [20, 6, 314], stairs: [-6, -9, -16] },
+      points: { fort: [32, -8, 122], castle: [20, 6, 314], stairs: [-6, -9, -16], tree: 'skyTree' },
       // view：北の関所の砦／castle：城下町のむこうのお城と笑顔の塔（遠いので、画角をせまくして寄せる）／back：ふり返って、上ってきた崖の石段（崖ごしなので free）
+      // home：一行の背中ごしに、南の地平のにゃんだーの樹（ぽかぽか村のあるほう。ここまで歩いてきた道のり）。樹はうしろの右、約 156°。幹がクロとタマのあいだに見える位置から
+      //   次の行は、ミケがクロへ向き直るとちゅうで寄りの画を置くと背中が映るので、クロの肩ごし（ots）に決めておく
       shots: { view: { pos: [-2.5, 3.2, -4.5], look: [10, 4, 44] }, castle: { pos: [-1.5, 2.6, -3.6], look: [20, 2, 314], fov: 18 },
-        back: { pos: [5, 10, 2], look: [-9, -10, -15], free: true } } },
+        back: { pos: [5, 10, 2], look: [-9, -10, -15], free: true }, home: { pos: [-3.3, 1.15, 5.1], look: 'tree', free: true, fov: 50 } } },
     lines: [
       ['n', '崖ぞいの石段を上りきると、ぱっと目の前がひらけた。……切り通しの見晴らし台だ。', { cam: 'view', dur: 7, look: { all: 'fort' } }],
       ['mike', 'うわあ……！　見て見て！　関所の砦が、あんなに近くに見える！', { f: 'joy', g: 'point', look: { mike: 'fort' } }],
@@ -839,8 +844,8 @@ const SCENES = {
       ['tama', '……でも……あの国、しずか……。わらいごえ、きこえない……。', { f: 'sleepy', g: 'tilt', look: { tama: 'castle' } }],
       ['shiro', 'こ、こんなに遠くから、聞こえるわけないでしょ。', { f: 'worry', g: 'shrug' }],
       ['n', 'ふり返ると、上ってきた崖の石段が、くねくねと、ずっと下までつづいていた。', { cam: 'back', dur: 6, face: { all: 'stairs' }, look: { all: 'stairs' } }],
-      ['mike', 'ずいぶん上ってきたんだね。……村を出て、街道を歩いて、シロに会って、タマを見つけて……ずーっと、歩いてきたんだ。', { f: 'smile', g: 'lookDown' }],
-      ['mike', 'ぼくひとりだったら、ぜったい、ここまで来られなかったなあ。', { f: 'smile', g: 'handChest' }],
+      ['mike', 'ずいぶん上ってきたんだね。……村を出て、街道を歩いて、シロに会って、タマを見つけて……ずーっと、歩いてきたんだ。', { f: 'smile', cam: 'home', dur: 7, face: { all: 'tree' }, look: { all: 'tree' } }],
+      ['mike', 'ぼくひとりだったら、ぜったい、ここまで来られなかったなあ。', { f: 'smile', g: 'handChest', cam: 'ots:kuro>mike' }],
       ['shiro', '……ふん。天才のわたしがいたんだから、当然よ。', { f: 'shy', g: 'turnAway' }],
       ['tama', '……ぼくも、ちょっとだけ、あるいた。', { f: 'smile', g: 'nod' }],
       ['kuro', '……俺は、ひとりでも来られた。', { f: 'serious', g: 'turnAway' }],
