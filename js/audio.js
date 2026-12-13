@@ -124,7 +124,8 @@ const Sfx = {
 //   arp    和音の音を下から番号で（和音の数をこえると 1 オクターブ上）
 //   stab   x のマスで和音をまとめて鳴らす（伴奏のきざみ）
 //   pad    和音の変わり目からのばす和音
-//   drums  k キック・s スネア・h ハイハット・o 開いたハイハット・t タム・T ティンパニ・c シンバル（16 分音符ごとに x、X は強く）
+//   drums  k キック・s スネア・h ハイハット・o 開いたハイハット・t タム・T ティンパニ・c シンバル・d 締太鼓（16 分音符ごとに x、X は強く）
+//          t・T・k は 100 Hz 前後の低い音で、スマホやノートパソコンのスピーカーではほとんど鳴らない。打つ音を聞かせたいときは d
 //  音色：wave（sine / triangle / square / sawtooth）、env（norm / pluck / bell / pad）、echo（やまびこ）、vib（ゆれのセント）、det（ふたつずらして厚く）
 //  曲：sw（はねるリズム）、lp（こもらせる周波数）、gain（音量のそろえ）
 //  昔の書き方（mel / bass / chords を MIDI 番号の配列で）もそのまま鳴る
@@ -457,7 +458,7 @@ const TRACKS = {
   // ---- 会話の中で、登場人物が演奏する曲（Music.once で一度だけ流す。会話の行の tune） ----
   // ハチとブチの笛と太鼓（第二章「けんかした二匹」。「ぴいひゃら、とん、とん。……はじめはぎこちなく、やがて、ぴたりと重なった」）。
   //   ずれを細かく書くため、bpm を倍（240）にして、1 マスを 32 分音符にしている（曲の速さは 120。1 拍 = 8 マス・1 小節 = 32 マス）。
-  //   前半の二小節：笛は先走り（八分音符を 3〜4 マスで、つっこむ）、太鼓はもたつく（9〜11 マスおきに、笛の音から 60〜190 ms ずれて打つ）。
+  //   前半の二小節：笛は先走り（八分音符を 3〜4 マスで、つっこむ）、太鼓（締太鼓）はもたつく（9〜11 マスおきに、笛の音から 60〜190 ms ずれて打つ）。
   //     決まった量のずれは「はねるリズム」に聞こえてしまうので、ずれる量も向きも、そのつど変える。
   //     笛が先に吹き終えると、太鼓はあわてて「とととん」と追いかけ、ひと息あけて、「とん、とん」と拍をとる。
   //   後半の二小節：同じ節を、笛の八分音符ごとに太鼓を打ち、ぴたりとそろえる。強い打ち（X）は笛の音と同時。笛は祭りばやしふうに、陽音階（D・E・G・A・B）
@@ -470,11 +471,11 @@ const TRACKS = {
       A5 - - - - - - - B5 - A5 - G5 - - - E5 - - - D5 - - - G5 - - - - - - - |` },
     // 笛の息の明るさ：1 オクターブ上に、小さくサイン波
     lead2: { from: 'lead', div: 4, wave: 'sine', oct: 12, vol: 0.03 },
-    // 音量：全体は探索の曲と同じくらい（ctx.destination じかで −15.7 dB）。笛が太鼓の上に出る
+    // 太鼓は締太鼓（d）。低いティンパニ（T）・タム（t）だと、スマホやノートパソコンのスピーカーでは聞こえなかった
+    //   音量は、300 Hz より下を切って（小さなスピーカーのかわり）測る：笛 −16.6・太鼓 −21.0・全体 −15.3 dB（ctx.destination じか）
     drums: {
-      vol: 0.35,
-      T: '..x........x........x.........x.' + '.........x........x.............' + 'X.......x.......x.......x.......' + 'X...........x...x...x...X.......',
-      t: '................................' + '..............x.x.......x...x...' + '....x.......x.......x.......x...' + '........x.x.............x.......',
+      vol: 0.75,
+      d: '..x........x........x.........x.' + '.........x....x.x.x.....x...x...' + 'X...x...x...x...x...x...x...x...' + 'X.......x.x.x...x...x...X.......',
     },
   },
 };
@@ -542,7 +543,7 @@ function compileTrack(T) {
 }
 
 // ---- 鳴らす ----
-const DRUM_VOL = { k: 0.9, s: 0.35, h: 0.1, o: 0.09, t: 0.45, T: 0.7, c: 0.12 };
+const DRUM_VOL = { k: 0.9, s: 0.35, h: 0.1, o: 0.09, t: 0.45, T: 0.7, c: 0.12, d: 0.5 };
 const noiseBufs = new WeakMap();
 function noiseBuf(ctx) {
   let b = noiseBufs.get(ctx);
@@ -635,6 +636,20 @@ class MusicPlayer {
     const ctx = this.ctx, g = ctx.createGain(), G = g.gain, v = a * DRUM_VOL[key];
     const hit = dec => { G.setValueAtTime(v, t); G.setTargetAtTime(0.0001, t + 0.002, dec); return t + dec * 7; };
     g.connect(this.bus);
+    if (key === 'd') {   // 締太鼓：高く張った皮の「とん」（300 → 215 Hz と、その 1.59 倍の皮の鳴り）に、ばちの当たる「た」（ノイズ）をのせる
+      const end = hit(0.08);
+      [[1, 1, 0.08], [1.59, 0.5, 0.03]].forEach(([m, a, dec]) => {
+        const o = ctx.createOscillator(), g2 = ctx.createGain();
+        o.frequency.setValueAtTime(300 * m, t); o.frequency.exponentialRampToValueAtTime(215 * m, t + 0.08);
+        g2.gain.setValueAtTime(a, t); g2.gain.setTargetAtTime(0.0001, t + 0.002, dec);
+        o.connect(g2); g2.connect(g); o.start(t); o.stop(end);
+      });
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g3 = ctx.createGain();
+      s.buffer = noiseBuf(ctx); s.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.8;
+      g3.gain.setValueAtTime(v * 0.6, t); g3.gain.setTargetAtTime(0.0001, t + 0.001, 0.012);
+      s.connect(f); f.connect(g3); g3.connect(this.bus); s.start(t, Math.random()); s.stop(t + 0.1);
+      return;
+    }
     if ('ktT'.includes(key)) {
       const [f0, f1, dec] = { k: [150, 42, 0.07], t: [170, 95, 0.12], T: [95, 58, 0.3] }[key], o = ctx.createOscillator();
       o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dec * 1.5);
