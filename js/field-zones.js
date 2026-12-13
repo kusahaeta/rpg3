@@ -564,7 +564,10 @@ const FIELD_ZONES = {
         v: [['scene:c2_02', 'このあいだ、広場に空から魚が降ってきたろ？　……釣りざおなんて、いらなかったなあ。'],
           ['scene:c2_05', '北の切り通しが、しずかになったねえ。ごろごろいう音がしないと、魚もよく寄ってくるよ。'], ['done', '……釣れた！　今日も、釣れた！', '樹が元気になってから、川の魚まで元気になったみたいだよ。']] },
     ],
-    notes: [{ at: [-8, -12.2], face: 0, board: ['高札', '宿場のおふれ'], title: '高札場', until: 'scene:c2_05', text: '「一、宿場で　けんかを　しないこと。　一、北の切り通しに　ごろごろ岩の一団あり。通る者は　気をつけること」' },
+    // 街道の木の立て札（木は区画の組み立ての kaidoTree）。クリア後は、根に耳をあてると笑い声がした気がする
+    notes: [{ at: [-17.6, 4.4], face: 1.25, post: ['街道の木', '根に話せば、遠くまで声が届く'], title: '古い立て札', until: 'done', text: '「街道の木」……街道でいちばん古い木。むかしから、この木の根に話しかけると、遠くの町まで声が届くと言い伝えられている。……このごろは、根に耳をあてても、何も聞こえない。' },
+      { at: [-17.6, 4.4], face: 1.25, post: ['街道の木', '根に話せば、遠くまで声が届く'], title: '古い立て札', when: 'done', text: '「街道の木」……街道でいちばん古い木。むかしから、この木の根に話しかけると、遠くの町まで声が届くと言い伝えられている。……根に耳をあてると、遠くで、だれかの笑い声がした気がした。' },
+      { at: [-8, -12.2], face: 0, board: ['高札', '宿場のおふれ'], title: '高札場', until: 'scene:c2_05', text: '「一、宿場で　けんかを　しないこと。　一、北の切り通しに　ごろごろ岩の一団あり。通る者は　気をつけること」' },
       { at: [-8, -12.2], face: 0, board: ['高札', '宿場のおふれ'], title: '高札場', when: 'scene:c2_05', text: '「一、宿場で　けんかを　しないこと」……ごろごろ岩の一団のおふれの上に、「なかなおりしました」と書いた紙がはってある。' },
       { at: [8, 15.6], face: 0, post: ['↑ 宿場の広場・ニャハハ王国', '→ まどろみの林は広場から　↓ ミャオ街道'], title: '道しるべ', text: '「北　宿場の広場・ニャハハ王国（ごろごろ切り通し）／東　まどろみの林（広場から）／南　ミャオ街道」' },
       { at: [17, 15.4], mark: [4, 2.4, -2.2], reach: 3.2, title: '水車小屋', text: '川の流れで、ゆっくり回る水車。……ごとん、ごとん。小屋の中で、粉をひいているらしい。' },
@@ -4280,7 +4283,7 @@ class ZoneKit {
   lushKey() { return this.v.zoneId || this.zone.name; }   // 木の形は画質によらない（どの画質も、もとの軽量の葉の作り）
   // 植える木を一覧にためる（flushTrees で作る）。sig：形を決めるもの（種類・位置・大きさ・色・奥の木か・太さ）
   deferTree(fn, x, y, z, s, o) {
-    const sig = [fn, x.toFixed(2), y.toFixed(2), z.toFixed(2), s.toFixed(3), o.lod ? 1 : 0, o.thick || 1, o.leaf, o.pine, o.bushLeaf, o.bark].join(',');
+    const sig = [fn, x.toFixed(2), y.toFixed(2), z.toFixed(2), s.toFixed(3), o.lod ? 1 : 0, o.thick || 1, o.leaf, o.pine, o.bushLeaf, o.bark, o.sparse || 0].join(',');
     (this.treeJobs || (this.treeJobs = [])).push({ fn, a: [x, y, z, s, o], sig });
   }
   // その木の位置から決まる乱数（区画の乱数は使わない。使うと、木のあとに置く小物が、取っておいた形を使うときとで変わってしまう）
@@ -4387,6 +4390,8 @@ class ZoneKit {
   lushTree(x, y, z, s = 1, o = {}) {
     if (!this.makingTrees) return this.deferTree('lushTree', x, y, z, s, o);
     const r = this.treeRand(x, z), b = this.treeBin(x, z), big = s > 2, thick = o.thick || 1, wall = this.inWall(x, z);
+    // o.sparse：葉の小枝をこの割合だけ省く（元気のない木）。枝の形は同じ：木の乱数は同じだけ使い、省くかは別の乱数で決める
+    const sk = o.sparse ? this.treeRand(x, z, 9) : null;
     const bark = lushTint(o.bark || '#7a5a3a', 0.12, r), col = lushTint(lushPick(o.leaf || ['#5ab04a', '#4a9a3e', '#62b44e'], r), 0.1, r), lit = col.clone().lerp(new THREE.Color('#e8f59a'), 0.55);
     const lx = (r() - 0.5) * 0.3 * s, lz = (r() - 0.5) * 0.3 * s, H = (1.4 + r() * 0.3) * s, F = V3(x + lx, y + H, z + lz);
     const cr = { x: F.x, y: F.y + 0.95 * s, z: F.z, rx: (1.45 + r() * 0.25) * s, ry: (1.1 + r() * 0.15) * s };
@@ -4419,7 +4424,8 @@ class ZoneKit {
         out.normalize();
         for (let k = 0; k < (depth === maxD ? 2 : 1); k++) {
           const U = T1.clone().multiplyScalar(0.7).addScaledVector(out, 0.6).addScaledVector(rv(), 1.0).add(V3(0, 0.2, 0)).normalize();
-          this.lushSpray(b.L, P, U, w * (0.8 + r() * 0.4), 0, (r() - 0.5) * 0.9, col, lit, T, shade, out.clone().addScaledVector(rv(), 0.6).add(V3(0, 0.25, 0)));
+          const sw = w * (0.8 + r() * 0.4), sa = (r() - 0.5) * 0.9, sn = out.clone().addScaledVector(rv(), 0.6).add(V3(0, 0.25, 0));
+          if (!(sk && sk() < o.sparse)) this.lushSpray(b.L, P, U, sw, 0, sa, col, lit, T, shade, sn);
         }
       }
     };
@@ -6530,6 +6536,64 @@ class ZoneKit {
     this.burn((o.lush ? 5 : 3) * 3 + (o.fruit ? 8 : 0));
     if (!this.nearBattleCam(x, z, 3.5)) this.lushTree(x, this.gy(x, z), z, s, { leaf: [this.leafCol(leaf)] });
     if (o.col !== false) this.col(x, z, 0.22 * s, 1.8 * s);
+  }
+  // 街道の木（街道の宿場の、茶屋のそば）：街道でいちばんの古木。太い根が地面から弓なりにもり上がる。
+  //   言い伝え「根に話しかけると、遠くまで声が届く」（立て札）→ 第八章で「街道の木の根が『ぽかぽか村へ』って呼んだ」（茶屋のおやじ）。
+  //   物語をクリアするまでは、葉が少なく色のさえない元気のない木。クリア後は葉がしげって実がなる（茶屋の「街道の木まで元気になった気がする」）。
+  //   タマが仲間にいると、タマがそばを通るあいだ、根の割れ目が脈打つように光る（タマは樹から生まれた子。理由は言わない。第七章の、樹の心臓の根の光の前ぶれ）。
+  //   区画の乱数は、前にここにあった木（roundTree の lush）と同じだけ進める（あとに置く小物の位置・色を変えない）
+  kaidoTree(x, z) {
+    this.burn(15);
+    const done = storyCond('done'), y = this.gy(x, z), s = 3.1;   // 茶屋の屋根の上にそびえる（広場からも、南の木戸からも見える）
+    if (!this.nearBattleCam(x, z, 6)) this.lushTree(x, y, z, s, done ? { leaf: ['#56ac46'], thick: 1.9 } : { leaf: ['#98a65a'], thick: 1.9, sparse: 0.45 });
+    this.col(x, z, 1.2, 7);
+    // 根：[向き（+x から +z へ、度）, 長さ, 根もとの太さ, 幹から出る高さ]。広場のほう（東南）と南・西へ張り出す。
+    //   北東の茶屋の下と、真東（絆のイベント「まくらの芽」で、シロとタマが立つ所。木の 4m 東）へはのばさない。
+    //   幹の根もとの高いところから出て、うねりながら地面へ下り、半分うもれて地面をはい、先は細くなって土にもぐる
+    const ROOTS = [[-28, 2.4, 0.36, 0.85], [18, 3.4, 0.4, 0.95], [52, 4.0, 0.34, 0.8], [92, 4.8, 0.38, 0.9], [138, 3.8, 0.3, 0.7], [-156, 3.6, 0.3, 0.7], [-100, 2.6, 0.28, 0.6]];
+    const prev = this.rootBuf; this.rootBuf = null;
+    for (const [deg, L, r, y0] of ROOTS) {
+      const a = deg * Math.PI / 180, c = Math.cos(a), sn = Math.sin(a), rnd = this.treeRand(x + c, z + sn, 13);
+      const ph = rnd() * 6.28, sway = (rnd() - 0.5) * 0.3 * L, d0 = 0.55;
+      const C = (t, o) => {
+        const b = Math.sin(Math.PI * t), w = sway * b + Math.sin(t * 8 + ph) * r * 0.35 * b, d = d0 + (L - d0) * t;
+        o[0] = x + c * d - sn * w; o[2] = z + sn * d + c * w;
+        const h = y0 * Math.pow(1 - t, 2.4) + r * 0.3 * Math.sin(t * 7 + ph) * b - (t > 0.82 ? (t - 0.82) / 0.18 * r * 2 : 0);
+        o[1] = this.gy(o[0], o[2]) + h - r * 0.35;
+        return o;
+      };
+      const radius = (t, j, rs) => { const f = j / rs * Math.PI * 2, lob = 1 + 0.13 * Math.sin(3 * f) + 0.06 * Math.sin(5 * f + ph) + 0.04 * Math.sin(2 * f + t * 11 + ph);
+        return { r: r * (1 - 0.62 * t) * (1 + 0.35 * Math.pow(1 - t, 6)) * lob, lob }; };
+      const n = Math.max(8, Math.round(L * 3)), ts = [];   // うねるので、アーチの根（ROOT_Q）より細かく
+      for (let i = 0; i <= n; i++) ts.push(i / n);
+      this.rootTube(C, radius, ts, ROOT_Q.rs, { twist: 0.25, uRep: Math.max(1, Math.round(r * 2.2)), vLen: 2.6, tint: 0.92 + rnd() * 0.12, r });
+      for (const t of [0.3, 0.55, 0.8]) this.col(x + c * (d0 + (L - d0) * t), z + sn * (d0 + (L - d0) * t), r * (1.2 - 0.6 * t), 0.8);
+    }
+    const buf = this.rootBuf; this.rootBuf = prev;
+    const glow = { value: 0 };
+    if (buf) this.scene.add(this.rootMesh(buf, lushRootMat(glow)));
+    // クリア後：葉のあいだに、だいだい色の実
+    if (done) {
+      const rr = this.treeRand(x, z, 11), cy = y + 1.55 * s + 0.95 * s;
+      for (let i = 0; i < 22; i++) {
+        const a = rr() * 6.28, e = -0.15 - rr() * 0.75, R = (0.82 + rr() * 0.12);
+        this.mg('#ff8a4a', new THREE.SphereGeometry(0.12 + rr() * 0.04, 8, 6), x + Math.cos(a) * Math.cos(e) * 1.6 * s * R, cy + Math.sin(e) * 1.15 * s * R, z + Math.sin(a) * Math.cos(e) * 1.6 * s * R);
+      }
+      this.flowers(x + 2.4, z + 1.6, 8, 1.2, ['#ffe07a', '#ffffff']);
+    }
+    // タマがそばにいるとき（探索で、先頭か、ついてくる仲間にタマがいる）：心臓の鼓動のように、どくん、どくんと二度ずつ
+    const v = this.v;
+    if (!storyCond('scene:c2_03i') || !v.followers && !v.team) return;
+    let k = 0;
+    this.tick((dt, tt) => {
+      let d = 99;
+      const L = v.team && v.team[v.leader];
+      if (L && L.key === 'tama' && v.player) d = Math.hypot(v.player.pos.x - x, v.player.pos.z - z);
+      for (const f of v.followers || []) if (f.mem.key === 'tama') d = Math.min(d, Math.hypot(f.pos.x - x, f.pos.z - z));
+      k = lerp(k, d < 7 ? 1 : 0, 1 - Math.exp(-1.5 * dt));
+      const ph = tt % 2.2, beat = Math.exp(-(((ph - 0.15) / 0.12) ** 2)) + 0.6 * Math.exp(-(((ph - 0.5) / 0.12) ** 2));
+      glow.value = k * (0.1 + 0.5 * beat);
+    });
   }
   //   o.far：遠景の木（十字の板の絵。farTree）
   pine(x, z, s = 1, leaf = 'leafDark', o = {}) {
@@ -9262,6 +9326,10 @@ class ZoneKit {
   // 区画の根をまとめて描く（flush から）。法線は面から求め、輪のつなぎ目（u が 0 と 1 の重なった頂点）は平均して、すじが出ないように
   flushRoots() {
     const b = this.rootBuf; if (!b) return; this.rootBuf = null;
+    this.scene.add(this.rootMesh(b, this.mc.lushRoot || (this.mc.lushRoot = lushRootMat())));
+  }
+  // 根の筒をためたもの（rootBuf）から、ひとつの形を作る
+  rootMesh(b, mat) {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
     g.setIndex(b.I); g.computeVertexNormals();
@@ -9271,8 +9339,8 @@ class ZoneKit {
       N[a] = N[c] = x / l; N[a + 1] = N[c + 1] = y / l; N[a + 2] = N[c + 2] = z / l;
     }
     g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, this.mc.lushRoot || (this.mc.lushRoot = lushRootMat())); m.castShadow = m.receiveShadow = true;
-    this.scene.add(m);
+    const m = new THREE.Mesh(g, mat); m.castShadow = m.receiveShadow = true;
+    return m;
   }
   // 光る水晶の塊
   // 光る鉱石：小さな水晶の群れ（高さ 0.3〜0.7m ほど。根もとの岩から、少しずつかたむいて生える）
@@ -10439,8 +10507,8 @@ const ZONE_BUILD = {
     // 南東：行商の道具屋の屋台（広場のほうを向く）
     K.stall(16, 2.2, Math.PI, 'clothRed', ['#ff8ab8', '#8ad8ff', '#8aff9a']); K.sign(16, 1.2, Math.PI, '道具屋', null, '#ffd27a', 3.0, 2.2);
     K.crate(18.6, 3.2); K.crate(19.3, 2.2, 0.8);
-    // 南西：大きな木と、木かげのベンチ
-    K.roundTree(-23.5, 0.6, 1.5, 'leaf', { lush: true }); K.bench(-19.5, 2.7, 0);
+    // 南西：街道の木（街道でいちばんの古木。根が弓なりにもり上がる）と、木かげのベンチ
+    K.kaidoTree(-23.5, 0.6); K.bench(-19.5, 2.7, 0);
     K.flowers(-25, -12, 10, 1.6); K.flowers(-9, -12.8, 8, 1.2, ['#ffe07a', '#ffffff']); K.flowers(12, 2.6, 10, 1.4, ['#ffb8d8', '#ffffff']);
     // シロの魔法の失敗で降ってきた魚
     if (storyCond('scene:c2_02')) for (let i = 0; i < 6; i++) { const f = K.mesh(new THREE.SphereGeometry(0.14, 8, 6), '#8ab8d8', -1 + K.r() * 4, 0.1, -6.5 + K.r() * 3, { ry: K.r() * 3 }); f.scale.set(0.5, 0.5, 2); }

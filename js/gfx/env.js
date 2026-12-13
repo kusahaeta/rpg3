@@ -1179,11 +1179,19 @@ function lushRootTex() {
 }
 // 大きな根の材質：樹皮の絵（lushRootTex）の色と凹凸に、頂点の色（地面ぎわ・筋のくぼみの陰）をかける。
 //   上を向いた所には、まだらに苔（区画の座標で、地面のノイズの絵 lushNoiseTex から。割れ目より皮の上に）
-function lushRootMat() {
+//   glow：{ value } を渡すと、樹皮の割れ目（絵の暗い筋）が、その強さで光る（街道の木の根。タマがそばにいると、脈打つように）。
+//   渡さない根も同じシェーダー（光る強さ 0）にして、シェーダーの数をふやさない（読み込みで作るシェーダーが、ひとつ増えるだけで遅くなる）
+function lushRootMat(glow = { value: 0 }) {
   const t = lushRootTex();
   const m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(1, 1), vertexColors: true, roughness: 0.93, metalness: 0 });
   m.onBeforeCompile = sh => {
     sh.uniforms.lushNz = { value: lushNoiseTex() };
+    // 光る割れ目：絵の緑は、皮が 0.13〜0.32・割れ目が 0.1 くらい（色をもどしたあとの値）。皮もほんの少しだけ光らせる
+    sh.uniforms.rootGlow = glow;
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float rootGlow;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      if (rootGlow > 0.0) { float cr = 1.0 - smoothstep(0.1, 0.16, texture2D(map, vMapUv).g);
+        totalEmissiveRadiance += vec3(0.62, 1.0, 0.36) * rootGlow * (0.04 + 0.96 * cr); }`);
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRP, vRN;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n  vRP = position; vRN = normal;');
     sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform sampler2D lushNz; varying vec3 vRP, vRN;')

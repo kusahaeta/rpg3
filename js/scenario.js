@@ -340,7 +340,9 @@ const SCENES = {
     ] },
   c2_01b: { title: 'けんかした二匹', bgm: 'village',
     stage: { zone: 'road1', at: [9, 16], face: 0,
-      cast: { hachi: { at: [-1.2, 3.2], face: [-8, 3.2] }, buchi: { at: [1.4, 3.6], face: [8, 3.6] } } },
+      cast: { hachi: { at: [-1.2, 3.2], face: [-8, 3.2] }, buchi: { at: [1.4, 3.6], face: [8, 3.6] } },
+      // duo：笛と太鼓を鳴らす二匹を、ミケの前から（ブチの腰の太鼓が会話ウィンドウにかからないよう、少し見下ろす）
+      shots: { duo: { pos: [0.1, 0.9, 1.4], look: [0.1, 0.32, 3.4], fov: 62 } } },
     lines: [
       ['n', '道しるべの手前で、二匹の猫が、たがいにそっぽを向いて立っていた。', { cam: 'wide', dur: 6 }],
       ['hachi', '……ここでお別れだな。おれは北へ行く。', { f: 'angry', g: 'armsCrossed' }],
@@ -360,9 +362,10 @@ const SCENES = {
       ['hachi', '……ひょうたん池だ。池のほとりで笛の練習をしてたら、へたくそだって、こいつが太鼓で合わせてきて……。', { f: 'gentle', g: 'lookUp', look: { hachi: [-12, 2] } }],
       ['buchi', '……そうだ。夕焼けの中で、日が暮れるまで、ふたりで鳴らしてた。', { f: 'gentle', g: 'handChest' }],
       ['mike', 'その曲、聞かせてよ！　ぼく、聞いてみたい！', { f: 'joy', g: 'offer' }],
-      ['buchi', '……しょうがないね。一曲だけだよ。', { f: 'shy', g: 'shrug', face: { buchi: 'hachi', hachi: 'buchi' } }],
-      ['n', 'ぴいひゃら、とん、とん。……笛と太鼓は、はじめはぎこちなく、やがて、ぴたりと重なった。', { tune: 'duet', cam: 'wide', dur: 7, r: { mike: ['joy', 'cheer'], kuro: 'gentle' } }],
-      ['hachi', '……ははっ。……なんだ、まだ合うじゃないか。', { f: 'smile', g: 'laugh', to: 'buchi' }],
+      ['buchi', '……しょうがないね。一曲だけだよ。', { f: 'shy', g: 'shrug', face: { buchi: 'hachi', hachi: 'buchi' }, hold: { hachi: 'flute', buchi: 'drum' } }],
+      // 笛と太鼓を鳴らす（曲 duet。ハチは横笛を口もとへ、ブチは腰の締太鼓を拍ごとに打つ）。体は聞き手のミケへ、目はおたがいへ
+      ['n', 'ぴいひゃら、とん、とん。……笛と太鼓は、はじめはぎこちなく、やがて、ぴたりと重なった。', { tune: 'duet', cam: 'duo', dur: 7, hold: { hachi: 'flutePlay' }, face: { hachi: 'mike', buchi: 'mike' }, look: { hachi: 'buchi', buchi: 'hachi' }, r: { mike: ['joy', 'cheer'], kuro: 'gentle', hachi: ['gentle', 'playFlute'], buchi: ['gentle', 'playDrum'] } }],
+      ['hachi', '……ははっ。……なんだ、まだ合うじゃないか。', { f: 'smile', g: 'laugh', to: 'buchi', hold: { hachi: 'flute' } }],
       ['buchi', '……ばか。あんたが走りすぎなんだよ。', { f: 'smile', g: 'laugh' }],
       ['hachi', '……もう少しだけ、いっしょに行くか。池に寄ってから、北へな。', { f: 'gentle', g: 'nod' }],
       ['buchi', '……うん。', { f: 'gentle', g: 'nod' }],

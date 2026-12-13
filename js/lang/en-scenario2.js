@@ -506,7 +506,7 @@ Object.assign(EN, {
   '谷の根も、ひさしぶりにしゃべったよ。谷のみんなも、クロの仲間なら力になるってさ。': 'The roots in the valley spoke for the first time in ages. Everyone in the valley says they\'ll help, since you\'re Kuro\'s friends.',
   '魔王さまー！　城の地下の根が光ったので、魔王軍一同、有給を返上して参りました！': 'Demon Kiiing! The roots under the castle lit up, so the entire Demon King\'s army gave back our paid leave and came!',
   '……お前たち。': '...You all.',
-  '街道の木の根が「ぽかぽか村へ」って呼んだのさ！　お茶も持ってきた！　ハチとブチの笛と太鼓もいっしょだ！': 'The roots of the trees along the road called out, "To Cozyville"! I brought tea too! And Hachi and Patches came with their flute and drum!',
+  '街道の木の根が「ぽかぽか村へ」って呼んだのさ！　お茶も持ってきた！　ハチとブチの笛と太鼓もいっしょだ！': 'The roots of the old roadside tree called out, "To Cozyville"! I brought tea too! And Hachi and Patches came with their flute and drum!',
   'パラリラ、パラリラ〜♪　……村の外から、聞きおぼえのある音が近づいてくる。': 'Honk-honk, honk-honk~♪ ...A familiar sound approaches from outside the village.',
   'ブヒィィ！　森の木の根っこが、「ぽかぽか村へ」ってしゃべったんでな！　ごろごろ団、総長以下、全員参上だ！': 'Oiiink! The roots of the forest trees said "To Cozyville," so here we are! The whole Rumble Gang, from the Boss on down!',
   '総長！　ごろごろ団も！': 'Boss! And the Rumble Gang too!',

@@ -59,6 +59,13 @@ Object.assign(POSES, {
   wave2:       { armRx: -2.4, armRz: -0.35, elbowR: -1.1 },
   laugh:       { lean: -0.12, headX: -0.18, armRx: -0.6, armRz: 0.5, elbowR: -1.6, armLz: 0.3, elbowL: -0.5 },
   pout:        { armRx: -0.5, armRz: 0.6, elbowR: -1.9, armLx: -0.45, armLz: -0.62, elbowL: -1.9, headY: -0.35, headX: -0.1 },
+  // 横笛を吹く（ハチ）：笛は口もとから右へ（小物 flutePlay）。両手を口の右下へ寄せて、笛にそえる
+  flute:       { armLx: -2.0, armLz: -0.75, elbowL: -1.0, armRx: -1.75, armRz: -0.15, elbowR: -0.7, headX: 0.04, headY: -0.12, lean: -0.03 },
+  // 腰の締太鼓をたたく（ブチ）：右・左のばちを交互に振りあげて（drumUpR・drumUpL）、打つ（drumR・drumL）。目は太鼓へ
+  drumUpR:     { armRx: -1.75, armRz: 0.2, elbowR: -1.25, armLx: -0.75, armLz: -0.25, elbowL: -0.5, headX: 0.2 },
+  drumR:       { armRx: -0.8, armRz: 0.3, elbowR: -0.45, armLx: -0.75, armLz: -0.25, elbowL: -0.5, headX: 0.24, lean: 0.03 },
+  drumUpL:     { armLx: -1.75, armLz: -0.2, elbowL: -1.25, armRx: -0.75, armRz: 0.25, elbowR: -0.5, headX: 0.2 },
+  drumL:       { armLx: -0.8, armLz: -0.3, elbowL: -0.45, armRx: -0.75, armRz: 0.25, elbowR: -0.5, headX: 0.24, lean: 0.03 },
 });
 // 身振り：[姿勢の名前または部分的な姿勢, 保つ秒数, { hop: 跳ねる高さ }]
 const GESTURES = {
@@ -77,6 +84,9 @@ const GESTURES = {
   slash: [['windup', 0.16], ['strike', 0.5]],   // 刀を振りかぶって、横に斬る（演出 strike で、踏みこみながら）
   hurt: [['hurt', 0.55]],
   gazeHand: [['gazeHand', 8]],   // 左手に持った物（手紙など）を、胸の前で見つめる
+  // 笛と太鼓の合奏（ハチとブチ。曲 duet は 8 秒・一拍 0.5 秒）：笛は拍ごとに体をゆらし、太鼓は一拍に一度、振りあげて打つ
+  playFlute: Array.from({ length: 16 }, (_, i) => [{ ...POSES.flute, lean: i % 2 ? 0.02 : -0.05, headY: i % 4 < 2 ? -0.18 : -0.06 }, 0.5]),
+  playDrum: Array.from({ length: 8 }, () => [['drumUpR', 0.3], ['drumR', 0.2], ['drumUpL', 0.3], ['drumL', 0.2]]).flat(),
 };
 // キャラクターごとの普段の立ち方と表情、戦うときの構え、よく使う身振り
 const CHAR_ACT = {
@@ -270,6 +280,7 @@ class Actor {
   // 手に小物を持たせる（左手）。null で消す
   hold(item) {
     if (this.item) { this.item.removeFromParent(); this.item = null; }
+    if (this.extraItems) { this.extraItems.forEach(o => o.removeFromParent()); this.extraItems = null; }
     // 片手に二つは持てない：左手にもとから持っている物（タマのまくら）は、小物を持つあいだかくす
     if (this.m.armL) this.m.armL.grip.children.forEach(c => {
       if (!item && c.userData.hiddenByHold) { c.visible = true; c.userData.hiddenByHold = false; }
@@ -320,6 +331,39 @@ class Actor {
       g.userData.leaf = lf;
     } else if (item === 'star') {   // 星のかけら
       const s2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.07), glowMat('#fff0a8', 2.6)); g.add(s2);
+    } else if (item === 'flute' || item === 'flutePlay') {   // ハチの横笛：竹の笛に、黒い籐の巻きと指穴。はしに、ハチの差し色の房
+      const fl = new THREE.Group(), bam = toon('#d8b06a'), wrap = toon('#2e2018'), L = 0.44;
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, L, 12), bam); fl.add(b);
+      for (const y of [-0.2, -0.11, 0.17, 0.205]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.0215, 0.0215, 0.016, 12), wrap); w.position.y = y; fl.add(w); }
+      for (const y of [0.13, -0.02, -0.05, -0.08, 0.02, 0.05]) { const h = new THREE.Mesh(new THREE.CircleGeometry(0.0075, 8), wrap); h.position.set(0, y, 0.0195); fl.add(h); }
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), toon('#e0a040')); knot.position.y = -L / 2 - 0.012; fl.add(knot);
+      const tas = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.09, 8), toon('#e0a040')); tas.position.set(0, -L / 2 - 0.06, 0); tas.rotation.x = Math.PI; fl.add(tas);
+      if (item === 'flutePlay') {
+        // 吹くとき：口もと（顔の正面の下のほう）に歌口をあて、笛はハチの右（-x）へ、少し前・下へ（房が先）。頭といっしょに動く。
+        //   二頭身の短い腕は口もとまで届かないので、両手はあごの下にそえる（姿勢 flute）
+        fl.rotation.set(0, 0.25, -(Math.PI / 2 - 0.16));
+        const u = V3(0, -1, 0).applyEuler(fl.rotation);   // 房のほう
+        fl.position.set(0, 0.11, 0.29).addScaledVector(u, L / 2 - 0.05);
+        this.m.headPivot.add(fl); this.item = fl; return;
+      }
+      g.add(fl);
+    } else if (item === 'drum') {   // ブチの締太鼓：腰の前に下げた小さな太鼓（赤い胴に生成りの皮、皮を締める紐）。両手に、ばち。
+      //   二頭身は手が顔の高さにあり、手に持つ太鼓はどう向けても顔にかかるので、腰に下げる（上の皮を少し前へかたむける）
+      const D = new THREE.Group(), red = toon('#c8483a'), skin = toon('#f2e2c0'), cord = toon('#5ab8a8');
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.1, 20), red); D.add(body);
+      for (const y of [-0.056, 0.056]) { const sk = new THREE.Mesh(new THREE.CylinderGeometry(0.135, 0.135, 0.014, 24), skin); sk.position.y = y; D.add(sk); }
+      for (let i = 0; i < 8; i++) {   // 上下の皮を締める紐（ブチの差し色）：胴のまわりに、ななめに
+        const a = i / 8 * Math.PI * 2, c = new THREE.Mesh(new THREE.BoxGeometry(0.008, 0.12, 0.008), cord);
+        c.position.set(Math.cos(a) * 0.118, 0, Math.sin(a) * 0.118); c.rotation.set(0, -a, 0.35); D.add(c);
+      }
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 24), cord); belt.rotation.x = Math.PI / 2; belt.position.set(0, 0.03, 0); this.m.hips.add(belt);
+      D.position.set(0, -0.02, 0.26); D.rotation.x = 0.55; this.m.hips.add(D);
+      this.item = D; this.extraItems = [belt];
+      for (const arm of [this.m.armR, this.m.armL]) {   // ばち：先を手の先へ
+        const st = new THREE.Group(), bc = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.013, 0.22, 8), toon('#a8784a')); bc.position.y = 0.09; st.add(bc);
+        st.position.y = -0.03; st.rotation.x = Math.PI; arm.grip.add(st); this.extraItems.push(st);
+      }
+      return;
     }
     g.position.y = -0.03;
     if (item === 'jarashiUp') { g.rotation.x = Math.PI; g.userData.swing = true; }   // 手の先（腕の向き）へのばす
