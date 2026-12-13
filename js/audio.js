@@ -124,7 +124,8 @@ const Sfx = {
 //   arp    和音の音を下から番号で（和音の数をこえると 1 オクターブ上）
 //   stab   x のマスで和音をまとめて鳴らす（伴奏のきざみ）
 //   pad    和音の変わり目からのばす和音
-//   drums  k キック・s スネア・h ハイハット・o 開いたハイハット・t タム・T ティンパニ・c シンバル（16 分音符ごとに x、X は強く）
+//   drums  k キック・s スネア・h ハイハット・o 開いたハイハット・t タム・T ティンパニ・c シンバル・d 締太鼓（16 分音符ごとに x、X は強く、o は弱く）
+//          t・T・k は 100 Hz 前後の低い音で、スマホやノートパソコンのスピーカーではほとんど鳴らない。打つ音を聞かせたいときは d
 //  音色：wave（sine / triangle / square / sawtooth）、env（norm / pluck / bell / pad）、echo（やまびこ）、vib（ゆれのセント）、det（ふたつずらして厚く）
 //  曲：sw（はねるリズム）、lp（こもらせる周波数）、gain（音量のそろえ）
 //  昔の書き方（mel / bass / chords を MIDI 番号の配列で）もそのまま鳴る
@@ -454,6 +455,30 @@ const TRACKS = {
       c: CR(4) + CR(8).repeat(3),
     },
   },
+  // ---- 会話の中で、登場人物が演奏する曲（Music.once で一度だけ流す。会話の行の tune） ----
+  // ハチとブチの笛と太鼓（第二章「けんかした二匹」。「ぴいひゃら、とん、とん。……はじめはぎこちなく、やがて、ぴたりと重なった」）。
+  //   ずれを細かく書くため、bpm を倍（240）にして、1 マスを 32 分音符にしている（曲の速さは 120。1 拍 = 8 マス・1 小節 = 32 マス）。
+  //   前半の二小節：笛は先走り（八分音符を 3〜4 マスで、つっこむ）、太鼓（締太鼓）はもたつく（9〜11 マスおきに、笛の音から 60〜190 ms ずれて打つ）。
+  //     決まった量のずれは「はねるリズム」に聞こえてしまうので、ずれる量も向きも、そのつど変える。
+  //     笛が先に吹き終えると、太鼓はあわてて「とととん」と追いかけ、ひと息あけて、「とん、とん」と拍をとる。
+  //   後半の二小節：同じ節を、ぴたりとそろえる。太鼓は祭りばやしふうに、強い打ち（X）と弱い小打ち（o）をまぜ、
+  //     笛の音の出だしに合わせて打つ（笛の速い「B5 A5」では、太鼓も「テレ」と細かく）。最後は「とん、とん」。笛は陽音階（D・E・G・A・B）
+  duet: {
+    bpm: 240, gain: 1, lp: 7000, dly: 6,
+    lead: { div: 4, wave: 'triangle', vol: 0.3, vib: 14, echo: 0.12, seq: `
+      A5 - - B5 - - - D6 - - B5 - - - A5 - - G5 - - - E5 - - G5 - - A5 - - - - |
+      - B5 - A5 - G5 - - E5 - - - D5 - - - - - . . . . . . . . . . . . . . |
+      A5 - - - B5 - - - D6 - - - B5 - - - A5 - - - G5 - - - E5 - - - G5 - - - |
+      A5 - - - - - - - B5 - A5 - G5 - - - E5 - - - D5 - - - G5 - - - - - - - |` },
+    // 笛の息の明るさ：1 オクターブ上に、小さくサイン波
+    lead2: { from: 'lead', div: 4, wave: 'sine', oct: 12, vol: 0.03 },
+    // 太鼓は締太鼓（d）。低いティンパニ（T）・タム（t）だと、スマホやノートパソコンのスピーカーでは聞こえなかった
+    //   音量は、300 Hz より下を切って（小さなスピーカーのかわり）測る：笛 −16.6・太鼓 −20.6・全体 −15.2 dB（ctx.destination じか）
+    drums: {
+      vol: 0.75,
+      d: '..x........x........x.........x.' + '.........x....x.x.x.....x...x...' + 'X...x...X.o.x.......x...x.o.x.o.' + 'X.......x.x.x...x...x.o.X...X...',
+    },
+  },
 };
 
 // ---- 楽譜を読む ----
@@ -482,7 +507,7 @@ function seqOf(str, read) {
   });
   return ev;
 }
-const hitsOf = str => [...str.replace(/\s/g, '')].map(c => c === '.' ? null : { v: c === 'X' ? 1.4 : 1, len: 1 });
+const hitsOf = str => [...str.replace(/\s/g, '')].map(c => c === '.' ? null : { v: c === 'X' ? 1.4 : c === 'o' ? 0.45 : 1, len: 1 });
 const PART_DEF = {
   note: { div: 2, wave: 'square', env: 'norm', vol: 0.2, gate: 0.92, oct: 0 },
   bass: { div: 2, wave: 'triangle', env: 'norm', vol: 0.3, gate: 0.9, oct: 0 },
@@ -519,7 +544,7 @@ function compileTrack(T) {
 }
 
 // ---- 鳴らす ----
-const DRUM_VOL = { k: 0.9, s: 0.35, h: 0.1, o: 0.09, t: 0.45, T: 0.7, c: 0.12 };
+const DRUM_VOL = { k: 0.9, s: 0.35, h: 0.1, o: 0.09, t: 0.45, T: 0.7, c: 0.12, d: 0.5 };
 const noiseBufs = new WeakMap();
 function noiseBuf(ctx) {
   let b = noiseBufs.get(ctx);
@@ -612,6 +637,20 @@ class MusicPlayer {
     const ctx = this.ctx, g = ctx.createGain(), G = g.gain, v = a * DRUM_VOL[key];
     const hit = dec => { G.setValueAtTime(v, t); G.setTargetAtTime(0.0001, t + 0.002, dec); return t + dec * 7; };
     g.connect(this.bus);
+    if (key === 'd') {   // 締太鼓：高く張った皮の「とん」（300 → 215 Hz と、その 1.59 倍の皮の鳴り）に、ばちの当たる「た」（ノイズ）をのせる
+      const end = hit(0.08);
+      [[1, 1, 0.08], [1.59, 0.5, 0.03]].forEach(([m, a, dec]) => {
+        const o = ctx.createOscillator(), g2 = ctx.createGain();
+        o.frequency.setValueAtTime(300 * m, t); o.frequency.exponentialRampToValueAtTime(215 * m, t + 0.08);
+        g2.gain.setValueAtTime(a, t); g2.gain.setTargetAtTime(0.0001, t + 0.002, dec);
+        o.connect(g2); g2.connect(g); o.start(t); o.stop(end);
+      });
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g3 = ctx.createGain();
+      s.buffer = noiseBuf(ctx); s.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.8;
+      g3.gain.setValueAtTime(v * 0.6, t); g3.gain.setTargetAtTime(0.0001, t + 0.001, 0.012);
+      s.connect(f); f.connect(g3); g3.connect(this.bus); s.start(t, Math.random()); s.stop(t + 0.1);
+      return;
+    }
     if ('ktT'.includes(key)) {
       const [f0, f1, dec] = { k: [150, 42, 0.07], t: [170, 95, 0.12], T: [95, 58, 0.3] }[key], o = ctx.createOscillator();
       o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(f1, t + dec * 1.5);
@@ -633,7 +672,7 @@ class MusicPlayer {
 }
 
 const Music = {
-  cur: null, timer: null, player: null, out: null, pending: null, vol: 0.5, on: true,
+  cur: null, timer: null, player: null, out: null, pending: null, vol: 0.5, on: true, tune: null,
   play(name) {
     if (!Sfx.ctx || !this.on) { this.want = name; return; }
     if (this.cur === name) return;
@@ -652,8 +691,34 @@ const Music = {
     const tick = () => p.schedule(ctx.currentTime + (document.hidden ? 1.5 : 0.4), ctx.currentTime);
     tick(); this.timer = setInterval(tick, 80);
   },
+  // 一度だけ流す曲（会話の中で、登場人物が演奏する曲。会話の行の tune）。流すあいだは BGM を小さくし、曲が終わったら戻す。
+  //   BGM を止めたり替えたりしたら（会話を飛ばして探索の曲になったときなど）、いっしょに止まる。BGM と同じ通り道（音量は BGM の設定）
+  once(name) {
+    const T = TRACKS[name], ctx = Sfx.ctx;
+    if (!T || !ctx || !this.on) return;
+    this.stopOnce();
+    const full = 0.16 * this.vol, out = ctx.createGain(); out.gain.value = full; out.connect(Sfx.bgm);
+    const p = new MusicPlayer(ctx, out, T), C = p.T;
+    const steps = Math.max(...C.parts.map(q => q.ev ? q.ev.length * 4 / q.div : 0), ...C.drums.map(d => d.ev.length));
+    const t0 = p.next, end = t0 + steps * p.tick;
+    p.schedule(end - p.tick / 2);   // 全部いっぺんに書いておく（画面が隠れて、タイマーが間引かれても鳴る）
+    const bg = this.out;
+    if (bg) { const g = bg.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(full * 0.12, t0); g.setValueAtTime(full * 0.12, end + 0.4); g.linearRampToValueAtTime(full, end + 2); }
+    const timer = setTimeout(() => this.stopOnce(), (end - ctx.currentTime + 3) * 1000);
+    this.tune = { p, out, bg, timer };
+  },
+  stopOnce() {
+    const o = this.tune, ctx = Sfx.ctx; if (!o) return;
+    this.tune = null; clearTimeout(o.timer);
+    const g = o.out.gain, now = ctx.currentTime;
+    g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(0, now + 0.4);
+    // とちゅうで止めたら、下げていた BGM を戻す（BGM ごと止めるときは、このあと stop が消す）
+    if (o.bg && o.bg === this.out) { const b = o.bg.gain; b.cancelScheduledValues(now); b.setValueAtTime(b.value, now); b.linearRampToValueAtTime(0.16 * this.vol, now + 1); }
+    setTimeout(() => { o.out.disconnect(); o.p.dispose(); }, 600);
+  },
   stop() {
     this.pending = null;
+    this.stopOnce();
     if (this.timer) clearInterval(this.timer);
     const ctx = Sfx.ctx, out = this.out, p = this.player;
     if (out && ctx) {
