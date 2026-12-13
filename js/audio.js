@@ -124,7 +124,7 @@ const Sfx = {
 //   arp    和音の音を下から番号で（和音の数をこえると 1 オクターブ上）
 //   stab   x のマスで和音をまとめて鳴らす（伴奏のきざみ）
 //   pad    和音の変わり目からのばす和音
-//   drums  k キック・s スネア・h ハイハット・o 開いたハイハット・t タム・T ティンパニ・c シンバル・d 締太鼓（16 分音符ごとに x、X は強く）
+//   drums  k キック・s スネア・h ハイハット・o 開いたハイハット・t タム・T ティンパニ・c シンバル・d 締太鼓・r 締太鼓のふち（16 分音符ごとに x、X は強く、o は弱く）
 //          t・T・k は 100 Hz 前後の低い音で、スマホやノートパソコンのスピーカーではほとんど鳴らない。打つ音を聞かせたいときは d
 //  音色：wave（sine / triangle / square / sawtooth）、env（norm / pluck / bell / pad）、echo（やまびこ）、vib（ゆれのセント）、det（ふたつずらして厚く）
 //  曲：sw（はねるリズム）、lp（こもらせる周波数）、gain（音量のそろえ）
@@ -461,7 +461,8 @@ const TRACKS = {
   //   前半の二小節：笛は先走り（八分音符を 3〜4 マスで、つっこむ）、太鼓（締太鼓）はもたつく（9〜11 マスおきに、笛の音から 60〜190 ms ずれて打つ）。
   //     決まった量のずれは「はねるリズム」に聞こえてしまうので、ずれる量も向きも、そのつど変える。
   //     笛が先に吹き終えると、太鼓はあわてて「とととん」と追いかけ、ひと息あけて、「とん、とん」と拍をとる。
-  //   後半の二小節：同じ節を、笛の八分音符ごとに太鼓を打ち、ぴたりとそろえる。強い打ち（X）は笛の音と同時。笛は祭りばやしふうに、陽音階（D・E・G・A・B）
+  //   後半の二小節：同じ節を、ぴたりとそろえる。太鼓は祭りばやしふうに、強い打ち（X）・弱い小打ち（o）・ふちの「カッ」（r）をまぜ、
+  //     笛の音の出だしに合わせて打つ（笛の速い「B5 A5」では、太鼓も「テレ」と細かく）。最後は「とん、とん」。笛は陽音階（D・E・G・A・B）
   duet: {
     bpm: 240, gain: 1, lp: 7000, dly: 6,
     lead: { div: 4, wave: 'triangle', vol: 0.3, vib: 14, echo: 0.12, seq: `
@@ -472,10 +473,11 @@ const TRACKS = {
     // 笛の息の明るさ：1 オクターブ上に、小さくサイン波
     lead2: { from: 'lead', div: 4, wave: 'sine', oct: 12, vol: 0.03 },
     // 太鼓は締太鼓（d）。低いティンパニ（T）・タム（t）だと、スマホやノートパソコンのスピーカーでは聞こえなかった
-    //   音量は、300 Hz より下を切って（小さなスピーカーのかわり）測る：笛 −16.6・太鼓 −21.0・全体 −15.3 dB（ctx.destination じか）
+    //   音量は、300 Hz より下を切って（小さなスピーカーのかわり）測る：笛 −16.6・太鼓 −20.4・全体 −15.1 dB（ctx.destination じか）
     drums: {
       vol: 0.75,
-      d: '..x........x........x.........x.' + '.........x....x.x.x.....x...x...' + 'X...x...x...x...x...x...x...x...' + 'X.......x.x.x...x...x...X.......',
+      d: '..x........x........x.........x.' + '.........x....x.x.x.....x...x...' + 'X...x...X.o.x.......x...x.o.x.o.' + 'X.......x.x.x...x...x.o.X...X...',
+      r: '................................' + '................................' + '......x.......x.x.....x.........' + '....x.x...........x.............',
     },
   },
 };
@@ -506,7 +508,7 @@ function seqOf(str, read) {
   });
   return ev;
 }
-const hitsOf = str => [...str.replace(/\s/g, '')].map(c => c === '.' ? null : { v: c === 'X' ? 1.4 : 1, len: 1 });
+const hitsOf = str => [...str.replace(/\s/g, '')].map(c => c === '.' ? null : { v: c === 'X' ? 1.4 : c === 'o' ? 0.45 : 1, len: 1 });
 const PART_DEF = {
   note: { div: 2, wave: 'square', env: 'norm', vol: 0.2, gate: 0.92, oct: 0 },
   bass: { div: 2, wave: 'triangle', env: 'norm', vol: 0.3, gate: 0.9, oct: 0 },
@@ -543,7 +545,7 @@ function compileTrack(T) {
 }
 
 // ---- 鳴らす ----
-const DRUM_VOL = { k: 0.9, s: 0.35, h: 0.1, o: 0.09, t: 0.45, T: 0.7, c: 0.12, d: 0.5 };
+const DRUM_VOL = { k: 0.9, s: 0.35, h: 0.1, o: 0.09, t: 0.45, T: 0.7, c: 0.12, d: 0.5, r: 0.35 };
 const noiseBufs = new WeakMap();
 function noiseBuf(ctx) {
   let b = noiseBufs.get(ctx);
@@ -648,6 +650,16 @@ class MusicPlayer {
       s.buffer = noiseBuf(ctx); s.loop = true; f.type = 'bandpass'; f.frequency.value = 2400; f.Q.value = 0.8;
       g3.gain.setValueAtTime(v * 0.6, t); g3.gain.setTargetAtTime(0.0001, t + 0.001, 0.012);
       s.connect(f); f.connect(g3); g3.connect(this.bus); s.start(t, Math.random()); s.stop(t + 0.1);
+      return;
+    }
+    if (key === 'r') {   // 締太鼓のふち（枠）を打つ「カッ」：高く短い木の音と、ばちのノイズ
+      const o = ctx.createOscillator(); o.type = 'triangle';
+      o.frequency.setValueAtTime(1250, t); o.frequency.exponentialRampToValueAtTime(1050, t + 0.03);
+      o.connect(g); o.start(t); o.stop(hit(0.022));
+      const s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g3 = ctx.createGain();
+      s.buffer = noiseBuf(ctx); s.loop = true; f.type = 'bandpass'; f.frequency.value = 3500; f.Q.value = 1.2;
+      g3.gain.setValueAtTime(v * 0.5, t); g3.gain.setTargetAtTime(0.0001, t + 0.001, 0.008);
+      s.connect(f); f.connect(g3); g3.connect(this.bus); s.start(t, Math.random()); s.stop(t + 0.06);
       return;
     }
     if ('ktT'.includes(key)) {
