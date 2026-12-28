@@ -381,6 +381,8 @@ const ENEMY_MOVES = {
   kodokuNova: { name: 'ひとりぼっちの世界', anim: 'dome', elem: 'quantum', type: 'aoe', mult: 1.7 },
   // ラスボスのコドクだけの大技（コドクの影は、ひとりぼっちの世界のまま）
   eclipseCharge: { name: '空から、光が消えていく…', type: 'charge', next: 'eclipse' },
+  // 第二形態（月蝕の王）からの技：マントの中の夜空へ引きこむ。灯りが消えて、かかっている強化がひとつ消える
+  starless: { name: '星のない夜', anim: 'starless', elem: 'quantum', type: 'aoe', mult: 0.7, solo: true, eff: { kind: 'snuff', chance: 1 } },
   eclipse: { name: '孤独の月蝕', anim: 'eclipse', elem: 'quantum', type: 'aoe', mult: 1.7 },
   // ねこ神の夢
   purin:   { name: 'ぷるるんボディ', anim: 'quake', type: 'aoe', mult: 0.7 },
@@ -396,7 +398,7 @@ const ENEMY_MOVES = {
 
 // ------------------------------------------------------------
 //  敵（shape は js/gfx/monsters.js の形）
-//  boss の山場：turn は HP が at を切ったとき一度だけ起きる（HP は戻らない）。phases は HP が戻る形態変化で、守護神・コドク・ねこ神だけ。
+//  boss の山場：turn は HP が at を切ったとき一度だけ起きる（HP は戻らない）。phases は HP が戻る形態変化で、守護神・コドク・ねこ神だけ（moves：その形態からの技、opener：変わったあと最初に必ず使う技）。
 //  turn の中身：summon 呼ぶ / buffs ずっと続く強化（debuff は弱体として表示）/ weak 弱点替え / moves 技の入れ替え / heal 回復 / guard 被ダメ減 / regen 毎ターン回復
 //  strip 味方の強化とバリアを消す / isolate 味方みなをひとりぼっちに。until（'break' 弱点撃破 / 'summon' 呼んだ仲間が全滅）で guard・regen・moves が解け、end を言う
 // ------------------------------------------------------------
@@ -465,8 +467,9 @@ const ENEMIES = {
     turn: { at: 0.5, name: '孤独の闇', cry: 'コドクの影がふくれあがった！「……見るな。わたしを、見るな」', isolate: true, buffs: [{ stat: 'atk', value: 0.2 }] }, summon: 'kakera', moves: [['isolate', 2], ['despair', 2], ['erase', 1], ['kodokuCharge', 1], ['summon', 1]] },
   // 第八章：世界の果て
   kagejuu:  { name: 'コドクの獣',     shape: 'shadowbeast', color: '#4a2a6a', hp: 7200, atk: 1650, spd: 108, tough: 40, weak: ['imaginary', 'fire', 'physical'], moves: [['bite', 2], ['shadowRake', 1]] },
-  kodoku:   { name: 'コドク',         shape: 'kodoku',   color: '#1a0a36', boss: true, final: true, hp: 80000, atk: 1800, spd: 112, tough: 220, eres: 0.5, weak: ['imaginary', 'fire', 'physical'],
-    phases: [{ weak: ['lightning', 'ice', 'quantum'], cry: 'コドク「まだ手を伸ばすか。ならば、闇の底まで沈めてやろう」' }, { weak: ['imaginary', 'ice', 'fire'], cry: 'コドク「なぜ、ひとりにならぬ……！　この果てを闇でとざす。もう、だれの声も届かぬように！」' }], summon: 'kakera', moves: [['isolate', 2], ['despair', 2], ['doubt', 1], ['erase', 1], ['eclipseCharge', 1], ['summon', 1]] },
+  kodoku:   { name: 'コドク',         shape: 'kodoku',   form2: 'kodokuKing', color: '#1a0a36', boss: true, final: true, hp: 80000, atk: 1800, spd: 112, tough: 220, eres: 0.5, weak: ['imaginary', 'fire', 'physical'],
+    phases: [{ weak: ['lightning', 'ice', 'quantum'], cry: 'コドク「まだ手を伸ばすか。ならば、闇の底まで沈めてやろう」',
+      opener: 'starless', moves: [['starless', 2], ['isolate', 1], ['despair', 1], ['doubt', 1], ['erase', 1], ['eclipseCharge', 1], ['summon', 1]] }, { weak: ['imaginary', 'ice', 'fire'], cry: 'コドク「なぜ、ひとりにならぬ……！　この果てを闇でとざす。もう、だれの声も届かぬように！」' }], summon: 'kakera', moves: [['isolate', 2], ['despair', 2], ['doubt', 1], ['erase', 1], ['eclipseCharge', 1], ['summon', 1]] },
   // 隠しダンジョン：ねこ神の夢
   purin:    { name: '超巨大プリン',   shape: 'pudding',  color: '#ffd27a', elite: true, hp: 30000, atk: 1600, spd: 80, tough: 120, eres: 0.2, weak: ['fire', 'lightning', 'physical'], moves: [['purin', 2], ['heavy', 1]] },
   sakana:   { name: '喋る魚',         shape: 'fish',     color: '#6ac8ff', hp: 8000, atk: 1700, spd: 115, tough: 40, weak: ['fire', 'lightning', 'physical'], moves: [['splash', 2], ['chatter', 1]] },

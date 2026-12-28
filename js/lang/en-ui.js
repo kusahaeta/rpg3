@@ -77,6 +77,7 @@ Object.assign(EN, {
   '「にゃんこオールスターズ」が使える！<span class="pc-only">（C キー）</span>': '"Nyanko All-Stars" is ready!<span class="pc-only"> (C key)</span>',
   '弱点が変わった': 'Weakness changed',
   '強化が消された': 'Buffs removed',
+  '強化 −1': 'Buff −1',
   '{0}が力を解放した！': '{0} unleashed their power!',
   '弱点ゲージ回復': 'Toughness restored',
   '凍結中': 'Frozen',

@@ -438,7 +438,8 @@ class BattleView extends BaseView {
     const ids = new Set(list.map(u => u.uid));
     for (const [id, e] of this.ents) {
       if (!e.ally && !ids.has(id)) {
-        this.scene.remove(e.model.group); disposeTree(e.model.group); this.scene.remove(e.mark); if (e.ice) this.scene.remove(e.ice);
+        this.scene.remove(e.model.group); disposeTree(e.model.group); this.scene.remove(e.mark);
+        if (e.next) { this.scene.remove(e.next.group); disposeTree(e.next.group); } if (e.ice) this.scene.remove(e.ice);
         if (e.p2 && e.p2.g) { this.scene.remove(e.p2.g); disposeTree(e.p2.g); if (e.p2.fog0 && this.scene.fog) this.scene.fog.color.copy(e.p2.fog0); }
         this.ents.delete(id);
       }
@@ -450,6 +451,8 @@ class BattleView extends BaseView {
       m.group.rotation.y = 0;
       this.scene.add(m.group);
       const e = { u, model: m, ally: false, home: V3() };
+      // 第二形態で姿が変わるボス：変わる瞬間に止まらないよう、次の姿も先に作ってかくしておく
+      if (u.def.form2) { e.next = buildEnemy(u.key, { form2: true }); e.next.group.visible = false; this.scene.add(e.next.group); }
       e.mark = this.makeMark();
       this.ents.set(u.uid, e); fresh.push(e);
     }
@@ -1053,10 +1056,12 @@ class BattleView extends BaseView {
     await GFX.delay(0.9);
   }
   // 形態変化：番人に寄り、力を吸い込んでから解放する
-  async phaseFx(t) {
+  hasForm(t) { const e = this.ent(t); return !!(e && e.next); }
+  async phaseFx(t, say) {
     const e = this.ent(t); if (!e) return;
     const col = e.model.color, h = e.home, U = GFX.grade.uniforms, core = this.hitPoint(t), S = P2_STYLES[t.key];
     if (!S) return this.turnFx(t);
+    if (e.next) return this.formFx(e, S, say);
     this.sway = 0;
     for (const x of this.ents.values()) if (x.ally) x.model.group.visible = false;   // 寄りの画面に味方が入らないように
     // ① 画面が沈み、周囲の光が番人の核へ吸い込まれる
@@ -1093,6 +1098,137 @@ class BattleView extends BaseView {
     this.roll = 0;
     this.wide();
   }
+  // 姿ごと変わる形態変化（コドク）：鎖がちぎれ、支えをなくした丸い体が、自分の影へ沈んでいなくなる。戦場は一面の夜になり、
+  //   満月の前へ、うつむいた長い影が、足もとの夜からせりあがる。月が欠けきると、顔を上げ、目をあける
+  async formFx(e, S, say) {
+    const col = '#8a5aff', pale = '#e8dcff', h = e.home, U = GFX.grade.uniforms, core = this.hitPoint(e.u), old = e.model, g0 = old.group, D0 = g0.userData, s0 = D0.s0 || 1;
+    const al = [...this.ents.values()].filter(x => x.ally && x.u.alive), tint = (a, b, dur) => GFX.tween(dur, k => { U.tint.value.setRGB(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); U.desat.value = lerp(a[3], b[3], k); }, Ease.inOut);
+    const chains = g0.getObjectsByProperty('name', 'chain'), hud = on => ['cine', 'formfx'].forEach(c => this.b.root.classList.toggle(c, !on));   // 演出のあいだ、札やバーをかくす
+    const DAY = [1, 1, 1, 0], DUSK = [0.62, 0.6, 0.82, 0.2], DARK = [0.42, 0.38, 0.62, 0.2];
+    const pool = this.nightPool(), moon = this.bigMoon(); pool.position.set(h.x, 0.12, h.z); moon.position.set(h.x, 5.3, h.z - 5); moon.visible = false;
+    this.scene.add(pool, moon);
+    this.sway = 0; this.fit = null; hud(false);
+    for (const x of this.ents.values()) if (x.ally) x.model.group.visible = false;
+    try {
+      // ① 鎖が張りつめ、一本ずつちぎれる。だんだん間がつまり、最後の一本で、音がやむ
+      this.cut(V3(h.x + 3.0, 0.7, h.z + 7.8), V3(h.x, 2.3, h.z), { fov: 42 });
+      this.setCam(V3(h.x + 1.8, 0.9, h.z + 7.0), V3(h.x, 2.4, h.z), { speed: 0.9 });
+      tint(DAY, DUSK, 0.5);
+      Sfx.tone(S.tone[0], 1.4, 'sawtooth', 0.07, 30); Sfx.noise(1.2, 0.06, 240);
+      [0.42, 0.8, 1.06, 1.2].forEach((d, i) => GFX.delay(d).then(() => this.snapChain(e, chains[[1, 0, 2, 3][i]], pale, i)));
+      await GFX.tween(1.3, k => { g0.position.x = h.x + Math.sin(k * 80) * 0.035 * k; g0.scale.set(s0 * (1 + 0.05 * k), s0 * (1 - 0.04 * k), s0 * (1 + 0.05 * k)); D0.shut = k * 0.35; }, Ease.linear);
+      // ② 自分の影へ沈む。影は夜空になって、床いっぱいに広がる。最後まで見えていた目も、すっと消える
+      g0.position.x = h.x;
+      this.setCam(V3(h.x + 1.0, 3.0, h.z + 9.4), V3(h.x, 1.2, h.z), { speed: 1.6 });
+      Sfx.tone(74, 1.2, 'sine', 0.2, -44); Sfx.noise(1.0, 0.05, 160);
+      GFX.tween(1.5, k => { pool.scale.setScalar(1.6 + 18 * k); pool.material.uniforms.op.value = Math.min(1, k * 8); }, Ease.inOut);
+      this.every(0.9, 3, i => this.fx.ring(h.clone().add(V3(0, 0.15, 0)), col, { r: 4 + i * 1.6, life: 0.9, width: 0.05, k: 1.2 }));
+      await GFX.tween(1.05, k => { g0.position.y = -6.2 * k * k; g0.scale.set(s0 * (1.05 + 0.1 * k), s0 * 0.96, s0 * (1.05 + 0.1 * k)); D0.shut = 0.35 + 0.65 * k; }, Ease.linear);
+      // ③ だれもいない。みんなのうしろから、満月と、足もとの夜だけ。姿はここで入れかえる（灯りがふえて少し止まるのは、この静けさにかくす）
+      const m = this.swapForm(e), D = m.group.userData;
+      Object.assign(D, { fold: 1, lids: 1, halo: 0 }); m.group.position.y = -6; e.p2hold = true; e.p2go = true;
+      moon.visible = true;
+      for (const t of al) { t.model.group.visible = true; if (t.model.face) { t.face0 = t.model.face.expr; t.model.face.set('worry'); } }
+      //   仲間は少し左右へはなれ、カメラは、仲間と仲間のすきまの先に王が見えるところへ（一匹なら、そのわきから）
+      const z = al.length ? al[0].home.z : 2.6, xs = al.map(t => t.home.x).sort((a, b) => a - b), n = xs.length, q = Math.floor(n / 2);
+      const gap = n > 1 ? (xs[q - 1] + xs[q]) / 2 : n ? xs[0] + 1.1 : h.x, px = t => n > 1 ? gap + (t.home.x - gap) * 1.3 : t.home.x, cx = (gap - h.x * 0.36) / 0.64;
+      for (const t of al) t.model.group.position.x = px(t);
+      this.cut(V3(cx, 1.0, z + 4.8), V3(lerp(cx, h.x, 0.9), 2.35, h.z), { fov: 44 });
+      this.setCam(V3(cx, 1.25, z + 5.3), V3(lerp(cx, h.x, 0.9), 2.5, h.z), { speed: 0.5 });
+      GFX.tween(0.75, k => al.forEach((t, i) => { t.model.group.rotation.y = Math.PI + Math.sin(k * Math.PI * 2) * 0.5 * (i % 2 ? 1 : -1); }), Ease.linear).then(() => al.forEach(t => { t.model.group.rotation.y = Math.PI; }));
+      await GFX.delay(0.75);
+      // ④ 耳の先から、すっと、せりあがる。月には、黒い影がかかりはじめる
+      const M = moon.material.uniforms;
+      Sfx.tone(41, 2.0, 'sine', 0.2, 18); Sfx.noise(1.7, 0.045, 200);
+      al.forEach((t, i) => GFX.delay(0.45 + i * 0.07).then(() => GFX.tween(0.28, k => { t.model.group.position.set(px(t), Math.sin(k * Math.PI) * 0.16, t.home.z + 0.35 * k); }, Ease.linear)));
+      this.every(1.5, 4, i => this.fx.ring(h.clone().add(V3(0, 0.15, 0)), i % 2 ? pale : col, { r: 5.5, life: 1.1, width: 0.04, k: 1.1 }));
+      GFX.tween(1.7, k => { M.cov.value = k * 0.72; }, Ease.linear);
+      await GFX.tween(1.7, k => { m.group.position.y = -6 * (1 - k); GFX.shakeAmt = Math.max(GFX.shakeAmt, 0.05 * Math.sin(k * Math.PI)); }, Ease.out);
+      m.group.position.y = 0;
+      // ⑤ 寄る。うつむいたまま、月が欠けきる。まっ暗になって、細い輪だけがのこり、顔を上げて、目をあける
+      for (const t of al) t.model.group.visible = false;
+      this.cut(V3(h.x - 0.7, 1.4, h.z + 8.2), V3(h.x, 3.0, h.z), { fov: 40 });
+      this.setCam(V3(h.x - 0.2, 1.7, h.z + 7.4), V3(h.x, 3.1, h.z), { speed: 0.8 });
+      tint(DUSK, DARK, 0.6);
+      GFX.tween(0.75, k => { M.cov.value = 0.72 + 0.28 * k; }, Ease.inOut);
+      await GFX.delay(0.35);
+      await GFX.tween(0.7, k => { D.fold = 1 - k; }, Ease.inOut);
+      Sfx.tone(1568, 1.4, 'sine', 0.035); Sfx.tone(1175, 1.6, 'sine', 0.03, 0, 0.08); Sfx.tone(41, 1.4, 'sine', 0.22, -6); Sfx.slam();
+      D.jaw = 1; e.p2hold = false; GFX.shake(0.35);
+      GFX.tween(0.14, k => { D.lids = 1 - k; }, Ease.out);
+      // 大きな月の輪が、背中の月へちぢまる
+      const from = moon.position.clone(), to = h.clone().add(V3(0, 3.72 * m.group.scale.y, -0.95 * m.group.scale.z)), s1 = 0.97;
+      GFX.tween(0.45, k => { moon.position.lerpVectors(from, to, k); moon.scale.setScalar(lerp(1, s1 * 2.25 / moon.userData.half, k)); M.op.value = 1 - Math.max(0, k - 0.6) / 0.4; D.halo = clamp((k - 0.55) / 0.45, 0, 1); }, Ease.inOut);
+      for (let i = 0; i < 2; i++) GFX.delay(0.1 + i * 0.18).then(() => this.fx.ring(to, i ? col : pale, { r: 9 + i * 3, life: 1.1, width: 0.035, k: 1.4, face: this.camera.position }));
+      GFX.tween(0.9, k => { pool.scale.setScalar(19.6 * (1 - k) + 0.5); pool.material.uniforms.op.value = Math.min(1, (1 - k) * 3); }, Ease.inOut);
+      hud(true); if (say) say();
+      await GFX.delay(1.25);
+      tint(DARK, DAY, 0.5);
+      D.jaw = 0;
+      await GFX.delay(0.3);
+    } finally {
+      hud(true); e.p2hold = false; e.p2go = true;
+      for (const o of [pool, moon]) { this.scene.remove(o); o.geometry.dispose(); o.material.dispose(); }
+      for (const t of al) { t.model.group.position.copy(t.home); t.model.group.rotation.y = Math.PI; if (t.model.face && t.face0) t.model.face.set(t.face0); }
+    }
+    this.cut(V3(h.x, 2.3, h.z + 12.6), V3(h.x, 2.3, h.z));   // 仲間のうしろまで引いてから（あいだを通りぬけないように）
+    this.wide();
+  }
+  // 鎖が一本ちぎれる：輪がばらばらに飛んで、床へ落ちる（g は第一形態のモデルの鎖。i は何本目か）
+  snapChain(e, g, col, i) {
+    if (!g || !g.children.length) return;
+    const at = g.children[2].getWorldPosition(V3()), L = g.children.map((o, k) => ({ o, v: V3(1.5 + k * 0.5 + Math.random(), 2.4 + Math.random() * 2.2, (Math.random() - 0.5) * 3), w: V3(Math.random() * 9, Math.random() * 9, Math.random() * 9) }));
+    this.fx.sprite(at, col, 1.6, 0.18, { k: 1.6 }); this.p.burst(at, '#c8bfe8', 12, { speed: 5, life: 0.35, size: 0.05 });
+    Sfx.tone(1900 - i * 160, 0.16, 'triangle', 0.05, -900); Sfx.noise(0.14, 0.14, 3400); Sfx.tone(70, 0.22, 'sine', 0.16, -24);
+    GFX.shake(0.12 + i * 0.05); e.model.flash('#6a4ad8', 0.6 + i * 0.25);
+    let last = 0;
+    GFX.tween(1.1, (k, p) => { const dt = (p - last) * 1.1; last = p; for (const { o, v, w } of L) { v.y -= 11 * dt; o.position.addScaledVector(v, dt); o.rotation.x += w.x * dt; o.rotation.y += w.y * dt; o.rotation.z += w.z * dt; } }, Ease.linear).then(() => { g.visible = false; });
+  }
+  // 床に広がる夜（形態変化）：ふちのやわらかい、星のうかぶ黒い水たまり
+  nightPool() {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(1, 64), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { op: { value: 0 } },
+      vertexShader: 'varying vec2 vU; varying vec3 vW; void main(){ vU = position.xy; vec4 w = modelMatrix * vec4(position, 1.0); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }',
+      fragmentShader: `uniform float op; varying vec2 vU; varying vec3 vW;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        float star(vec2 p, float s){ vec2 i = floor(p), f = fract(p) - 0.5; float r = h(i); vec2 o = (vec2(h(i + 3.1), h(i + 7.7)) - 0.5) * 0.6; return step(s, r) * smoothstep(0.13, 0.0, length(f - o)); }
+        void main(){ float r = length(vU), a = atan(vU.y, vU.x), e = 0.93 - 0.07 * sin(a * 5.0) * sin(a * 3.0 + 1.0) - 0.04 * sin(a * 11.0);
+          float n = nz(vW.xz * 0.5) * 0.6 + nz(vW.xz * 1.4) * 0.4; vec3 c = vec3(0.008, 0.006, 0.03) + vec3(0.10, 0.09, 0.42) * n * n * n;
+          c += vec3(0.85, 0.85, 1.4) * (star(vW.xz * 2.2, 0.8) * 1.3 + star(vW.xz * 4.5 + 9.0, 0.85) * 0.6);
+          gl_FragColor = vec4(c, op * smoothstep(e, e - 0.12, r)); }`,
+    }));
+    m.rotation.x = -Math.PI / 2; m.scale.setScalar(0.01); m.renderOrder = OVER_PAINT - 0.4; return m;
+  }
+  // 空の大きな月（形態変化）：cov 0 で満月、1 で欠けきって、細い光の輪だけになる（輪は、王の背負った月と同じ形）
+  bigMoon() {
+    const half = 4.7, m = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false, uniforms: { cov: { value: 0 }, op: { value: 1 } },
+      vertexShader: 'varying vec2 vU; void main(){ vU = (uv - 0.5) * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float cov, op; varying vec2 vU;
+        float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+        float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+        void main(){ float r = length(vU), a = atan(vU.y, vU.x), R = 0.62, full = smoothstep(0.85, 1.0, cov);
+          float disc = smoothstep(R, R - 0.012, r), sh = smoothstep(R + 0.004, R - 0.02, length(vU - vec2(0.80, -0.96) * (1.0 - cov)));
+          float lit = disc * (1.0 - sh); vec2 w = vU + 0.12 * vec2(nz(vU * 4.0), nz(vU * 4.0 + 9.0)); float sea = nz(w * 3.4 + 3.0) * 0.65 + nz(mat2(0.8, 0.6, -0.6, 0.8) * w * 7.5) * 0.35;
+          vec3 c = mix(vec3(0.80, 0.74, 1.02), vec3(0.56, 0.48, 0.86), smoothstep(0.34, 0.8, sea) * 0.8) * 1.25 * lit;
+          vec3 dark = mix(vec3(0.05, 0.02, 0.14), vec3(0.30, 0.17, 0.72), pow(r / R, 2.5)) * mix(0.45, 1.0, full) * disc * sh; c += dark;
+          float side = 0.45 + 0.55 * pow(0.5 + 0.5 * cos(a + 0.7), 1.5), line = smoothstep(0.022 * (0.35 + side), 0.0, abs(r - R)) * side * full;
+          float cor = r > R ? exp(-(r - R) * 9.0) * smoothstep(1.0, 0.85, r) * mix(0.5 * (1.0 - cov * 0.6), side, full) : 0.0;
+          c += vec3(1.0, 0.95, 1.25) * line * 2.6 + vec3(0.42, 0.30, 1.0) * cor;
+          gl_FragColor = vec4(c, clamp(disc + line + cor * 0.8, 0.0, 1.0) * op); }`,
+    }));
+    m.userData.half = half; m.renderOrder = OVER_PAINT - 0.45; return m;
+  }
+  // 次の姿のモデル（syncEnemies で先に作っておいたもの）に入れかえる
+  swapForm(e) {
+    const o = e.model, m = e.next; e.next = null;
+    m.group.position.copy(e.home); m.group.rotation.copy(o.group.rotation); m.group.visible = true;
+    m.brokenAmt = 0; m.flashCol.copy(o.flashCol);
+    this.scene.remove(o.group); disposeTree(o.group);
+    e.model = m; e.top0 = null;
+    return m;
+  }
   // 第二形態のあいだ続く威圧感：足もとの魔法陣、赤黒い渦、稲妻、鼓動のような衝撃波、灼けた空気
   updatePhase2(e, dt, t) {
     const u = e.u, m = e.model, col = m.color, S = P2_STYLES[u.key];
@@ -1107,9 +1243,9 @@ class BattleView extends BaseView {
       const veil = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.6, 16, 32, 1, true), new THREE.MeshBasicMaterial({ color: hdr(col, 0.8), transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
       veil.position.y = 8; g.add(veil);
       const dark = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(S.dark, 0.7 * (S.glow || 1)), blending: THREE.AdditiveBlending, depthWrite: false })); dark.scale.setScalar(9); dark.position.y = m.height * 0.64; g.add(dark);
-      const crowns = [];
+      const crowns = [];   // 姿の変わるボス（コドク）は、体のまわりを思い出の破片がめぐるので、顔をふさぐ結晶は出さない
       const cm = new THREE.MeshStandardMaterial({ color: S.crown.color, emissive: S.crown.emissive || col, emissiveIntensity: S.crown.ei, metalness: 0.4, roughness: 0.2, flatShading: true, transparent: !!S.crown.opacity, opacity: S.crown.opacity || 1 });
-      for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), cm); c.scale.y = 2.4; g.add(c); crowns.push({ c, a: i / 9 * Math.PI * 2, y: 1.2 + (i % 3) * 1.6 }); }
+      if (!u.def.form2) for (let i = 0; i < 9; i++) { const c = new THREE.Mesh(new THREE.OctahedronGeometry(0.35, 0), cm); c.scale.y = 2.4; g.add(c); crowns.push({ c, a: i / 9 * Math.PI * 2, y: 1.2 + (i % 3) * 1.6 }); }
       const light = new THREE.PointLight(col, 26, 22, 1.4); light.position.y = m.height * 0.6; g.add(light);
       e.p2 = { g: root, body: g, big, small, halo, veil, dark, crowns, light, beat: 0, bolt: 0, scale0: m.group.userData.s0 || 1, fog0: this.scene.fog ? this.scene.fog.color.clone() : null, k: 0 };
       if (u.key === 'boss_core' && this.set && this.set.hooks.coreSurge) this.set.hooks.coreSurge();
@@ -1119,6 +1255,7 @@ class BattleView extends BaseView {
       P.k = Math.max(0, P.k - dt * 1.5);
       if (P.k <= 0) { this.scene.remove(P.g); disposeTree(P.g); if (P.fog0) this.scene.fog.color.copy(P.fog0); e.p2 = { dead: true }; return; }
     } else P.k = Math.min(1, P.k + dt * 1.2);
+    if (e.p2hold) P.k = 0;
     const k = P.k, core = V3(e.home.x, m.group.position.y + m.height * 0.64, e.home.z);
     P.body.position.set(m.group.position.x, 0, m.group.position.z);
     P.big.rotation.z = t * 0.25; P.small.rotation.z = -t * 0.6; P.halo.rotation.z = t * 0.4;
@@ -1132,7 +1269,7 @@ class BattleView extends BaseView {
     // 装甲の継ぎ目が赤黒く脈打つ
     if (u.alive && !u.charging) m.flash(S.pulse, (0.08 + Math.max(0, Math.sin(t * 4.8)) * 0.22) * gl);
     if (this.scene.fog && P.fog0) this.scene.fog.color.lerpColors(P.fog0, new THREE.Color(S.fog), 0.7 * k);
-    if (!u.alive) return;
+    if (!u.alive || e.p2hold) return;
     // 赤黒い渦（らせんに昇る）
     for (let i = 0; i < 6; i++) {
       const a = Math.random() * Math.PI * 2, r = 2.6 + Math.random() * 1.4, y = Math.random() * 1.2;
@@ -1147,7 +1284,8 @@ class BattleView extends BaseView {
       this.p.emit(V3((Math.random() - 0.5) * 16, 0.1, (Math.random() - 0.5) * 12 - 1), V3((Math.random() - 0.5) * 0.4, 0.8 + Math.random(), 0), hdr(col, 1.8), { life: 2.6, size: 0.06, drag: 0 });
     }
     // 稲妻
-    if (S.bolts && (P.bolt -= dt) <= 0) {
+    //   姿の変わるボス（コドク）は、第二形態は静かに、最後の姿になってから稲妻が走る
+    if (S.bolts && (!u.def.form2 || u.phase >= 2) && (P.bolt -= dt) <= 0) {
       P.bolt = 0.12 + Math.random() * 0.3;
       const to = Math.random() < 0.6 ? V3(core.x + (Math.random() - 0.5) * 9, 0.05, core.z + (Math.random() - 0.5) * 6) : core.clone().add(V3((Math.random() - 0.5) * 6, 2 + Math.random() * 3, (Math.random() - 0.5) * 4));
       this.fx.bolt(core, to, Math.random() < 0.3 ? '#ffffff' : col, { life: 0.18, r: 0.025 });

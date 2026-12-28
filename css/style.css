@@ -688,6 +688,7 @@ kbd { display: inline-block; font-family: inherit; font-size: 11px; background: 
 /* ---------- 専用必殺技演出（肩越し・スプラッシュ・光条・集中線） ---------- */
 .battle.cine .bf-top, .battle.cine .bf-ctrl, .battle.cine .order, .battle.cine .enemy-row, .battle.cine .ally-row,
 .battle.cine .panel, .battle.cine .help, .battle.cine .announce { opacity: 0 !important; pointer-events: none; }
+.battle.formfx .bond { opacity: 0 !important; }   /* ボスの姿が変わる場面（formFx） */
 .ultfx { position: absolute; inset: 0; pointer-events: none; z-index: 39; overflow: hidden; }
 .us-splash { position: absolute; right: 70px; top: 330px; text-align: right; animation: usSplash 1.25s cubic-bezier(.2, .8, .2, 1) forwards; }
 .us-name { font-size: 18px; letter-spacing: .4em; color: color-mix(in srgb, var(--c) 60%, #fff); margin-bottom: 4px; text-shadow: 0 0 10px var(--c); }

@@ -1493,11 +1493,13 @@ class Battle {
     e.maxTough += 20; e.toughness = e.maxTough; e.broken = false;
     e.dots = []; e.frozen = null; e.entangle = null; e.charging = null;
     e.buffs = e.buffs.filter(b => !b.debuff);
-    this.announce(`PHASE ${e.phase + 1}`, ph.cry || Tx('{0}が力を解放した！', e.name), '#ff4d6d', true);
+    if (ph.moves) e.moves = ph.moves;
+    e.opener = ph.opener || null;
+    // 姿ごと変わるボス（コドク）は、新しい姿が目をあけたところで、セリフと、もどった HP を見せる（formFx が呼ぶ）
+    const form = !!(this.v && this.v.hasForm(e)), say = () => { this.announce(`PHASE ${e.phase + 1}`, ph.cry || Tx('{0}が力を解放した！', e.name), '#ff4d6d', true); this.updateUnit(e); };
     if (this.opts.final && e.def.final && e.phase >= e.def.phases.length) setTimeout(() => this.finale(), 1600 / Game.speed);
-    this.pulse(e, 'phase', 1200); this.shake(true); Sfx.brk();
-    this.updateUnit(e);
-    if (this.v) { await this.v.phaseFx(e); await wait(300); }
+    if (!form) { say(); this.pulse(e, 'phase', 1200); this.shake(true); Sfx.brk(); }
+    if (this.v) { await this.v.phaseFx(e, say); await wait(300); }
     else await wait(1200);
   }
 
@@ -1540,10 +1542,12 @@ class Battle {
   }
 
   pickMove(e) {
-    const opts = (e.moves || e.def.moves).filter(([id]) => !(id === 'summon' && this.aliveEnemies().length >= 4));
+    if (e.opener) { const id = e.lastMove = e.opener; e.opener = null; return { ...ENEMY_MOVES[id], id }; }   // 形態が変わって最初の技
+    // solo の技（長い見せ場）は、続けては使わない
+    const opts = (e.moves || e.def.moves).filter(([id]) => !(id === 'summon' && this.aliveEnemies().length >= 4) && !(id === e.lastMove && ENEMY_MOVES[id].solo));
     const total = opts.reduce((a, [, w]) => a + w, 0);
     let r = Math.random() * total;
-    for (const [id, w] of opts) { r -= w; if (r <= 0) return { ...ENEMY_MOVES[id], id }; }
+    for (const [id, w] of opts) { r -= w; if (r <= 0) { e.lastMove = id; return { ...ENEMY_MOVES[id], id }; } }
     return ENEMY_MOVES.strike;
   }
 
@@ -1607,6 +1611,10 @@ class Battle {
         else if (f.kind === 'freeze') this.freeze(e, t, f.chance, e.stat('atk') * 0.5);
         else if (f.kind === 'buff') this.debuff(e, t, f.chance, f.buff);
         else if (f.kind === 'isolate') { t.flags.isolated = 2; this.float(t, 'ひとりぼっち', 'res'); this.debuff(e, t, 1, { key: 'e_iso', name: Tx('ひとりぼっち'), stat: 'dmg', value: -0.3, turns: 2 }, true); }
+        else if (f.kind === 'snuff') {   // いちばん新しい強化をひとつ消す（ずっと続くものは残す）
+          const b = t.buffs.filter(x => !x.debuff && !x.hidden && x.turns !== Infinity).pop();
+          if (b) { t.buffs = t.buffs.filter(x => x !== b); this.updateUnit(t); wait(450).then(() => { if (!this.over) this.float(t, '強化 −1', 'res'); }); }
+        }
         else if (f.kind === 'energy') { t.energy = Math.max(0, t.energy - f.value); this.float(t, f.value >= 30 ? '思い出が薄れる…' : '必殺技ゲージ減少', 'res'); }
         else if (f.kind === 'bondDrain') { if (this.bond > 0) { this.bond = Math.max(0, this.bond - f.value); this.renderBond(); this.float(t, '疑心…', 'res'); } }
       }
