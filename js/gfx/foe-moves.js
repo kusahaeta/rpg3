@@ -479,6 +479,89 @@ const FOE_MOVES = {
     GFX.tween(0.6, k => { U.tint.value.setRGB(0.45 + 0.55 * k, 0.38 + 0.62 * k, 0.6 + 0.4 * k); U.desat.value = 0.25 * (1 - k); }, Ease.out, true);
     this.setFov(38); this.sway = 0.2;
   },
+  // 星のない夜（第二形態のコドク）：王がマントをひらき、その中の夜空へ、画面ごと吸いこまれる。
+  //   仲間は足場のない星空に、はなればなれに漂う。胸もとの小さな灯りだけがあたたかい。うしろの星が、猫の頭の形に
+  //   だまって消えていき、巨大なコドクの目がひらくと、灯りがひとつずつ消えて、まっ暗になる
+  async starless(e, ts, c) {
+    const h = e.home, U = GFX.grade.uniforms, D = e.model.group.userData, order = [...ts].sort((a, b) => a.home.x - b.home.x), n = order.length;
+    const cam = this.camera, sc = this.scene, NIGHT = 1, mask0 = cam.layers.mask, tags = [], keep = order.map(t => ({ t, rx: t.model.group.rotation.x, rz: t.model.group.rotation.z, face: t.model.face && t.model.face.expr }));
+    this.fit = null; this.sway = 0.05;
+    const hud = v => { for (const u of this.b.enemies) if (u.el) u.el.style.visibility = v; };
+    let sky = null, big = null; const lamps = [];
+    try {
+      // ① 王の正面。両手でマントを左右へひらくと、中は一面の星空。カメラは、その胸の灯りへ吸いこまれていく
+      for (const x of this.ents.values()) if (x.ally) x.model.group.visible = false;
+      hud('hidden');   // 名前と HP のバーが、顔や星空の上に出ないように
+      const p0 = V3(h.x - 1.6, 1.3, h.z + 11.0), p1 = V3(h.x - 0.7, 1.7, h.z + 9.2), l0 = V3(h.x, 2.75, h.z), l1 = V3(h.x, 2.6, h.z);
+      this.cut(p0, l0, { fov: 40 });
+      this.foeFlare(e, 0.9);
+      Sfx.noise(0.7, 0.05, 420); Sfx.tone(98, 1.6, 'sine', 0.1, -20);
+      D.open = 1;
+      await this.rail(0.95, p0, p1, l0, l1, { fov0: 40, fov1: 38, ease: Ease.linear });
+      await this.rail(0.5, p1, V3(h.x, 1.75, h.z + 1.3), l1, V3(h.x, 1.7, h.z), { fov0: 38, fov1: 30, ease: Ease.in });
+      // ② 星空の中。戦場は描かず（カメラの層を分ける。visible で消すと、灯りの数が変わってシェーダーを作りなおす）、仲間と夜だけを映す
+      const z = order[0].home.z, cx = order.reduce((a, t) => a + t.home.x, 0) / n;
+      sky = this.nightSky(); sky.position.set(cx, 1.5, z);
+      const src = e.model.group.getObjectByName('kingHead');
+      big = src.clone(); big.position.set(cx, -21, z + 17); big.rotation.set(0, Math.PI, 0); big.scale.setScalar(9);
+      const lids = big.children.filter(o => o.isGroup); lids.forEach(g => { g.scale.y = 0.001; g.visible = false; });
+      sc.add(sky, big);
+      const lampM = new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#ffd9a0', 1.5), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, fog: false });
+      for (const t of order) { const l = new THREE.Sprite(lampM.clone()); l.scale.setScalar(0.5); sc.add(l); lamps.push(l); t.model.group.visible = true; t.model.group.rotation.y = Math.PI; if (t.model.face) t.model.face.set('worry'); this.tweenPose(t.model, POSES.open, 0.5); }
+      const show = o => o.traverse(x => { if (!(x.layers.mask & (1 << NIGHT))) { x.layers.enable(NIGHT); tags.push(x); } });
+      [sky, big, ...lamps, ...order.map(t => t.model.group)].forEach(show); sc.traverse(o => { if (o.isLight) { o.layers.enable(NIGHT); tags.push(o); } });
+      cam.layers.set(NIGHT);
+      // 仲間は、まん中から外へ、うしろへ、ゆっくりはなれていく
+      const at = order.map((t, i) => { const q = n > 1 ? i / (n - 1) * 2 - 1 : 0; return { a: V3(cx + q * 1.3, 1.4 + (i % 2) * 0.35, z), b: V3(cx + q * 3.3, 2.05 + (i % 2) * 0.6, z + 0.4 + (i * 3 % 4) * 0.55), s: i % 2 ? 1 : -1 }; });
+      this.cut(V3(cx, 1.5, z - 6.4), V3(cx, 1.75, z), { fov: 42 });
+      [784, 988, 1175].forEach((f, i) => Sfx.tone(f, 1.1, 'sine', 0.022, 0, i * 0.16));
+      let out = 0; const lit = lamps.map(() => 1);
+      const drift = k => order.forEach((t, i) => {
+        const g = t.model.group, p = at[i]; g.position.lerpVectors(p.a, p.b, k); g.position.y += Math.sin(k * 5 + i * 2) * 0.05;
+        g.rotation.z = p.s * k * 0.42; g.rotation.x = -k * 0.12 * p.s;
+        lamps[i].position.set(g.position.x - Math.sin(g.rotation.z) * 0.5, g.position.y + 0.42, g.position.z - 0.36); lamps[i].material.opacity = lit[i];
+      });
+      const S = sky.material.uniforms;
+      const moving = GFX.tween(2.5, k => { drift(Ease.out(k)); S.time.value = k; }, Ease.linear);
+      await GFX.delay(0.75);
+      // ③ うしろの星が消えていく。せりあがってくるのは、空いっぱいの、黒い猫の頭
+      Sfx.tone(44, 2.0, 'sine', 0.2, -8); Sfx.noise(1.6, 0.035, 130);
+      GFX.tween(1.0, k => { big.position.y = lerp(-21, 0.3, k); S.dim.value = k * 0.55; }, Ease.inOut);
+      await GFX.delay(1.05);
+      // 目がひらくと、灯りが端からひとつずつ消える
+      lids.forEach(g => { g.visible = true; }); Sfx.tone(62, 1.0, 'sawtooth', 0.08, -14); GFX.shake(0.12);
+      GFX.tween(0.16, k => { lids.forEach(g => { g.scale.y = Math.max(0.001, k * 1.15); }); }, Ease.out);
+      GFX.tween(0.7, k => { S.dim.value = 0.55 + 0.45 * k; }, Ease.linear);
+      await GFX.delay(0.22);
+      for (let i = 0; i < n; i++) GFX.delay(i * 0.09).then(() => { if (order[i].model.face) order[i].model.face.set('pained'); Sfx.tone(520 - i * 60, 0.16, 'sine', 0.05, -180); GFX.tween(0.14, k => { lit[i] = 1 - k; lamps[i].scale.setScalar(0.5 + k * 0.35); }, Ease.out); });
+      await GFX.delay(0.09 * n + 0.18);
+      // ④ 影がのしかかって、まっ暗に
+      const y0 = big.position.y, z0 = big.position.z;
+      await GFX.tween(0.24, k => { big.position.z = lerp(z0, z + 9.5, k); big.position.y = lerp(y0, 0.6, k); const q = 1 - Math.max(0, k - 0.55) / 0.45; U.tint.value.setRGB(q, q, q); }, Ease.in, true);
+      await moving;
+    } finally {
+      // 戦場へもどす
+      cam.layers.mask = mask0;
+      for (const o of tags) o.layers.disable(NIGHT);
+      for (const l of lamps) { sc.remove(l); l.material.dispose(); }
+      if (sky) { sc.remove(sky); sky.geometry.dispose(); sky.material.dispose(); }
+      if (big) sc.remove(big);   // 形と材質は、王の頭と同じもの。手放さない
+      GFX.delay(0.12).then(() => hud(''));   // カメラが戦場へもどってから
+      D.open = 0; this.unfocus();
+      for (const { t, rx, rz } of keep) { t.model.group.position.copy(t.home); t.model.group.rotation.set(rx, Math.PI, rz); }
+    }
+    // ⑤ 暗やみから戦場へ。夜空がマントの中へもどり、みんなが空から落ちてくる
+    this.setFov(38); this.sway = 0.2;
+    this.attackerCam(e, ts, 'starless'); if (n < 3) this.setCam(V3(h.x * 0.3 + 3.2, 2.4, 7.2), V3(h.x * 0.5, 1.5, (h.z + 3) / 2), { snap: true });
+    GFX.tween(0.22, k => { U.tint.value.setRGB(k, k, k); }, Ease.out, true).then(() => U.tint.value.setRGB(1, 1, 1));
+    await GFX.tween(0.26, k => { for (const t of order) t.model.group.position.y = 2.4 * (1 - k * k); }, Ease.linear);
+    for (const { t, face } of keep) {
+      t.model.group.position.y = 0; this.squash(t, 0.35); this.tweenPose(t.model, POSES.ready, 0.35);
+      this.fx.ring(t.home.clone().add(V3(0, 0.05, 0)), '#8a5aff', { r: 1.1, life: 0.4, width: 0.08, k: 1.4 });
+      GFX.delay(0.8).then(() => { if (t.model.face && t.model.face.expr === 'pained' && t.u.alive) t.model.face.set(face || 'neutral'); });
+    }
+    GFX.shake(0.35); Sfx.slam();
+  },
   // ひとりぼっちの世界：黒い帳が、みんなを包んで閉じる
   async dome(e, ts, c) {
     this.foeFlash(e, c.col);
@@ -1011,7 +1094,7 @@ Object.assign(BattleView.prototype, {
     this.cut(V3(h.x + 1.3, 0.35, h.z + d), V3(h.x, core.y + big * 0.15, h.z), { fov: 40 });
     this.setCam(V3(h.x + 0.8, 0.45, h.z + d - 0.8), V3(h.x, core.y + big * 0.2, h.z), { speed: 1.5 });
     GFX.tween(0.3, k => { U.desat.value = 0.35 * k; }, Ease.out, true);
-    e.model.flash(col, 1.6);
+    e.model.flash(col, 1.6); this.foeFlare(e, 0.8);
     this.foePose(e, POSES.ult, 0.3);
     Sfx.tone(110, 0.8, 'sawtooth', 0.07, 60); Sfx.noise(0.7, 0.08, 500);
     await this.every(0.7, 28, () => {
@@ -1028,7 +1111,9 @@ Object.assign(BattleView.prototype, {
     const g = e.model.group, f = V3(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y));
     return this.hitPoint(e.u).addScaledVector(f, e.model.radius * 0.8).add(V3(0, e.model.height * 0.1, 0));
   },
-  foeFlash(e, col) { e.model.flash(col, 1.2); this.fx.sprite(this.hitPoint(e.u), col, 2.0, 0.4, { k: 2 }); },
+  // 第二形態のコドク：技を撃つあいだ、目と背中の月が強く光る
+  foeFlare(e, dur) { const U = e.model.group.userData; if (U.jaw == null) return; U.jaw = 0.85; GFX.delay(dur).then(() => { U.jaw = 0; }); },
+  foeFlash(e, col) { this.foeFlare(e, 0.7); e.model.flash(col, 1.2); this.fx.sprite(this.hitPoint(e.u), col, 2.0, 0.4, { k: 2 }); },
   // 骨組みの敵だけ、ポーズを動かす（ほかの敵は、そのまま待つ）
   foePose(e, pose, dur) { const m = e.model.critter; return m ? this.tweenPose(m, pose, dur) : GFX.delay(dur); },
   foeLean(e, a, dur) { const g = e.model.group, a0 = g.rotation.x; return GFX.tween(dur, k => { g.rotation.x = lerp(a0, a, k); }); },
@@ -1342,6 +1427,25 @@ Object.assign(BattleView.prototype, {
     const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: TexCache.whisper, transparent: true, depthWrite: false, opacity: 0 }));
     sp.renderOrder = 13; sp.scale.set(0.62, 0.31, 1);
     return sp;
+  },
+  // 足場のない星空（星のない夜）：まわりをすっぽり包む球。dim（0〜1）で、星がひとつずつ消えていく
+  nightSky() {
+    const m = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 20), new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, uniforms: { time: { value: 0 }, dim: { value: 0 } },
+      vertexShader: 'varying vec3 vD; void main(){ vD = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: `uniform float time, dim; varying vec3 vD;
+        float h(vec3 p){ p = fract(p * vec3(0.1031, 0.1030, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+        float nz(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+          return mix(mix(mix(h(i), h(i + vec3(1,0,0)), f.x), mix(h(i + vec3(0,1,0)), h(i + vec3(1,1,0)), f.x), f.y), mix(mix(h(i + vec3(0,0,1)), h(i + vec3(1,0,1)), f.x), mix(h(i + vec3(0,1,1)), h(i + vec3(1,1,1)), f.x), f.y), f.z); }
+        vec3 star(vec3 d, float s, float th, float w){ vec3 q = d * s, i = floor(q), f = fract(q) - 0.5; float r = h(i + 7.0); if (r < th) return vec3(0.0);
+          vec3 o = (vec3(h(i + 11.0), h(i + 23.0), h(i + 41.0)) - 0.5) * 0.5; float l = length(f - o), g = h(i + 61.0), on = smoothstep(dim - 0.06, dim, g * 0.94);
+          return mix(vec3(0.75, 0.8, 1.5), vec3(1.4, 1.1, 0.9), h(i + 83.0)) * (smoothstep(w, 0.0, l) * 2.2 + smoothstep(w * 3.0, 0.0, l) * 0.10) * on * (0.75 + 0.25 * sin(time * 9.0 + g * 50.0)); }
+        void main(){ vec3 d = normalize(vD); float band = exp(-pow((d.y * 0.86 + d.x * 0.5 - 0.12) * 3.2, 2.0)), n = nz(d * 5.0) * 0.6 + nz(d * 13.0) * 0.4;
+          vec3 c = vec3(0.006, 0.005, 0.024) + (vec3(0.07, 0.06, 0.34) * band * n * n * 1.1 + vec3(0.012, 0.010, 0.06) * n) * (1.0 - dim);
+          c += star(d, 16.0, 0.70, 0.085) + star(d, 34.0, 0.74, 0.11) * 0.8 + star(d, 64.0, 0.80 - band * 0.25, 0.16) * 0.6;
+          gl_FragColor = vec4(c, 1.0); }`,
+    }));
+    m.renderOrder = -5; m.frustumCulled = false; return m;
   },
   // 黒い月（孤独の月蝕）：黒い球の奥に、光の冠と、ゆっくり回る光の輪
   eclipseObj(R, col, pale) {

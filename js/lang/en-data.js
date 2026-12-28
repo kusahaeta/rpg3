@@ -341,6 +341,7 @@ Object.assign(EN, {
   // ── data.js ENEMY_MOVES.eclipseCharge
   '空から、光が消えていく…': 'Light is draining from the sky...',
   // ── data.js ENEMY_MOVES.eclipse
+  '星のない夜': 'Starless Night',
   '孤独の月蝕': 'Eclipse of Solitude',
   // ── data.js ENEMY_MOVES.purin
   'ぷるるんボディ': 'Jiggly Body',

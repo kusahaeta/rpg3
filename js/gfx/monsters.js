@@ -81,7 +81,7 @@ function buildEnemy(key, look = {}) {
   };
   let height = 1.2, radius = 0.6, float = 0, scale = 1, update = null, emitFn = null;
 
-  switch (d.shape) {
+  switch (look.form2 ? d.form2 : d.shape) {
     case 'slime': {   // ぷにスライム：ぷるぷる跳ねる。小さな猫耳つき
       const jm = tm(col, { transparent: true, opacity: 0.88 });
       const body = add(P(new THREE.SphereGeometry(0.5, 32, 20), jm), 0, 0.4, 0); body.scale.set(1, 0.8, 0.95);
@@ -1859,14 +1859,185 @@ function buildEnemy(key, look = {}) {
       const mem = [];
       for (let i = 0; i < 8; i++) { const m = add(new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.36), new THREE.MeshBasicMaterial({ color: hdr('#b8a8e8', 0.9), transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })), 0, 0, 0); mem.push({ m, a: i / 8 * Math.PI * 2, y: 1 + (i % 3) * 1.1 }); }
       const core = coreGlow(1.7, 1.0, 0.25);
+      root.userData.shut = 0; chains.forEach(g => { g.name = 'chain'; });   // 形態変化（formFx）：鎖がちぎれ、目が細くなって、自分の影へ沈む
       update = (dt, t) => {
         mem.forEach((o, i) => { const a = o.a + t * 0.35; o.m.position.set(Math.cos(a) * 2.6, o.y + Math.sin(t + i) * 0.2, Math.sin(a) * 2.0); o.m.rotation.y = -a; });
         chains.forEach((g, i) => { g.rotation.z = Math.sin(t * 0.8 + i) * 0.08; });
-        eyesK.forEach(e => { e.scale.y = 1.2 * (Math.sin(t * 0.7) > 0.97 ? 0.1 : 1); });
+        eyesK.forEach(e => { e.scale.y = 1.2 * (Math.sin(t * 0.7) > 0.97 ? 0.1 : 1) * (1 - 0.8 * root.userData.shut); });
         body.scale.x = 1 + Math.sin(t * 1.4) * 0.03; core.scale.setScalar(1 + Math.sin(t * 3) * 0.15);
       };
       emitFn = (p, pos) => { for (let i = 0; i < 3; i++) p.emit(V3(pos.x + (Math.random() - 0.5) * 3, pos.y + Math.random() * 3.5, pos.z + (Math.random() - 0.5) * 2), V3((Math.random() - 0.5) * 0.3, 0.8 + Math.random(), 0), hdr(Math.random() < 0.3 ? '#8a6aff' : '#2a1a4a', 1.6), { life: 1.6, size: 0.35, drag: 0.4 }); };
       height = 4.6; radius = 1.8; break;
+    }
+    case 'kodokuKing': {   // コドクの第二形態「月蝕の王」：丸い殻からほどけ出た、細身の影の猫。欠けた月を背負い、マントの中はからっぽの夜空で、小さな灯りがひとつだけ残っている
+      const BU = THREEX.BufferGeometryUtils;
+      const U0 = { time: { value: 0 }, fc: { value: new THREE.Color(0) }, fa: { value: 0 }, sway: { value: 1 }, spread: { value: 0 } };
+      // 影の布と体：まっ黒に、上うしろからの細い光だけでふちを見せる。すそへいくほど、ゆっくり波うつ
+      const WAVE = `uniform float time; uniform float sway; uniform float hem;
+        vec3 wave(vec3 p){ float k = hem * sway * pow(clamp(1.0 - p.y / 2.6, 0.0, 1.0), 1.5); float a = atan(p.x, p.z);
+          p.x += k * (sin(time * 1.1 + p.y * 2.2 + a * 2.0) * 0.13); p.z += k * (cos(time * 0.9 + p.y * 1.8 + a * 3.0) * 0.11); p.y += k * sin(time * 1.3 + a * 4.0) * 0.05; return p; }
+        #ifdef OPEN
+          attribute vec3 pO; uniform float spread;
+          vec3 at(){ return wave(mix(position, pO, spread)); }
+        #else
+          vec3 at(){ return wave(position); }
+        #endif
+`;
+      const live = m => { m.onBeforeRender = (r, s, c, g, mt) => { if (mt.uniforms && mt.uniforms.op) { mt.uniforms.op.value = mt.opacity; mt.uniformsNeedUpdate = true; } }; return m; };   // 倒れるときのうすれ（deathFx）
+      const shade = (o = {}) => new THREE.ShaderMaterial({
+        uniforms: { ...U0, hem: { value: o.hem ? 1 : 0 }, base: { value: new THREE.Color(o.base || '#05030b') }, rim: { value: hdr(o.rim || '#9a7cff', o.k || 1.5) }, pw: { value: o.pw || 3.2 }, op: { value: 1 } }, side: o.side || THREE.FrontSide, defines: o.open ? { OPEN: 1 } : {},
+        vertexShader: WAVE + `varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ vec3 p = at(), nn = normal;
+          #ifdef USE_INSTANCING
+            p = (instanceMatrix * vec4(p, 1.0)).xyz; nn = mat3(instanceMatrix) * nn;
+          #endif
+          vN = normalize(normalMatrix * nn); vW = normalize(mat3(modelMatrix) * nn); vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform vec3 base, rim, fc; uniform float fa, pw, op; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+          void main(){ vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); float f = pow(1.0 - clamp(dot(n, normalize(vV)), 0.0, 1.0), pw); float up = 0.35 + 0.65 * smoothstep(-0.5, 0.8, vW.y);
+            gl_FragColor = vec4(base * (1.0 + 2.0 * max(0.0, vW.y)) + rim * f * up + fc * fa * (0.12 + f * 0.8), op); }`,
+      });
+      const L = (geo, mat, x = 0, y = 0, z = 0, parent = body) => add(live(new THREE.Mesh(geo, mat)), x, y, z, parent);
+      const furM = shade(), clothM = shade({ hem: 1, side: THREE.DoubleSide, pw: 2.6, rim: '#7a5cf0', k: 1.2 }), trimM = shade({ hem: 1, base: '#cdb8ff', rim: '#ffffff', k: 0.6 });
+      const mantleM = shade({ hem: 1, side: THREE.DoubleSide, pw: 2.6, rim: '#7a5cf0', k: 1.2, open: true }), edgeM = shade({ hem: 1, base: '#cdb8ff', rim: '#ffffff', k: 0.6, open: true });
+      const horn = (pts, rs, seg = 10, sides = 8) => {   // 先の細い管
+        const c = new THREE.CatmullRomCurve3(pts.map(q => V3(...q))), F = c.computeFrenetFrames(seg, false), pos = [], idx = [], n = V3();
+        for (let i = 0; i <= seg; i++) {
+          const k = i / seg, o = c.getPointAt(k), f = k * (rs.length - 1), a = Math.min(rs.length - 2, Math.floor(f)), r = lerp(rs[a], rs[a + 1], f - a);
+          for (let j = 0; j < sides; j++) { const w = j / sides * Math.PI * 2; n.copy(F.normals[i]).multiplyScalar(Math.cos(w)).addScaledVector(F.binormals[i], Math.sin(w)); pos.push(o.x + n.x * r, o.y + n.y * r, o.z + n.z * r); }
+        }
+        for (let i = 0; i < seg; i++) for (let j = 0; j < sides; j++) { const a = i * sides + j, b = i * sides + (j + 1) % sides; idx.push(a, b, a + sides, b, b + sides, a + sides); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+      };
+      const sheet = (N, M, fn) => {   // 格子の面
+        const pos = [], idx = []; for (let j = 0; j <= M; j++) for (let i = 0; i <= N; i++) pos.push(...fn(i / N, j / M));
+        for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const a = j * (N + 1) + i, b = a + N + 1; idx.push(a, b, a + 1, b, b + 1, a + 1); }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+      };
+      const bare = g => { const q = g.index ? g : g; q.deleteAttribute('uv'); return q; };
+      const body = new THREE.Group(); inner.add(body);
+      const sm = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
+      // マント：なで肩から、床へ長く流れる。前はひらいて、すそは切れ切れ
+      const MP = [[3.12, 0.34], [3.03, 0.5], [2.88, 0.8], [2.68, 1.0], [2.3, 0.9], [1.8, 0.82], [1.2, 1.02], [0.6, 1.5], [0.0, 2.25]];
+      const mr = y => { let i = 0; while (i < MP.length - 2 && MP[i + 1][0] > y) i++; const [y0, r0] = MP[i], [y1, r1] = MP[i + 1]; return lerp(r0, r1, clamp((y0 - y) / (y0 - y1), 0, 1)); };
+      const open = v => 0.16 + 0.5 * Math.pow(v, 0.8);   // 前のひらき（上は首もとで閉じ、下ほどひろい）
+      const rag = a => 0.1 + 0.32 * Math.pow(Math.abs(Math.sin(a * 5.5 + Math.sin(a * 3) * 0.8)), 1.6);
+      //   w（0〜1）：両手でマントを左右へひらいた形（root.userData.open。技「星のない夜」）
+      const mantle = (u, v, w = 0) => {
+        const eg = w * Math.pow(Math.abs(u * 2 - 1), 2.5), o = open(v) + w * (0.95 + v * 0.1), a = o + u * (Math.PI * 2 - o * 2), y0 = 3.12 * (1 - v), sh = Math.exp(-(((y0 - 2.8) / 0.2) ** 2)) * Math.pow(Math.abs(Math.sin(a)), 6), y = y0 + rag(a) * v * v * v + sh * 0.1, fold = sm(v, 0.15, 0.9) * 0.085;
+        const r = mr(y0) * (1 + fold * Math.cos(a * 11) + fold * 0.5 * Math.cos(a * 5 + 1) + sh * 0.24) * (1 + eg * (1.15 - v * 0.45)), back = Math.max(0, -Math.cos(a));
+        return [Math.sin(a) * r, y, Math.cos(a) * r * 0.8 - back * v * v * 0.7];
+      };
+      const opened = (g, h) => { g.setAttribute('pO', h.attributes.position); return g; }, lined = (u, v, w) => { const q = mantle(u, v, w), k = 0.94; return [q[0] * k, q[1] - 0.03 * (1 - v), q[2] * k]; };
+      L(opened(sheet(120, 26, (u, v) => mantle(u, v)), sheet(120, 26, (u, v) => mantle(u, v, 1))), mantleM);
+      for (const u of [0, 1]) { const p = []; for (let i = 0; i <= 14; i++) p.push(mantle(u, i / 14)); const q = p.map((_, i) => mantle(u, i / 14, 1)); L(opened(horn(p, [0.012, 0.018, 0.008], 60, 5), horn(q, [0.012, 0.022, 0.008], 60, 5)), edgeM); }
+      // マントの中：からっぽの夜空。奥行きのない窓のように、星が見る向きで動く
+      const nightOf = open => new THREE.ShaderMaterial({
+        side: open ? THREE.BackSide : THREE.FrontSide, defines: open ? { OPEN: 1 } : {}, uniforms: { ...U0, hem: { value: 1 }, op: { value: 1 } },
+        vertexShader: WAVE + `varying vec3 vP; varying vec3 vD; void main(){ vec3 p = at(); vP = position; vec4 mv = modelViewMatrix * vec4(p, 1.0); vD = mv.xyz; gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: `uniform float time, fa, op; uniform vec3 fc; varying vec3 vP; varying vec3 vD;
+          float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+          float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+          float star(vec2 p, float s){ vec2 i = floor(p), f = fract(p) - 0.5; float r = h(i); vec2 o = (vec2(h(i + 3.1), h(i + 7.7)) - 0.5) * 0.7; return step(s, r) * smoothstep(0.16, 0.0, length(f - o)) * (0.6 + 0.4 * sin(time * 2.0 + r * 60.0)); }
+          void main(){ vec2 q = vD.xy / -vD.z; float n = nz(q * 14.0 + time * 0.03) * 0.6 + nz(q * 34.0) * 0.4; float y = clamp(vP.y / 3.0, 0.0, 1.0);
+            vec3 c = mix(vec3(0.045, 0.035, 0.21), vec3(0.006, 0.004, 0.02), smoothstep(0.0, 0.8, y)); c += vec3(0.13, 0.13, 0.52) * pow(n, 3.0) * (1.15 - y);
+            c += vec3(0.9, 0.85, 1.4) * (star(q * 60.0, 0.84) * 2.0 + star(q * 120.0, 0.82) * 0.9);
+            gl_FragColor = vec4(c + fc * fa * 0.25, op); }`,
+      });
+      const nightM = nightOf(false);
+      { const g = opened(sheet(80, 20, (u, v) => lined(u, v, 0)), sheet(80, 20, (u, v) => lined(u, v, 1))), m = L(g, nightOf(true)); m.castShadow = false; m.material.side = THREE.DoubleSide; }   // 裏地も夜空
+      L(sheet(40, 16, (u, v) => { const a = u * Math.PI * 2, y = 3.05 * (1 - v) + 0.12 * v, r = mr(y) * 0.84; return [Math.sin(a) * r, y, Math.cos(a) * r * 0.72]; }), nightM);
+      const lamp = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#ffe2b0', 2), blending: THREE.AdditiveBlending, depthWrite: false })), 0, 2.05, 0.72, body);
+      // 低い立て襟
+      const collar = (u, v) => { const a = 0.62 + u * (Math.PI * 2 - 1.24), pk = Math.exp(-(((Math.abs(a - Math.PI) - 1.75) / 0.42) ** 2)), t = 0.34 + pk * 0.2, r = 0.36 + v * (0.34 + pk * 0.12); return [Math.sin(a) * r, 2.95 + v * t, Math.cos(a) * r * 0.8 - v * 0.12]; };
+      L(sheet(64, 8, collar), clothM);
+      // 頭：あごの細い猫。耳は長く、まっすぐ立つ
+      const head = new THREE.Group(); head.name = 'kingHead'; head.position.set(0, 3.74, 0.24); head.scale.setScalar(1.1); body.add(head);
+      const hg = new THREE.SphereGeometry(1, 36, 26), hp = hg.attributes.position;
+      const HX = 0.72, HY = 0.54, HZ = 0.58, faceX = y => y < 0 ? 1 - 0.26 * Math.pow(-y, 1.6) : 1 - 0.1 * y * y;
+      for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i); hp.setXYZ(i, x * HX * faceX(y), y * HY, z * HZ * (1 - 0.12 * Math.max(0, y)) + (z > 0 ? 0.07 * Math.exp(-((y + 0.35) ** 2) * 9 - x * x * 9) : 0)); }
+      hg.computeVertexNormals(); bare(hg);
+      const hs = [hg];
+      for (const s of [-1, 1]) {
+        const eg = horn([[0, 0, 0], [s * 0.05, 0.3, 0], [s * 0.1, 0.6, -0.02], [s * 0.17, 0.88, -0.05]], [0.3, 0.22, 0.115, 0.003], 12, 10); eg.scale(1, 1, 0.5); eg.rotateZ(-s * 0.2); eg.translate(s * 0.4, 0.28, -0.02); eg.computeVertexNormals(); hs.push(eg);
+      }
+      L(BU.mergeGeometries(hs), furM, 0, 0, 0, head);
+      const wh = []; for (const s of [-1, 1]) for (const [y, dy, l] of [[-0.16, 0.1, 0.62], [-0.23, -0.06, 0.58]]) wh.push(horn([[s * 0.3, y, 0.46], [s * (0.34 + l * 0.55), y + dy * 0.7, 0.36], [s * (0.34 + l), y + dy - 0.06, 0.1]], [0.009, 0.007, 0.001], 10, 4));
+      L(BU.mergeGeometries(wh), trimM, 0, 0, 0, head);
+      // 目：細く切れた、冷たい光
+      const eyeM = glowMat('#efe6ff', 1.75), eyesK = [-1, 1].map(s => {
+        const X = 0.3, Y = 0.02, g = new THREE.Group(); head.add(g); g.position.set(s * X, Y, 0);
+        // 上のふちはまっすぐ、下はふくらむ、つり上がった形。頭の丸みの上に一点ずつ置く
+        const e = sheet(24, 5, (u, v) => {
+          const x = u * 2 - 1, w = Math.pow(Math.max(0, 1 - x * x), 0.7), lx = x * 0.21, ly = 0.03 * w - v * 0.115 * w, c = Math.cos(s * 0.36), n = Math.sin(s * 0.36), px = lx * c - ly * n, py = lx * n + ly * c, hx = (s * X + px) / HX, hy = (Y + py) / HY;
+          return [px, py, HZ * Math.sqrt(Math.max(0, 1 - hx * hx - hy * hy)) + 0.035];
+        }); eyeM.side = THREE.DoubleSide;
+        add(new THREE.Mesh(e, eyeM), 0, 0, 0, g); return g;
+      });
+      const gazeM = new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#8a5aff', 0.55), blending: THREE.AdditiveBlending, depthWrite: false });
+      const gaze = eyesK.map(g => add(new THREE.Sprite(gazeM), 0, 0, 0.6, g));
+      // 背負った月蝕：細い光の輪。右下がいちばん明るく、内がわは紫にけむって、頭の影をうかせる
+      const moonM = new THREE.ShaderMaterial({
+        transparent: true, depthWrite: false, uniforms: { ...U0, op: { value: 1 }, pow_: { value: 1 } },
+        vertexShader: 'varying vec2 vU; void main(){ vU = (uv - 0.5) * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float time, op, pow_, fa; uniform vec3 fc; varying vec2 vU; void main(){ float r = length(vU), a = atan(vU.y, vU.x), R = 0.62;
+          float side = 0.45 + 0.55 * pow(0.5 + 0.5 * cos(a + 0.7), 1.5); float line = smoothstep(0.022 * (0.35 + side), 0.0, abs(r - R)) * side;
+          float ray = 0.75 + 0.25 * sin(a * 9.0 + time * 0.25) * sin(a * 23.0 - time * 0.4); float cor = r > R ? exp(-(r - R) * 11.0) * ray * side : 0.0; cor *= smoothstep(1.0, 0.85, r);
+          float in_ = r < R ? 1.0 : 0.0; vec3 c = vec3(1.0, 0.95, 1.25) * line * 2.6 + vec3(0.52, 0.32, 1.25) * cor * 1.1;
+          vec3 fill = mix(vec3(0.05, 0.02, 0.14), vec3(0.30, 0.17, 0.72), pow(r / R, 2.5)); float al = clamp(in_ * 0.86 + line + cor * 0.8, 0.0, 1.0);
+          gl_FragColor = vec4((c + fill * in_) * pow_ + fc * fa * 0.3 * al, al * op); }`,
+      });
+      const moon = L(new THREE.PlaneGeometry(4.5, 4.5), moonM, 0, 3.72, -0.95); moon.castShadow = false;
+      // 宙にうく両手：細長い指。手首には、ちぎれた鎖の輪
+      const chainM = shade({ base: '#1c1a2a', rim: '#d8d0f4', k: 0.9, pw: 1.7 });
+      const link = new THREE.TorusGeometry(0.075, 0.02, 6, 12).scale(1, 1.45, 1);
+      const hands = [-1, 1].map(s => {
+        const g = new THREE.Group(); body.add(g);
+        const list = [bare(new THREE.SphereGeometry(1, 18, 14).scale(0.25, 0.3, 0.13)), horn([[0, -0.15, 0], [0, -0.42, -0.04], [-s * 0.05, -0.66, -0.12], [-s * 0.16, -0.92, -0.26]], [0.19, 0.15, 0.11, 0.003], 14, 9)];
+        [[-0.17, 0.72, 0.3], [-0.06, 0.84, 0.1], [0.06, 0.8, -0.1], [0.17, 0.66, -0.32]].forEach(([x, l, sp]) => { const q = x * 1.1; list.push(horn([[q, 0.12, 0], [q - sp * 0.28, 0.12 + l * 0.38, -0.03], [q - sp * 0.62, 0.12 + l * 0.72, 0.09], [q - sp * 0.72, 0.12 + l, 0.32]], [0.1, 0.088, 0.066, 0.002], 14, 8)); });
+        list.push(horn([[-s * 0.17, -0.06, 0.02], [-s * 0.4, 0.06, 0.08], [-s * 0.52, 0.3, 0.24]], [0.09, 0.066, 0.002], 10, 7));
+        L(BU.mergeGeometries(list), furM, 0, 0, 0, g);
+        const cuff = add(live(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 24), chainM)), 0, -0.42, -0.04, g); cuff.rotation.x = Math.PI / 2 - 0.1;
+        const ch = new THREE.Group(); ch.position.set(s * 0.2, -0.44, 0); g.add(ch);
+        const ls = []; for (let i = 0; i < 4; i++) ls.push(link.clone().rotateY(i % 2 ? Math.PI / 2 : 0).translate(0, -0.09 - i * 0.155, 0)); add(live(new THREE.Mesh(BU.mergeGeometries(ls), chainM)), 0, 0, 0, ch);
+        return { g, ch, s };
+      });
+      // かかげた手の上の、小さな黒い月
+      const orb = new THREE.Group(); body.add(orb);
+      add(new THREE.Mesh(new THREE.SphereGeometry(0.23, 24, 18), new THREE.MeshBasicMaterial({ color: '#030108' })), 0, 0, 0, orb);
+      const orbR = L(new THREE.PlaneGeometry(0.82, 0.82), moonM, 0, 0, -0.02, orb); orbR.castShadow = false;
+      // ちぎれた鎖が、とぎれた輪になってまわりをめぐる
+      const N = 64, orbit = new THREE.Group(); orbit.position.y = 1.35; orbit.rotation.set(0.12, 0, -0.16); inner.add(orbit);
+      const ring = live(new THREE.InstancedMesh(link, chainM, N)), O = new THREE.Object3D(); ring.frustumCulled = false; orbit.add(ring);
+      for (let i = 0; i < N; i++) { const seg = i >> 4, a = (seg * 0.25 + (i % 16) / 16 * 0.19) * Math.PI * 2; O.position.set(Math.cos(a) * 2.75, Math.sin(i * 0.4) * 0.05, Math.sin(a) * 2.2); O.rotation.set(0, 0, 0); O.up.set(0, 1, 0); O.lookAt(O.position.x - Math.sin(a), O.position.y, O.position.z + Math.cos(a)); O.rotateX(Math.PI / 2); if (i % 2) O.rotateY(Math.PI / 2); O.updateMatrix(); ring.setMatrixAt(i, O.matrix); }
+      // root.userData.fold（1〜0）：うつむいて手をしまった姿から、顔を上げて両手をひらく。lids（0〜1）：目をとじる。halo（0〜1）：背負った月（形態変化の演出）。jaw（0〜1）：技を撃つとき、目と月が強く光って、両手をかかげる
+      Object.assign(root.userData, { fold: 0, lids: 0, halo: 1, jaw: 0, open: 0 });
+      let jw = 0, ow = 0;
+      update = (dt, t, model) => {
+        const U = root.userData, w = 1 - U.fold, b = Math.sin(t * 0.9), sp = sm(w, 0, 0.85);
+        jw += (U.jaw - jw) * (1 - Math.exp(-9 * dt));
+        ow += (U.open - ow) * (1 - Math.exp(-5 * dt)); if (ow < 0.001) ow = 0; U0.spread.value = ow;
+        U0.time.value = t; U0.fc.value.copy(model.flashCol); U0.fa.value = Math.min(1.2, model.flashAmt);
+        body.position.y = b * 0.05 * w;
+        head.rotation.set((1 - sp) * 0.7 - jw * 0.12 + 0.04 + b * 0.02, Math.sin(t * 0.4) * 0.08 * w, Math.sin(t * 0.55) * 0.04 * w);
+        hands.forEach(({ g, ch, s }) => {
+          // 左（画面の右）は黒い月をかかげ、右（画面の左）は下へひらいて、こちらへのばす。技のときは、下の手も上がる
+          const k = Math.sin(t * 0.9 + s * 0.8), up = s > 0;
+          g.position.set(s * (0.7 + (up ? 1.2 : 1.05) * sp + jw * 0.1), 0.7 + ((up ? 1.5 : 1.25) + k * 0.07) * sp + jw * 0.25, 0.75 + sp * (up ? 0.1 : 0.4) + jw * 0.35); g.scale.setScalar(Math.max(0.01, sp) * 1.15);
+          if (up) g.rotation.set(0.5, -0.5, -0.32 + k * 0.05); else g.rotation.set(-0.35 - jw * 0.4, 0.2, 2.55 - jw * 0.7 + k * 0.06);
+          if (ow) {   // マントのふちを持って、左右へひらく
+            g.position.lerp(V3(s * 2.0, 2.45, 0.95), ow);
+            g.rotation.set(lerp(g.rotation.x, 0.35, ow), lerp(g.rotation.y, -s * 0.5, ow), lerp(g.rotation.z, -s * 0.7, ow));
+          }
+          ch.rotation.set(Math.sin(t * 1.4 + s) * 0.15, 0, -g.rotation.z + Math.sin(t * 1.1 + s) * 0.12);
+        });
+        { const g = hands[1].g; orb.position.set(g.position.x + 0.2, g.position.y + 1.02 + Math.sin(t * 1.6) * 0.03, g.position.z + 0.28); orb.scale.setScalar(Math.max(0.01, sm(w, 0.7, 1)) * (1 + jw * 0.35) * (1 - ow * 0.98)); }
+        orbit.rotation.y = t * 0.16; orbit.scale.setScalar(Math.max(0.01, sp));
+        moon.visible = U.halo > 0; moon.scale.setScalar(Math.max(0.01, U.halo * (1 + jw * 0.05))); moonM.uniforms.pow_.value = 1 + jw * 0.6 + b * 0.05; moon.position.y = 3.72;
+        const bl = Math.sin(t * 0.5) > 0.993 ? 0.1 : 1, op = Math.max(0.02, (U.lids ? 1 : bl) * (1 - U.lids)) * (1 + jw * 0.45);
+        eyesK.forEach(e => { e.scale.y = op; e.visible = U.lids < 1; }); gaze.forEach(g => g.scale.set(0.75 + jw * 0.8, 0.3 * op / 1 + jw * 0.25, 1));
+        lamp.scale.setScalar((0.34 + Math.sin(t * 2.1) * 0.04) * Math.max(0.01, sp));
+      };
+      emitFn = (p, pos) => { for (let i = 0; i < 2; i++) { const a = Math.random() * Math.PI * 2; p.emit(V3(pos.x + Math.cos(a) * 2, pos.y + 0.1 + Math.random() * 0.4, pos.z + Math.sin(a) * 1.6), V3(Math.cos(a) * 0.25, 0.35 + Math.random() * 0.5, Math.sin(a) * 0.2), hdr(Math.random() < 0.25 ? '#a98aff' : '#1c1036', 1.4), { life: 1.8, size: 0.24, drag: 0.4 }); } };
+      height = 5.0; radius = 1.9; scale = 0.96; break;
     }
     case 'pudding': {   // 超巨大プリン：ぷるるん
       const pm = tm('#ffe08a'), cm = tm('#8a4a1a'), plate = tm('#ffffff');
@@ -2007,7 +2178,7 @@ function enemyModel(root, inner, mats, key, d, o) {
     update(dt, t) {
       inner.position.y = o.float ? 0.1 + Math.sin(t * 1.8 + this.seed) * o.float : inner.position.y;
       if (o.critter) o.critter.still = this.still;   // 猫の姿の敵：凍結中はまばたき・耳も止める
-      if (o.update) o.update(dt, t);
+      if (o.update) o.update(dt, t, this);
       // 撃破状態：ふらふらする
       inner.rotation.x = -this.brokenAmt * 0.25;
       inner.rotation.z = this.brokenAmt * 0.1 * Math.sin(t * 7);
