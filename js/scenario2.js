@@ -578,7 +578,8 @@ Object.assign(SCENES, {
       ['kuro', '……俺もだ。', { f: 'serious', move: { kuro: [-1.15, 0.9] }, to: 'tama', cam: 'kuro', dur: 6 }],
       ['kuro', '……もう二度と、仲間はなくさない。', { f: 'serious', g: 'nod', to: 'tama' }],
       // タマが樹に取りこまれかける。シロは手をつかみ、魔法を失敗し、すぐに仲間をたよる（c5_05 のクロの「俺がつかむ」を回収）
-      ['n', '……そのとき。樹の心臓が、どくん、と大きく脈打った。', { fx: 'heartBeat', shake: 0.3, cam: 'pull', dur: 6, look: { all: 'core' }, r: { all: 'surprise' } }],
+      // 脈打つ心臓は、一行のうしろから正面に大きく見せる（迫力）。横からの pull は、タマが引かれはじめる次の行から
+      ['n', '……そのとき。樹の心臓が、どくん、と大きく脈打った。', { fx: 'heartBeat', shake: 0.3, cam: 'look:core', dur: 6, look: { all: 'core' }, r: { all: 'surprise' } }],
       ['n', '心臓からあふれた光が、タマの体をつつみこむ。小さな体がふわりと浮いて、心臓のほうへ引きよせられていく。', { fx: 'treePull:tama,in,4.2,0.35', stance: { tama: 'pulled' }, cam: 'pull', dur: 8, look: { all: 'tama' }, r: { tama: 'surprise' } }],
       ['tama', '……あ……。……樹が、よんでる……。', { f: 'surprise', look: { tama: 'core' }, cam: 'call', dur: 6 }],
       ['mike', 'タマ！', { f: 'surprise', look: { all: 'tama' }, cam: 'pull', dur: 4 }],
