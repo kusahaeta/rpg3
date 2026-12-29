@@ -61,3 +61,8 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // Google Play のレビューのお願い（MainActivity の ReviewRequest）
+    implementation 'com.google.android.play:review:2.0.2'
+}

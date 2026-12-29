@@ -74,6 +74,7 @@ node tools/shoot-title.mjs title-4k.png 3 nostart      # 3840×2160（フィー�
 - **コンテンツのレーティング**（IARC のアンケート）：カテゴリは「ゲーム」。暴力は「アニメ・ファンタジーの暴力」（ねこやモンスターの戦い、血は出ない）。性的な内容・ホラー・ギャンブル・薬物・下品な言葉・ユーザーどうしのやりとり・位置情報の共有・デジタル商品の購入はすべて「いいえ」
 - **ターゲット ユーザー**：13 歳以上の年齢層を選ぶのが手軽。13 歳未満を含めると「ファミリー ポリシー」の審査が加わる（広告もデータの収集もないので満たせるはずだが、項目が増える）
 - **データ セーフティ**：「収集・共有するデータはない」。外と通信しない（`fetch`・`XMLHttpRequest`・`WebSocket` も外の URL もなく、WebView はゲームの外へ移らない）。セーブは端末の中（WebView の localStorage）。Android の自動バックアップ（`allowBackup`）でユーザー自身の Google アカウントに残るのは「収集」に入らない
+  - レビューのお願い（Play In-App Review）で入力された評価と感想は、Play ストアが受け取る。アプリには何も渡らず、インターネットの権限も増えない。Google は「申告の答えは開発者が決める」としているので、出す前に一度見なおす（[公式の説明](https://developer.android.com/guide/playcore/in-app-review#data-safety)）
 - **広告 ID**：使わない
 - **金融・健康・ニュース・政府のアプリ**：どれでもない
 
@@ -89,6 +90,7 @@ node tools/shoot-title.mjs title-4k.png 3 nostart      # 3840×2160（フィー�
 
 ## つまずきやすいところ
 
+- **レビューのお願い**：タマが仲間になる会話のあと、一度だけ出す（`js/story.js` の `askReview` → `MainActivity` の `ReviewRequest`）。出すかどうかは Play ストアが決め、手元で入れた APK では出ない。画面を確かめるときは「内部テスト」に上げ、Play ストアから入れる（まだレビューを書いていないアカウントで）
 - **向ける API**：2026-08-31 から、新しいアプリと更新は API 36（Android 16）向けでないと出せない。毎年 8 月末に 1 つ上がるので、そのたびに `app/build.gradle` の `compileSdk`・`targetSdk` を上げる
 - **戻るキー**：API 36 向けにすると、Android 16 では `onBackPressed` が呼ばれない。`MainActivity` で `OnBackInvokedCallback` も登録して、どちらでも裏に回るだけにしてある
 - **タブレット**：Android 16 は大きい画面でアプリの向きの指定を無視するが、ゲーム（`android:appCategory="game"`）は対象外。これで横画面のまま遊べる
