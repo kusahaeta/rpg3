@@ -581,15 +581,16 @@ const SCENES = {
       cast: { tama: { at: [0, 6], y: 5.6, stance: 'sleep', f: 'sleepy', face: [0, 0] } },
       points: { top: [0, 5, 6], far: [-6, 9, 36], hill: [-24, 3, 18] },
       // 綿毛のてっぺんを見上げる／飛んでいく綿毛を追う
-      shots: { up: { pos: [3.4, 1.6, 0.6], look: [0, 5.2, 6] }, lift: { pos: [4.5, 2, -1.5], look: [0, 8.2, 6] }, fly: { pos: [3, 1.8, 1], look: [-2.5, 8, 16] } } },
+      // mikeUp・shiroUp：綿毛の下へ歩みよる子を、着く先の前で迎える（自動の寄りは歩きだす前の顔の前に置かれ、歩いてきた子がカメラにぶつかる）
+      shots: { up: { pos: [3.4, 1.6, 0.6], look: [0, 5.2, 6] }, mikeUp: { pos: [1.1, 0.9, 5.3], look: [0.05, 0.66, 2.6] }, shiroUp: { pos: [2.5, 0.9, 5.3], look: [1.3, 0.66, 2.6] }, lift: { pos: [4.5, 2, -1.5], look: [0, 8.2, 6] }, fly: { pos: [3, 1.8, 1], look: [-2.5, 8, 16] } } },
     lines: [
       ['n', 'たんぽぽの原のまん中に、見上げるほど大きなたんぽぽが一本、すっくと立っていた。', { cam: 'up', dur: 6, look: { all: 'top' } }],
       ['n', '……そのまんまるい綿毛のてっぺんで、小さな猫が、丸くなって眠っていた。', { cam: 'up', dur: 7, look: { all: 'tama' } }],
-      ['mike', '……ほんとに寝てる。しかも、あんな高いところで！', { f: 'surprise', g: 'lookUp', move: { mike: [0, 2.6] }, speed: 1.6 }],
+      ['mike', '……ほんとに寝てる。しかも、あんな高いところで！', { f: 'surprise', g: 'lookUp', move: { mike: [0, 2.6] }, speed: 1.6, cam: 'mikeUp' }],
       ['kuro', '……頭に、芽が生えている。', { f: 'surprise', look: { kuro: 'tama' } }],
       ['mike', 'ほんとだ！　かわいい！', { f: 'joy', g: 'hop' }],
       ['tama', '……すぴー……。', { f: 'sleepy', fx: 'zzz:tama', cam: 'up', dur: 4 }],
-      ['shiro', 'ちょっと、起きなさい！　そんなところで寝てたら、落っこちるわよ！', { f: 'worry', g: 'offer', to: 'tama', move: { shiro: [1.4, 2.6] } }],
+      ['shiro', 'ちょっと、起きなさい！　そんなところで寝てたら、落っこちるわよ！', { f: 'worry', g: 'offer', to: 'tama', move: { shiro: [1.4, 2.6] }, cam: 'shiroUp' }],
       ['tama', '……すぴー……。', { f: 'sleepy', fx: 'zzz:tama', cam: 'up', dur: 4 }],
       ['shiro', 'もう！　……すうっ……。', { f: 'pout', g: 'handChest', to: 'tama' }],
       ['shiro', 'おーきーなーさーいーーっ！！', { f: 'angry', g: 'raise', to: 'tama', shake: 0.25, cam: 'wide', r: { mike: ['surprise', 'recoil'], kuro: 'surprise' } }],
@@ -614,11 +615,12 @@ const SCENES = {
       cast: { tama: { at: [0, 4], y: 1.15, stance: 'sleep', f: 'sleepy', face: [0, 0] } },
       points: { flower: [0, 1.4, 4], trail: [-2.5, 0, 9], north: [-9, 2, 30] },
       // 花のベッドをのぞきこむ／trail：花の奥へ続く、ねぼけ歩きの足あと（fx: 'trail' で見える）を高いところから
-      shots: { bed: { pos: [3.2, 3.6, -1], look: [0, 1.2, 4] }, trail: { pos: [-0.3, 4.2, 2.4], look: [-2, 0, 10.5] } } },
+      // mikeUp・shiroUp：花へ駆けよる子を、着く先のななめ前で迎える
+      shots: { bed: { pos: [3.2, 3.6, -1], look: [0, 1.2, 4] }, mikeUp: { pos: [1.7, 0.95, 4], look: [0.4, 0.68, 1.8] }, shiroUp: { pos: [2.6, 0.95, 4.3], look: [1.1, 0.68, 1.9] }, trail: { pos: [-0.3, 4.2, 2.4], look: [-2, 0, 10.5] } } },
     lines: [
       ['n', '谷の花畑。人の背たけほどもある大きな花のまん中で、あの子猫が、すやすやと眠っていた。', { cam: 'bed', dur: 7, look: { all: 'tama' } }],
-      ['mike', 'いたーっ！　……お花のベッドで寝てる！', { f: 'joy', g: 'point', move: { mike: [0, 1.8] }, speed: 1.8 }],
-      ['shiro', '綿毛ごと、花の上に落ちたのね。……ふう、ケガはないみたい。', { f: 'worry', g: 'handChest', move: { shiro: [1.2, 1.9] } }],
+      ['mike', 'いたーっ！　……お花のベッドで寝てる！', { f: 'joy', g: 'point', move: { mike: [0, 1.8] }, speed: 1.8, cam: 'mikeUp' }],
+      ['shiro', '綿毛ごと、花の上に落ちたのね。……ふう、ケガはないみたい。', { f: 'worry', g: 'handChest', to: 'tama', move: { shiro: [1.2, 1.9] }, cam: 'shiroUp' }],
       ['tama', '……すぴー……。', { f: 'sleepy', fx: 'zzz:tama', cam: 'bed', dur: 4 }],
       ['kuro', '……待て。この花……どこかで聞いた気がする。', { f: 'serious', g: 'think', look: { kuro: 'flower' } }],
       ['n', 'そのとき、大きな花が、ふくらむように息を吸いこみ——', { cam: 'bed', dur: 4, r: { mike: 'surprise', shiro: 'surprise', kuro: 'surprise' } }],
@@ -1008,10 +1010,12 @@ const SCENES = {
   c2_04a: { title: 'ニャハハ王国関所', extra: ['gonji'], bgm: 'village',
     stage: { zone: 'sekisho', at: [0, 27], face: 0,
       cast: { gonji: { at: [0.4, 4.6], hidden: true, face: 'mike' } },
-      points: { gate: [0, 3, 13], pads: [-15, 0.5, 10] } },
+      points: { gate: [0, 3, 13], pads: [-15, 0.5, 10] },
+      // 門へ歩みよるミケを、着く先の前で迎える
+      shots: { mikeUp: { pos: [1.1, 0.9, 4.5], look: [0.05, 0.66, 1.8] } } },
     lines: [
       ['n', 'ごろごろ切り通しを抜けると、古い石の砦が、道をまるごとふさいでいた。……ニャハハ王国への関所だ。', { cam: 'look:gate', dur: 7, look: { all: 'gate' } }],
-      ['mike', 'ここを抜ければ、ニャハハ王国だね！　……あれ？　門が閉まってる。', { f: 'surprise', g: 'tilt', move: { mike: [0, 1.8] } }],
+      ['mike', 'ここを抜ければ、ニャハハ王国だね！　……あれ？　門が閉まってる。', { f: 'surprise', g: 'tilt', move: { mike: [0, 1.8] }, cam: 'mikeUp' }],
       ['kuro', '……だれもいないな。', { f: 'serious', g: 'armsCrossed' }],
       ['gonji', '待たれい、待たれーい！　……あいたたた。', { enter: 'gonji', move: { gonji: [0.4, 3.4] }, speed: 0.8, r: { all: 'surprise' }, look: { all: 'gonji' } }],
       ['gonji', 'ここは「ニャハハ王国関所」。……わしは、関所番のゴンじゃ。みんなは、ゴン爺と呼ぶ。', { f: 'serious', g: 'nod' }],
