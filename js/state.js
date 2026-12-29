@@ -124,10 +124,11 @@ const Save = {
       d.ver = 12;
     }
     // ver 13：第二章の宿場の前に、風車の「おりられない猫」（c2_01c〜c2_01e）の 3 段階が入った。
-    //   宿場へ向かう途中（段階 2）で、まだ風車より南にいるセーブは、そのまま風車へ寄る。先へ進んでいれば、終わったことにする
+    //   宿場へ向かう途中（段階 2）のセーブは、風車へ寄る（村や森へ引き返していても）。もう風車の北か宿場にいるか、先の段階なら、終わったことにする
     if (ver < 13) {
       const s = d.story, r = d.fieldResume;
-      if (s && s.ch === 1 && s.step >= 2 && !(s.step === 2 && r && (r.zone === 'road1' || (r.zone === 'road1_hill' && r.z > -10)))) s.step += 3;
+      const past = r && (r.zone === 'road_rest' || (r.zone === 'road1_hill' && r.z <= -10));
+      if (s && s.ch === 1 && (s.step > 2 || (s.step === 2 && past))) s.step += 3;
       d.ver = 13;
     }
   },
