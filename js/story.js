@@ -273,13 +273,14 @@ function DialogueScreen(id, done, replay) {
     if (dir && dir.meter != null) setMeter(dir.meter);
     // lock：演出（流れ星が落ちるなど）を見せるあいだ、クリックやキーで先へ進めない。解けたら、オートの続きを
     //   止めているあいだは ▼ を出さない（押しても進まないことが分かるように）
+    //   tune（登場人物の演奏）の行も、曲が終わるまで同じように止める（BGM を切っていて鳴らないときは止めない）
     //   秒は舞台の時計で数える（重い端末では演出がゆっくり進むので、ふつうの時計で数えると、見せたい所の前にとけてしまう）。舞台がなければ、ふつうの時計で
-    clearTimeout(lockTimer); locked = !!(dir && dir.lock); box.classList.toggle('wait', locked);
+    clearTimeout(lockTimer); locked = !!(dir && (dir.lock || dir.tune)); box.classList.toggle('wait', locked);
     if (locked) {
       const unlock = () => { locked = false; box.classList.remove('wait'); if (!typing) scheduleAuto(); };
-      const V = v && typeof v.clock === 'number' ? v : null, c0 = V && V.clock;
-      const tick = () => { if (finished) return; if (V.clock - c0 >= dir.lock) unlock(); else lockTimer = setTimeout(tick, 100); };
-      lockTimer = V ? setTimeout(tick, 100) : setTimeout(unlock, dir.lock * 1000);
+      const V = v && typeof v.clock === 'number' ? v : null, clock = () => V ? V.clock : performance.now() / 1000, c0 = clock();
+      const tick = () => { if (finished) return; if (clock() - c0 >= (dir.lock || 0) && !(dir.tune && Music.tuning())) unlock(); else lockTimer = setTimeout(tick, 100); };
+      lockTimer = setTimeout(tick, 100);
     }
     if (v) { if (v.line) v.line(speaker, text, dir || {}); else speaker === 'n' ? v.wide() : v.focus(speaker); }
     else portrait.innerHTML = speaker === 'n' || speaker.startsWith('e:') ? '' : avatarSVG(speaker);

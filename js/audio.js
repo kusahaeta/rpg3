@@ -705,8 +705,11 @@ const Music = {
     const bg = this.out;
     if (bg) { const g = bg.gain, now = ctx.currentTime; g.cancelScheduledValues(now); g.setValueAtTime(g.value, now); g.linearRampToValueAtTime(full * 0.12, t0); g.setValueAtTime(full * 0.12, end + 0.4); g.linearRampToValueAtTime(full, end + 2); }
     const timer = setTimeout(() => this.stopOnce(), (end - ctx.currentTime + 3) * 1000);
-    this.tune = { p, out, bg, timer };
+    // until：弾き終わる時刻（ふつうの時計。0.3 秒は最後の音の余韻）。音の時計は、電話などで音が止められると進まないので使わない
+    this.tune = { p, out, bg, timer, until: performance.now() + (end - ctx.currentTime + 0.3) * 1000 };
   },
+  // once の曲を、まだ弾いているか（会話の行は、弾き終わるまで先へ進めない）。BGM を切っていて鳴らないときは false
+  tuning() { return !!this.tune && performance.now() < this.tune.until; },
   stopOnce() {
     const o = this.tune, ctx = Sfx.ctx; if (!o) return;
     this.tune = null; clearTimeout(o.timer);

@@ -62,14 +62,18 @@ Object.assign(POSES, {
   wave2:       { armRx: -2.4, armRz: -0.35, elbowR: -1.1 },
   laugh:       { lean: -0.12, headX: -0.18, armRx: -0.6, armRz: 0.5, elbowR: -1.6, armLz: 0.3, elbowL: -0.5 },
   pout:        { armRx: -0.5, armRz: 0.6, elbowR: -1.9, armLx: -0.45, armLz: -0.62, elbowL: -1.9, headY: -0.35, headX: -0.1 },
-  // 横笛を吹く（ハチ）：笛は口もとから右へ（小物 flutePlay）。両手を口の右下へ寄せて、笛にそえる
+  // 横笛を吹く（ハチ）：笛は口もとから右へ（小物 flutePlay）。両手は holdFlute が笛へ合わせる（ここの腕は、そこへ移るとちゅうの形）
   flute:       { armLx: -2.0, armLz: -0.75, elbowL: -1.0, armRx: -1.75, armRz: -0.15, elbowR: -0.7, headX: 0.04, headY: -0.12, lean: -0.03 },
   // 腰の締太鼓をたたく（ブチ）：右・左のばちを交互に振りあげて（drumUpR・drumUpL）、打つ（drumR・drumL）。目は太鼓へ
-  drumUpR:     { armRx: -1.75, armRz: 0.2, elbowR: -1.25, armLx: -0.75, armLz: -0.25, elbowL: -0.5, headX: 0.2 },
+  //   これより高く振りあげると、手とばちが大きな頭にめりこんで、ばちが片方消えて見える
+  drumUpR:     { armRx: -1.45, armRz: 0.5, elbowR: -1.0, armLx: -0.75, armLz: -0.25, elbowL: -0.5, headX: 0.2 },
   drumR:       { armRx: -0.8, armRz: 0.3, elbowR: -0.45, armLx: -0.75, armLz: -0.25, elbowL: -0.5, headX: 0.24, lean: 0.03 },
-  drumUpL:     { armLx: -1.75, armLz: -0.2, elbowL: -1.25, armRx: -0.75, armRz: 0.25, elbowR: -0.5, headX: 0.2 },
+  drumUpL:     { armLx: -1.45, armLz: -0.5, elbowL: -1.0, armRx: -0.75, armRz: 0.25, elbowR: -0.5, headX: 0.2 },
   drumL:       { armLx: -0.8, armLz: -0.3, elbowL: -0.45, armRx: -0.75, armRz: 0.25, elbowR: -0.5, headX: 0.24, lean: 0.03 },
 });
+// 横笛（ハチ）の置き方：mouth 歌口・dir 房のほうの向き（どちらも頭の座標）、stretch 腕をのばす上限、
+//   handR・handL [歌口から房のほうへの距離, そこから手のまん中までのずれ x, y, z]
+const FLUTE = { mouth: [0, 0.11, 0.29], dir: [-0.85, -0.4, -0.3], stretch: 1.6, handR: [0.22, 0, -0.035, -0.03], handL: [0.08, 0.02, -0.04, -0.02] };
 // 身振り：[姿勢の名前または部分的な姿勢, 保つ秒数, { hop: 跳ねる高さ }]
 const GESTURES = {
   talk: [['talk', 1.0]], talk2: [['talk2', 1.0]], explain: [['explain', 1.3]], point: [['point', 1.7]],
@@ -239,6 +243,7 @@ class Actor {
     // rig：ほかのしくみ（空中ブランコなど）が、体の置き場所・かたむき・姿勢を決める
     if (this.rig) this.rig(P, dt);
     m.update(dt, t);
+    if (this.flute) this.holdFlute(dt);
     if (this.holo) this.updateHolo(dt, t);
   }
   // 敵：こちらを向いて身構える。roar で吠え、defeat で光の粒になって消える
@@ -280,9 +285,33 @@ class Actor {
     this.holoParts[0].material.opacity = 0.5 * this.alpha; this.holoParts[1].material.opacity = 0.12 * this.alpha;
     this.holoBase.visible = this.alpha > 0.02;
   }
+  // 横笛を吹くあいだ、両手で笛を持つ：姿勢で決めた腕を、笛の上の持つ所へ向けなおす（笛は頭につけてあるので、頭が動いても手が離れない）。
+  //   二頭身の短い腕は口もとまで届かないので、足りないぶんは腕を少しのばし（FLUTE.stretch まで）、残りは肩を前へ出す
+  holdFlute(dt) {
+    const F = this.flute, m = this.m, hp = m.headPivot, w = F.w = Math.min(1, F.w + dt / 0.25);
+    hp.updateMatrix();
+    for (const arm of [m.armR, m.armL]) {
+      const [s, ox, oy, oz] = arm.side < 0 ? FLUTE.handR : FLUTE.handL, pv = arm.pv;
+      if (!arm.home) arm.home = pv.position.clone();
+      // 持つ所（腰の座標）：歌口から房のほうへ s、そこから手のひらの厚みぶん ずらす
+      const T = V3(...FLUTE.mouth).addScaledVector(F.u, s).applyMatrix4(hp.matrix).add(V3(ox, oy, oz));
+      const d = T.clone().sub(arm.home), len = d.length(), k = clamp(len / 0.17, 1, FLUTE.stretch), c = Math.min(len, 0.17 * k), n = d.normalize();
+      // 腕の長さ c になるだけ、ひじを曲げる（上腕 0.1・ひじから手 0.07）
+      const e = -Math.acos(clamp((c * c / (k * k) - 0.0149) / 0.014, -1, 1)), hand = V3(0, -0.1 - 0.07 * Math.cos(e), -0.07 * Math.sin(e)).normalize();
+      pv.quaternion.slerp(new THREE.Quaternion().setFromUnitVectors(hand, n), w);
+      arm.el.rotation.x = lerp(arm.el.rotation.x, e, w);
+      pv.scale.y = lerp(1, k, w); arm.paw.scale.y = 0.95 / pv.scale.y;   // のばすのは腕だけ。手は丸いまま
+      pv.position.copy(arm.home).addScaledVector(n, (len - c) * w);
+    }
+  }
+  dropFlute() {
+    this.flute = null;
+    for (const arm of [this.m.armR, this.m.armL]) if (arm.home) { arm.pv.position.copy(arm.home); arm.pv.scale.y = 1; arm.paw.scale.y = 0.95; }
+  }
   // 手に小物を持たせる（左手）。null で消す
   hold(item) {
     if (this.item) { this.item.removeFromParent(); this.item = null; }
+    if (this.flute) this.dropFlute();
     if (this.extraItems) { this.extraItems.forEach(o => o.removeFromParent()); this.extraItems = null; }
     // 片手に二つは持てない：左手にもとから持っている物（タマのまくら）は、小物を持つあいだかくす
     if (this.m.armL) this.m.armL.grip.children.forEach(c => {
@@ -344,12 +373,12 @@ class Actor {
       const knot = new THREE.Mesh(new THREE.SphereGeometry(0.02, 8, 6), toon('#e0a040')); knot.position.y = -L / 2 - 0.012; fl.add(knot);
       const tas = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.09, 8), toon('#e0a040')); tas.position.set(0, -L / 2 - 0.06, 0); tas.rotation.x = Math.PI; fl.add(tas);
       if (item === 'flutePlay') {
-        // 吹くとき：口もと（顔の正面の下のほう）に歌口をあて、笛はハチの右（-x）へ、少し前・下へ（房が先）。頭といっしょに動く。
-        //   二頭身の短い腕は口もとまで届かないので、両手はあごの下にそえる（姿勢 flute）
-        fl.rotation.set(0, 0.25, -(Math.PI / 2 - 0.16));
-        const u = V3(0, -1, 0).applyEuler(fl.rotation);   // 房のほう
-        fl.position.set(0, 0.11, 0.29).addScaledVector(u, L / 2 - 0.05);
-        this.m.headPivot.add(fl); this.item = fl; return;
+        // 吹くとき：口もと（顔の正面の下のほう）に歌口をあて、笛はハチの右（-x）・下へ（房が先）。頭といっしょに動く。
+        //   両手は、毎コマ holdFlute が笛の上へ合わせる
+        const u = V3(...FLUTE.dir).normalize();   // 房のほう
+        fl.quaternion.setFromUnitVectors(V3(0, -1, 0), u);
+        fl.position.set(...FLUTE.mouth).addScaledVector(u, L / 2 - 0.05);
+        this.m.headPivot.add(fl); this.item = fl; this.flute = { u, w: 0 }; return;
       }
       g.add(fl);
     } else if (item === 'drum') {   // ブチの締太鼓：腰の前に下げた小さな太鼓（赤い胴に生成りの皮、皮を締める紐）。両手に、ばち。
@@ -364,9 +393,9 @@ class Actor {
       const belt = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.012, 6, 24), cord); belt.rotation.x = Math.PI / 2; belt.position.set(0, 0.03, 0); this.m.hips.add(belt);
       D.position.set(0, -0.02, 0.26); D.rotation.x = 0.55; this.m.hips.add(D);
       this.item = D; this.extraItems = [belt];
-      for (const arm of [this.m.armR, this.m.armL]) {   // ばち：先を手の先へ
+      for (const arm of [this.m.armR, this.m.armL]) {   // ばち：先を手の先へ。会話のあいだ、右手の grip は武器ごとかくれている（showWeapon）ので、腕（el）のほうにつける
         const st = new THREE.Group(), bc = new THREE.Mesh(new THREE.CylinderGeometry(0.01, 0.013, 0.22, 8), toon('#a8784a')); bc.position.y = 0.09; st.add(bc);
-        st.position.y = -0.03; st.rotation.x = Math.PI; arm.grip.add(st); this.extraItems.push(st);
+        st.position.y = arm.grip.position.y - 0.03; st.rotation.x = Math.PI; arm.el.add(st); this.extraItems.push(st);
       }
       return;
     }

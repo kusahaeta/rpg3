@@ -7,7 +7,7 @@
 //  { give: 'キャラ' } 仲間になる ／ { flag: '名前', say: '知らせ' } 物語のフラグ ／ { bond: [a, b, 点] } 友情
 //  演出（js/stage.js）：f 表情 / g 身振り / to 相手 / r 周りの反応 / look 視線 / face 体の向き / stance 立ち方 /
 //    move 歩く / put その場へ移す（画の切りかえで道のりを飛ばす） / hold 小物 / enter 登場 / exit 退場 / defeat 撃破 / fx 効果 / cam カメラ / later [秒, 演出] / bgm 曲
-//    tune 一度だけ流す曲（登場人物の演奏。js/audio.js の TRACKS。流すあいだ BGM は小さくなる）
+//    tune 一度だけ流す曲（登場人物の演奏。js/audio.js の TRACKS。流すあいだ BGM は小さくなる）。弾き終わるまで、押しても先へ進めない
 //    lock 秒 … そのあいだ、押しても先へ進めない（演出を見せきる。▼ も出さない）
 //    ud { 敵: { 状態 } } 敵の模型へ渡す状態（リスの mood・push・bow など。stage の cast にも書ける。calm: true の敵は、しゃべっても光らない）
 //  stage：どの区画のどこで演じるか（zone / at / face。at は地形マップの区画ならマス座標）。
