@@ -113,7 +113,13 @@ Object.assign(EN, {
   '↓ ひょうたん池・ぽかぽか村': '↓ Gourd Pond & Cozyville',
   '「北　街道の宿場（丘の上の風車をこえて）／南　ひょうたん池・ぽかぽか村」': '"North: Roadside Inn Town (past the windmill on the hill) / South: Gourd Pond & Cozyville"',
   '丘のてっぺん': 'Hilltop',
+  '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。……風車は、止まっている。': 'A bench at the top of the hill. Take the north road down and you\'ll reach the Roadside Inn Town. ...Looking back, Gourd Pond is sparkling. ...The windmill isn\'t moving.',
   '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。風車が、ぎいぎいと回っている。': 'A bench at the top of the hill. Head down the north road and you\'ll reach the Roadside Inn Town. ...Looking back, Gourd Pond is sparkling. The windmill creaks as it turns.',
+  'ゆうべから、いちばんうれしかったのはな。あんたが、顔を上げてくれたことだよ。': 'You know what made me happiest, after that whole long night? That you looked up.',
+  '宿場は、北へ丘をくだった先だ。茶屋のだんごは、うちの粉だぞ。': 'The inn town\'s down the north side of the hill. The dumplings at the teahouse are made with my flour, you know.',
+  '粉をとどけに行ってるあいだに、畑で大さわぎがあったって？　……けががなくて、なによりだ。': 'There was a big commotion in the fields while I was off delivering flour? ...Well, as long as nobody got hurt.',
+  '黒い猫に言っといてくれ。綱の係は、いつでもあけてあるってな。': 'Tell that black cat for me: the rope job\'s always open.',
+  '近ごろは、通る猫がみんな、上を向いて歩いとる。手をふってくれるのもいるんだ。……上りがいがあるよ。': 'These days, every cat who passes walks with their head up. Some even wave. ...Makes the climb worth it.',
   // ── field-zones.js FIELD_ZONES.road_rest
   '街道の宿場': 'Roadside Inn Town',
   '街道の宿場・見晴らしの高台': 'Roadside Inn Town: Lookout',

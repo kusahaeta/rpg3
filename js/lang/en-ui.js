@@ -77,13 +77,12 @@ Object.assign(EN, {
   '「にゃんこオールスターズ」が使える！<span class="pc-only">（C キー）</span>': '"Nyanko All-Stars" is ready!<span class="pc-only"> (C key)</span>',
   '弱点が変わった': 'Weakness changed',
   '強化が消された': 'Buffs removed',
-  '強化 −1': 'Buff −1',
   '{0}が力を解放した！': '{0} unleashed their power!',
   '弱点ゲージ回復': 'Toughness restored',
-  '凍結中': 'Frozen',
   '猫じゃらしに夢中……': 'Hooked on the cat teaser...',
   '「ま、まて……もう少しだけ……」': '"W-wait... just a little longer..."',
   '「……すや……」': '"...zzz..."',
+  '強化 −1': 'Buff −1',
   '思い出が薄れる…': 'Memories fading...',
   '必殺技ゲージ減少': 'Ult gauge drained',
   '疑心…': 'Doubt...',
@@ -125,9 +124,9 @@ Object.assign(EN, {
   '{0}にふれる（今にもどす）': 'Touch the {0} (back to the present)',
   '{0}にふれる（昔の姿を見る）': 'Touch the {0} (see the past)',
   '昔の猫と話す': 'Talk to the ancient cat',
-  '{0}（{1}）': '{0} ({1})',
   '{0}の光の鏡の向きを変える（{0}の鏡はみんな回る）': 'Turn the {0} light mirror (all {0} mirrors turn)',
   '光の水晶': 'Light Crystal',
+  '{0}（{1}）': '{0} ({1})',
   '{0}を押す': 'Press the {0}',
   '{0}（{1}）にふれる': 'Touch the {0} ({1})',
   '{0}に触れる': 'Touch the {0}',
@@ -343,6 +342,7 @@ Object.assign(EN, {
   '安全なところ：{0}': 'Safe zone: {0}',
   '安全なところを離れた': 'Left the safe zone',
   // ── field.js FieldScreen
+  '探索には WebGL（3D表示）が必要です。': 'Exploring needs WebGL (3D graphics).',
   '♥ {0}と{1}の友情が Lv.{2} に！ {3}': '♥ {0} and {1} reached Bond Lv.{2}! {3}',
   '左側をなぞって移動。敵に先に「攻撃」を当てると「先制攻撃」！ 「調べる」で話す・調べる': 'Swipe the left side to move. Hit an enemy with "Attack" first for a "First Strike"! Use "Check" to talk and look around',
   'WASDで移動。敵に先にクリックで攻撃すると「先制攻撃」！ Fで話す・調べる': 'WASD to move. Click an enemy to attack first for a "First Strike"! Press F to talk and look around',
@@ -357,8 +357,10 @@ Object.assign(EN, {
   '　宝箱 {0}': '　Chests: {0}',
   // ── main.js floaties
   'スマホを横にしてね': 'Please turn your phone sideways',
-  '探索には WebGL（3D表示）が必要です。': 'Exploring needs WebGL (3D graphics).',
   'このゲームは横画面で遊べます': 'This game is played in landscape',
+  // ── mill.js MillCaller
+  '……お〜〜い……（どこからか、声がする）': '...Heeey... (A voice, from somewhere)',
+  '……お〜〜い……。……ここだよ〜〜……': '...Heeey... ...Up heeere...',
   // ── screens.js TitleScreen
   'にゃんこ|ファンタジー': 'Nyanko|Fantasy',
   '〜 流れ星のおちた丘から 〜': '~ From the Hill Where the Star Fell ~',
@@ -541,4 +543,6 @@ Object.assign(EN, {
   'ひそ…': 'psst...',
   // ── gfx/monsters.js buildEnemy
   '総長': 'BOSS',
+  // ── ソースに見当たらない文（直したか、消したもの）
+  '凍結中': 'Frozen',
 });

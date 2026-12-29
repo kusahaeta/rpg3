@@ -340,8 +340,9 @@ Object.assign(EN, {
   'ひとりぼっちの世界': 'A World All Alone',
   // ── data.js ENEMY_MOVES.eclipseCharge
   '空から、光が消えていく…': 'Light is draining from the sky...',
-  // ── data.js ENEMY_MOVES.eclipse
+  // ── data.js ENEMY_MOVES.starless
   '星のない夜': 'Starless Night',
+  // ── data.js ENEMY_MOVES.eclipse
   '孤独の月蝕': 'Eclipse of Solitude',
   // ── data.js ENEMY_MOVES.purin
   'ぷるるんボディ': 'Jiggly Body',
@@ -691,6 +692,9 @@ Object.assign(EN, {
   // ── npcs.js NPCS.buchi
   'ブチ': 'Patches',
   '旅芸人（太鼓）': 'Traveling Performer (Drum)',
+  // ── npcs.js NPCS.konahiki
+  '粉ひき猫': 'Miller Cat',
+  '風車の丘の粉ひき': 'Miller of Windmill Hill',
   // ── npcs.js NPCS.gonji
   'ゴン爺': 'Old Gon',
   'ニャハハ王国関所の関所番': 'Keeper of the Nyahaha Checkpoint',

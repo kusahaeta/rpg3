@@ -88,6 +88,8 @@
 | 茶屋のおやじ | Teahouse Owner |
 | 釣り好きのトラ | Tiger the Angler |
 | 旅芸人ハチ（笛）／ブチ（太鼓） | Hachi (flute) / Patches (drum), the traveling performers |
+| 粉ひき猫 | Miller Cat |
+| おりられない猫 | The Cat Who Couldn't Get Down |
 | ゴン爺（関所番） | Old Gon (checkpoint keeper) |
 | ピエロ／泣き虫ピエロ | the Clown / Crybaby Clown |
 | むすっと幕 | the Grumpy Curtain |
