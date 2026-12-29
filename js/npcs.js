@@ -50,6 +50,8 @@ const NPCS = {
     look: { fur: '#34323c', pattern: 'tuxedo', eye: '#e8c040', muzzle: '#ffffff', paws: '#ffffff', scarf: '#e0a040', cap: '#6a4a8a', accent: '#e0a040' } },
   buchi:     { name: 'ブチ', title: '旅芸人（太鼓）', color: '#ff6a3c', face: 'pout', faceAfter: ['scene:c2_01b', 'smile'],
     look: { fur: '#ffffff', pattern: 'spots', patches: ['#b8783a', '#3a2a24'], eye: '#6ab8a8', muzzle: '#ffffff', kerchief: '#5ab8a8', accent: '#5ab8a8' } },
+  konahiki:  { name: '粉ひき猫', title: '風車の丘の粉ひき', color: '#ffd23c', face: 'worry', faceAfter: ['scene:c2_01e', 'gentle'], scale: 1.04,
+    look: { fur: '#9c9aa8', pattern: 'tabby', patches: ['#77758a'], eye: '#c89a3a', muzzle: '#ffffff', paws: '#ffffff', kerchief: '#fff4d8', apron: '#f4e4bc', accent: '#e0b050' } },
   gonji:     { name: 'ゴン爺', title: 'ニャハハ王国関所の関所番', color: '#e2dccf', face: 'serious', faceAfter: ['clear:2-4', 'smile'], scale: 1.05,
     look: { fur: '#a89070', pattern: 'tabby', patches: ['#6a5238'], eye: '#c8a040', muzzle: '#e8dcc8', paws: '#e8dcc8', beard: '#f4ece0', cap: '#8a8a96', capType: 'helmet', vest: '#6a5a8a', scar: true, accent: '#ffd27a' }, gear: { weapon: 'fork' } },
   // ---------------- ニャハハ王国 ----------------

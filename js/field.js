@@ -511,6 +511,7 @@ class FieldView extends BaseView {
       App.mount(v.root);
       Game.activeField = v;
       WarpTutorial.make(v);
+      MillCaller.make(v);
       v.root.querySelector('.fd-wipe').classList.add('on');
       requestAnimationFrame(() => requestAnimationFrame(() => v.root.querySelector('.fd-wipe').classList.remove('on')));
       v.showZoneTitle();
@@ -3340,6 +3341,7 @@ class FieldView extends BaseView {
     this.updateGuards(d, t); this.updateRollers(d, t);
     if (this.followers && !this.flight) this.updateFollowers(d, t);
     this.updateEnemies(d, t);
+    if (this.millCaller) this.millCaller.update(d, t);   // 風車の屋根の粉ひき猫（js/mill.js）
     const p = this.player;
     p.m.update(d, t);
     // 住人は近づくとこちらを向く
@@ -3503,6 +3505,7 @@ function FieldScreen(zoneId) {
   Game.activeField = v;
   if (v.timeObj) v.checkTimeTrap(v.timeObj);
   WarpTutorial.make(v);
+  MillCaller.make(v);
   // 戦闘の外で深まった友情（会話・宿・物語）の知らせ。戦闘で深まったぶんは、戦闘の結果に出る
   const news = (Save.data.bondNews || []).splice(0); if (news.length) Save.save();
   news.forEach((n, i) => setTimeout(() => { const [a, b] = n.k.split('|'); v.toast(Tx('♥ {0}と{1}の友情が Lv.{2} に！ {3}', CHARS[a].name, CHARS[b].name, n.lv, BOND_INFO[n.lv - 1])); }, 1600 + i * 900));

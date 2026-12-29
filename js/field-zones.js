@@ -31,6 +31,11 @@ function rollerLane(z, x0, x1, n, o) {
 }
 // ごろごろ切り通しの床：乾いた土と砂利、ところどころに草（env.js の floorTextures の 'canyon'）
 const CANYON_FLOOR = { pattern: 'canyon', floor: '#cbb38c', floor2: '#bea37a', grass: '#8aa45e', mesa: {} };
+// ミャオ街道・丘の風車：物語で粉ひき猫をおろすまで（c2_01c〜c2_01e の会話シーンの中も）は、羽根が止まっている
+const MILL_REST = Math.PI / 4, MILL_SCENES = ['c2_01c', 'c2_01d', 'c2_01e'];
+const millStopped = view => MILL_SCENES.includes(view && view.st && view.id) || (Save.data.story ? !storyCond('scene:c2_01e') : false);
+// 風車の前の小道（麦を植えない円。戦闘の背景の畑には使わない）
+const WHEAT_HILL_PATH = [[4.6, -18.2, 1.9], [3.1, -16.4, 2.1], [1.6, -14.5, 2.1], [0, -13.2, 1.9], [0.4, -16.8, 1.9], [1.9, -18, 1.4]];
 const FIELD_ZONES = {
   // ---------------- 第一章 ぽかぽか村・ほしふる森 ----------------
   pokapoka: { ci: 0, name: 'ぽかぽか村', bgm: 'village', w: 72, d: 64, stage: '1-1', arenas: [[0, 12, 0]], build: 'village', town: true, groups: 0, chests: 3, crystals: 0, treeLook: [150, 1.4, -8],
@@ -502,8 +507,14 @@ const FIELD_ZONES = {
     ],
     anchor: [12, 80], exits: [{ key: 'b', to: 'road1' }, { key: 'a', to: 'road_rest' }],
     notes: [{ at: [8, 76], face: 0, post: ['↑ 街道の宿場（丘をこえて）', '↓ ひょうたん池・ぽかぽか村'], title: '道しるべ', text: '「北　街道の宿場（丘の上の風車をこえて）／南　ひょうたん池・ぽかぽか村」' },
-      { at: [-3, -22], mark: 1.0, title: '丘のてっぺん', text: '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。風車が、ぎいぎいと回っている。' }] },
-
+      { at: [-3, -22], mark: 1.0, until: 'scene:c2_01e', title: '丘のてっぺん', text: '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。……風車は、止まっている。' },
+      { at: [-3, -22], mark: 1.0, when: 'scene:c2_01e', title: '丘のてっぺん', text: '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。風車が、ぎいぎいと回っている。' }],
+    // 粉ひき猫：風車が回りだしてから（シロがいなくなって、畑で特訓しているあいだは、粉をとどけに出ている）
+    npcs: [
+      { key: 'konahiki', after: 'c2_01e', until: 'scene:c2_03d', at: [4.6, -16.9], face: -0.9, lines: ['ゆうべから、いちばんうれしかったのはな。あんたが、顔を上げてくれたことだよ。', '宿場は、北へ丘をくだった先だ。茶屋のだんごは、うちの粉だぞ。'] },
+      { key: 'konahiki', after: 'c2_03f', at: [4.6, -16.9], face: -0.9, lines: ['粉をとどけに行ってるあいだに、畑で大さわぎがあったって？　……けががなくて、なによりだ。', '黒い猫に言っといてくれ。綱の係は、いつでもあけてあるってな。'],
+        v: [['done', '近ごろは、通る猫がみんな、上を向いて歩いとる。手をふってくれるのもいるんだ。……上りがいがあるよ。']] },
+    ] },
   road_rest: { ci: 1, name: '街道の宿場', bgm: 'inn', w: 68, d: 64, stage: '2-1', arenas: [[0, -4, 0]], build: 'rest', town: true, groups: 0, chests: 2, crystals: 0,
     world: true, arch: 'woods', chestAt: [[-25, -24], [-23, 9]],
     // 街道ぞいに、南から北へ上っていく宿場。南の木戸をくぐると下宿（西に田んぼ、東に水車小屋）、川の橋を渡って石段を上ると広場（西に茶屋「ねこじゃらし」、北に高札場、東に鍛冶屋の屋台、南東に道具屋の屋台）。
@@ -8098,7 +8109,8 @@ class ZoneKit {
   // 風車：オランダ風の塔型。石の土台に白い八角の塔（木の帯・戸口・窓と花の箱）、中ほどに手すりつきの回廊、舟をふせたような赤い帽子。
   //   帽子のうしろから地面へ、向きを変えるための尾の竿と車輪。羽根は、少し上を向いた軸の先に、格子の骨組みと帆布を張った 4 枚で、ゆっくり回る。
   //   ry：羽根の向き（0 で +Z を向く）。動かない部分は材質ごとにまとめ（mg）、羽根は回る束（木と帆布の 2 つ）
-  windmill(x, z, s = 1, ry = 0) {
+  //   stopped：羽根が止まっている（おりられない猫の場面まで。風で少しゆれるだけ）。返す M は、羽根の角度と、風車の中の座標（js/mill.js と会話シーンが使う）
+  windmill(x, z, s = 1, ry = 0, stopped = false) {
     const y0 = this.gy(x, z), c = Math.cos(ry), sn = Math.sin(ry), oct = Math.PI / 8;
     const W = (lx, lz) => [x + (lx * c + lz * sn) * s, z + (-lx * sn + lz * c) * s];
     // 風車の中の座標（右 lx・上 ly・前 lz）に、風車の中の向きで作った geo を置く
@@ -8162,7 +8174,19 @@ class ZoneKit {
     hub.position.set(hx, y0 + 7.33 * s, hz); hub.scale.setScalar(s); hub.rotation.set(-tilt, ry, 0, 'YXZ');
     hub.add(new THREE.Mesh(merge(woodG), this.stdM(woodL, 0.85)), new THREE.Mesh(merge(clothG), this.mat('clothWhite')));
     this.add(hub);
-    this.tick(dt => { hub.rotation.z += dt * 0.6; });
+    // M.th：羽根の角度（正面から見て左回り。REST で、羽根が上下左右の十字になる）、M.w：回る速さ。at(右, 上, 前)：風車の中の座標、
+    //   onArm(i, 軸からの長さ, 竿からの横, 前)：i 枚めの羽根の上の点（どちらも区画の座標で返す）
+    const M = this.v.mill = { hub, s, ry, x, z, th: 0, w: stopped ? 0 : 0.6, want: stopped ? 0 : 0.6, held: false,
+      at: (lx, ly, lz) => { const [wx, wz] = W(lx, lz); return V3(wx, y0 + ly * s, wz); },
+      set(th) { M.th = th; hub.rotation.z = th; hub.updateMatrixWorld(true); },
+      onArm(i, r, rx = 0, lz = 0) { const a = i * Math.PI / 2 + Math.PI / 4; return hub.localToWorld(V3(rx * Math.cos(a) - r * Math.sin(a), rx * Math.sin(a) + r * Math.cos(a), lz)); } };
+    if (stopped) M.set(MILL_REST);
+    this.tick((dt, t) => {
+      if (M.held) return;   // 会話シーンの演出（js/mill.js の millRide）が動かしているあいだ
+      M.w += (M.want - M.w) * (1 - Math.exp(-0.9 * dt)); M.th += dt * M.w;
+      hub.rotation.z = M.th + (M.want ? 0 : Math.sin(t * 1.3) * 0.03);
+    });
+    return M;
   }
   // 神社：朱い鳥居と小さな社
   torii(x, z, ry = 0, s = 1) {
@@ -9127,6 +9151,7 @@ class ZoneKit {
   //   二枚の板を十字に組んだもの（三角形 4 つ）。猫じゃらしと同じく、まばらに（1m² に 0.7 本ほど）、一本ずつ 0.8〜1.4 倍。rects：[[x0, z0, x1, z1], ...]（区画の座標）
   //   畑いっぱいにならべて描く（InstancedMesh）。風のゆれは描画の中で：根もとを軸に、上ほど大きくしなる（向きは一本ずつ少しちがう）。
   //   板の表も裏も、同じ明るさ（法線は上向き。裏の面でも反転させない）
+  //   o.path：小道（植えない円。数と乱数はそのままにして、その一本を消すだけ。ほかの小物の置き場所が変わらないように）
   //   o.avoid：植えない円 [[x, z, 半径], ...]（風車など）／ o.at：区画の座標 → 置く座標（戦闘用の背景で、戦場から見た位置へ）
   wheatField(rects, o = {}) {
     const at = o.at || ((x, z) => [x, z]), r = this.r;
@@ -9153,7 +9178,7 @@ class ZoneKit {
     };
     const im = new THREE.InstancedMesh(geo, mat, pts.length), m4 = new THREE.Matrix4(), q = new THREE.Quaternion();
     pts.forEach(([x, z], i) => {
-      const h = 0.8 + r() * 0.6;
+      const k = 0.8 + r() * 0.6, h = (o.path || []).some(([ax, az, ar]) => Math.hypot(x - ax, z - az) < ar) ? 0 : k;
       m4.compose(V3(x, this.gy(x, z), z), q.setFromEuler(new THREE.Euler((r() - 0.5) * 0.12, r() * Math.PI * 2, (r() - 0.5) * 0.12)), V3(h, h, h));
       im.setMatrixAt(i, m4);
     });
@@ -10500,7 +10525,7 @@ const ZONE_BUILD = {
     }
     for (const m of marks) {
       const [kind] = m, at = (x, z) => v.local(x, z);
-      if (kind === 'windmill') { const [x, z] = at(m[1], m[2]); K.windmill(x, z, m[3] || 1, (m[4] || 0) + v.face); }
+      if (kind === 'windmill') { const [x, z] = at(m[1], m[2]); K.windmill(x, z, m[3] || 1, (m[4] || 0) + v.face, millStopped(null)); }
       else if (kind === 'wheat') K.wheatField(m[1], { avoid: m[2], at });
       else if (kind === 'pond') { const [x, z] = at(m[1], m[2]); K.mesh(new THREE.CircleGeometry(m[3], 32), new THREE.MeshStandardMaterial({ color: '#6aa8d0', roughness: 0.15, metalness: 0.1 }), x, 0.04, z, { rx: -Math.PI / 2, noShadow: true }); }
     }
@@ -10509,8 +10534,10 @@ const ZONE_BUILD = {
   roadHill(K) {
     K.flora({ trees: [['round', 4], ['pine', 1]], leaf: ['#6abf52', '#7ac85a', '#5ab04a'], fruit: '#ff9a7a', bush: 0.6, rocks: 0.5, flower: ['#ffe07a', '#ffffff', '#ffb84a'] });
     // 頂上：風車と、その前から東へひろがる小麦畑（シロの特訓・2-3 で敵が立つところ（z > -13.5）は、あけておく）、てっぺんのベンチ
-    K.windmill(7, -21.5, 1.3, -0.66);   // 羽根は、南西（ふもとの道と、頂上の畑の一行）のほうを向く
-    K.wheatField(WHEAT_HILL, { avoid: WHEAT_HILL_AVOID });
+    const mill = K.windmill(7, -21.5, 1.3, -0.66, millStopped(K.v));   // 羽根は、南西（ふもとの道と、頂上の畑の一行）のほうを向く
+    if (millStopped(K.v)) millTie(K.v, mill);   // 羽根を杭へしばってある綱
+    if (K.v.hooks) millHooks(K.v, mill);   // 会話シーンの演出（js/mill.js）
+    K.wheatField(WHEAT_HILL, { avoid: WHEAT_HILL_AVOID, path: WHEAT_HILL_PATH });
     K.bench(-3, -22, 0); K.flowers(-6, -20, 12, 2, ['#ffe07a', '#ffffff']);
     // 南のふもとの休み場：荷車の樽と木箱、灯り、ベンチ
     K.barrel(-48, 54); K.barrel(-47, 55.4); K.crate(-42, 60); K.lantern(-38, 50, '#ffc86a'); K.bench(-44, 48, 0.3);
