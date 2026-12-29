@@ -1998,7 +1998,7 @@ const FIELD_ZONES = {
     map2d: [770, 164] },
 
   ruins_out: { ci: 4, name: '古代遺跡・外庭', bgm: 'ancient', w: 110, d: 102, stage: '5-1', arenas: [[-2, 6, 0]], build: 'ruinsOut', groups: 7, chests: 3, crystals: 3,
-    world: true, arch: 'woods', chestAt: [[-38, -20], [24, -36], [28, 22]],
+    world: true, arch: 'ruinwoods', paved: [[-2, 8, 15], [-10, -38, 11], [38, -2, 8]], chestAt: [[-38, -20], [24, -36], [28, 22]],
     th: { path: '#b8b098' },
     // 苔むす古道から北へ。森の小道を抜けると石像の広場と中庭。西は池のある庭と、苔むした庭（北のくぼみに宝箱）。東へ魔王領、その北に林の空き地。
     // 広場の北の小道を上ると、見張り台の跡の空き地。さらに北が「石畳の丘」（大階段の上に遺跡の入口）
@@ -2068,7 +2068,7 @@ const FIELD_ZONES = {
   //   神殿の扉には結界（石畳をひと筆でつなぐと消える）。扉の奥の通路から、遺跡の中（壁画の大広間）へ。
   //   ふもとの西の「光の庭」には、練習の石畳と、結界の奥の宝箱
   ruins_hill: { ci: 4, name: '古代遺跡・石畳の丘', bgm: 'ancient', floor: '丘', parent: 'ruins_out', w: 82, d: 82, stage: '5-1', after: 'c5_01', arenas: [[0, 22, 0], [14, -16, 0]], build: 'ruinsHill', groups: 4, chests: 3, crystals: 2,
-    world: true, arch: 'woods', chestAt: [[-34, -10], [34, 4], [30, -28]],
+    world: true, arch: 'ruinwoods', paved: [[0, -23, 15], [0, -30, 20], [-34, 5, 8], [34, 6, 8], [0, 14, 8]], chestAt: [[-34, -10], [34, 4], [30, -28]],
     th: { path: '#b8b098' },
     map: [
       '###################rrr###################',
@@ -2131,7 +2131,7 @@ const FIELD_ZONES = {
   // 壁画の大広間：遺跡の中。南の入口の間から、北の大広間へ。大広間の西・東・北の壁に、三つの壁画（巨大な猫と樹・手をつなぐ四匹・古代文字）。
   //   大広間の北の大きな口から「崩れた迷宮」へ
   ruins_in: { ci: 4, name: '壁画の大広間', bgm: 'ruins', mapName: '古代遺跡', w: 60, d: 64, stage: '5-2', arenas: [[0, -12, 0]], build: 'ruinsIn', bg: 'ruins', groups: 3, chests: 2, crystals: 2, calmAfter: '5-3', skyTree: false,
-    world: true, arch: 'ruin', chestAt: [[-20, 16], [20, -26]],
+    world: true, arch: 'ruin', chestAt: [[-20, 16], [20, -26]], postAt: [[-15.13, 8.8], [8.67, 20.24]],
     th: { pattern: 'tiles', floor: '#9a9478', floor2: '#8a846a', line: '#8affe0', floorGlow: 0.3, fog: '#2a3a34', fogD: 0.02, light: 0.95 },
     map: [
       '#############mmmm#############',
@@ -2165,7 +2165,7 @@ const FIELD_ZONES = {
       '######000000000000000000######',
       '############000000############',
       '############000000############',
-      '##############ss##############',
+      '#############ssss#############',
     ],
     anchor: [0, 28.5], anchorFrom: 'ruins_hill', exits: [{ key: 's', to: 'ruins_hill' }, { key: 'm', to: 'ruins_maze' }],
     notes: [{ at: [-24.6, -15], mark: [-1.0, 4.4, 0], title: '壁画・一', text: '巨大な猫が、大きな樹を抱いて眠っている。……猫のしっぽは根になって、樹の根もとへのびている。' },
@@ -2256,7 +2256,7 @@ const FIELD_ZONES = {
   // 封印の間：封印の扉の奥。樹の根をかたどった祭壇（第五章で守護神と戦い、守護神が語る場所）
   ruins_seal: { ci: 4, name: '封印の間', bgm: 'ruins', floor: '最奥', parent: 'ruins_in', stage: '5-3', after: 'c5_03', arenas: [[0, 1, 0]], build: 'ruinsSeal', bg: 'ruins', groups: 0, chests: 1, crystals: 0, calmAfter: '5-3', skyTree: false,
     world: true, arch: 'ruin', chestAt: [[8, -4]],
-    door: 'swing',   // 封印の間の口は、遺跡の扉（ruin）にせず、もとの扉のまま
+    // 口には、迷宮の側から見たのと同じ封印の扉（ZoneKit.sealDoor）が、開いたまま立つ
     th: { pattern: 'tiles', floor: '#9a9478', floor2: '#8a846a', line: '#8affe0', floorGlow: 0.4, fog: '#2a3a34', fogD: 0.02, light: 0.9 },
     map: [
       '##############',
@@ -2270,11 +2270,11 @@ const FIELD_ZONES = {
       '##0000000000##',
       '###00000000###',
       '####000000####',
-      '#####0000#####',
-      '######00######',
-      '######ss######',
+      '####000000####',
+      '####000000####',
+      '#####ssss#####',
     ],
-    anchor: [-7, 5], exits: [{ key: 's', to: 'ruins_maze' }],   // ねこ地蔵は入口の正面からはずして、広間の西のすみに
+    anchor: [-7, 5], exits: [{ key: 's', to: 'ruins_maze', sealed: true }],   // ねこ地蔵は入口の正面からはずして、広間の西のすみに
     notes: [{ at: [0, -9], mark: 3.0, reach: 2.4, title: '樹の根の祭壇', text: '樹の根をかたどった祭壇。根は床いっぱいに広がり、その先は闇に消えている。……根のいちばん先に、小さく「世界の果て」と刻まれている。' }],
     map2d: [770, 30] },
 
@@ -3974,6 +3974,7 @@ class ZoneKit {
     return (this.batches[key] = this.batches[key] || { acc: new GeoAcc(4), mat: this.M(mat) }).acc;
   }
   flush() {
+    if (this.v.ruin) this.ruinFinish();
     this.flushTrees(); this.flushFar(); this.flushToon(); this.flushRoots(); this.flushStones();
     for (const b of Object.values(this.batches || {})) { const m = b.acc.mesh(b.mat); if (m) { m.castShadow = true; this.scene.add(m); } }
     this.batches = {};
@@ -4184,10 +4185,10 @@ class ZoneKit {
   // 草むら（テーマの lush）：歩ける草地に、風にゆれる草の束を生やす。木立のきわほど濃く、広場のまん中はまばら。
   //   道・橋・階段・水ぎわには生やさない。o.skip(x, z)：生やさない場所。軽量の画質では 3 割に
   lushGrass(o = {}) {
-    const T = this.T, cm = this.v.canopy; if (!T || !cm) return;
+    const T = this.T, cm = o.cm || this.v.canopy; if (!T || !cm) return;   // o：遺跡（ruinGrass）では cm・色 cols・多さ dens を渡す
     // 乱数は区画の乱数とは別（区画の乱数を使うと、あとに置く小物の位置・色が変わってしまう）
-    const r = seeded(hashStr((this.v.zoneId || '') + ':grass')), th = { ...THEMES[this.v.ch.bg], ...(this.zone.th || {}) }, cols = [th.floor, th.floor2, '#8ac860', '#a8cc6a'].map(c => new THREE.Color(c));
-    const dens = GFX.low ? 0.3 : 1, list = [];
+    const r = seeded(hashStr((this.v.zoneId || '') + ':grass')), th = { ...THEMES[this.v.ch.bg], ...(this.zone.th || {}) }, cols = o.cols || [th.floor, th.floor2, '#8ac860', '#a8cc6a'].map(c => new THREE.Color(c));
+    const dens = (GFX.low ? 0.3 : 1) * (o.dens || 1), list = [];
     for (let i = 0; i < T.kind.length; i++) {
       if (T.kind[i] !== TK.FLOOR || T.paint[i] || T.bridge[i] || T.water[i]) continue;
       const x0 = T.cx(T.colOf(i)) - CELL / 2, z0 = T.cz(T.rowOf(i)) - CELL / 2;
@@ -5537,12 +5538,8 @@ class ZoneKit {
       for (let z = z0; z <= z1 + 0.01; z += CELL) for (let x = x0; x <= x1 + 0.01; x += CELL) {
         if ((P.holes || []).some(q => near(q, x, z))) { this.pillarBroken(x, z, 1.2 + this.r() * 1.4); this.reserve(x, z, 1.2); continue; }
         const y = this.gy(x, z), isS = near(P.start, x, z), isG = near(P.goal, x, z);
-        this.mesh(new THREE.BoxGeometry(1.86, 0.1, 1.86), 'stone2', x, 0.05, z, { noShadow: true });
-        const mat = new THREE.MeshBasicMaterial({ color: hdr('#8affe0', 0.25), transparent: true, opacity: 0.85, toneMapped: false });
-        const ring = this.mesh(new THREE.RingGeometry(0.5, 0.66, 28), mat, x, 0.12, z, { rx: -Math.PI / 2, noShadow: true });
-        // 始まりの石：肉球の足あと。終わりの石：四つの光の点（星）
-        if (isS) { this.mesh(new THREE.CircleGeometry(0.2, 16), mat, x, 0.12, z + 0.08, { rx: -Math.PI / 2, noShadow: true }); for (const [px, pz] of [[-0.2, -0.14], [-0.07, -0.26], [0.07, -0.26], [0.2, -0.14]]) this.mesh(new THREE.CircleGeometry(0.07, 10), mat, x + px, 0.12, z + pz, { rx: -Math.PI / 2, noShadow: true }); }
-        if (isG) for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + Math.PI / 4; this.mesh(new THREE.CircleGeometry(0.1, 4), mat, x + Math.cos(a) * 0.26, 0.12, z + Math.sin(a) * 0.26, { rx: -Math.PI / 2, noShadow: true }); }
+        // 石と、彫った文様（猫の顔。始まりの石は肉球の足あと、終わりの石は星。js/ruins.js）
+        const [mat, ring] = this.ruinStrokeTile(x, z, isS, isG);
         const t = { x, z, y, mat, ring, isS, isG, lit: false, set(l, col) { t.lit = l; mat.color.copy(hdr(col || '#8affe0', l ? 2.4 : 0.25)); } };
         tiles.push(t);
       }
@@ -5572,29 +5569,20 @@ class ZoneKit {
     const S = this.zone.timeShift, T = this.T; if (!S || !T) return;
     const flags = (typeof Save !== 'undefined' && Save.data && Save.data.flags) || {}, kit = this;
     const o = { S, past: !!flags[S.id], cells: [], crystals: [], ghosts: [], tk: 0, ready: () => !S.after || storyCond('scene:' + S.after) };
-    const wallM = this.stdM('#b8b098', 0.85), runeM = this.glow('#ffc86a', 2);
+    // 形は js/ruins.js（ruinTimeCell）。今・昔それぞれ一つの束にまとめて、切りかえで見せる
+    const ruin = this.v.ruin, B = { now: new Map(), past: new Map() }, now = new THREE.Group(), past = new THREE.Group();
     for (let i = 0; i < T.kind.length; i++) {
       const ch = T.ch[i]; if (ch !== 'R' && ch !== 'A') continue;
-      const x = T.cx(T.colOf(i)), z = T.cz(T.rowOf(i)), y = this.gy(x, z), g = new THREE.Group(); g.position.set(x, y, z); this.scene.add(g);
-      const add = (geo, mat, px, py, pz, parent = g) => { const m = new THREE.Mesh(geo, typeof mat === 'string' ? this.mat(mat) : mat); m.position.set(px, py, pz); m.castShadow = true; m.receiveShadow = true; parent.add(m); return m; };
-      const addStone = (col, k, sc, px, py, pz, parent) => { const m = this.stoneMesh(col, k, sc < 0.3 ? 0 : 1); m.scale.setScalar(sc); m.position.set(px, py, pz); parent.add(m); return m; };
-      const now = new THREE.Group(), past = new THREE.Group(); g.add(now, past);
-      if (ch === 'R') {
-        // 今：崩れた岩の山（通れない）
-        for (let k = 0; k < 6; k++) { const s = 0.5 + this.r() * 0.6, m = addStone(k % 2 ? 'rock' : 'stone', k, s, (this.r() - 0.5) * 1.4, s * 0.6 + (k > 3 ? 0.9 : 0), (this.r() - 0.5) * 1.4, now); m.rotation.set(this.r() * 3, this.r() * 3, 0); }
-      } else {
-        // 昔：組み石の壁（金の文様の帯）。今：崩れた根もと
-        add(new THREE.BoxGeometry(2, 4.6, 2), wallM, 0, 2.3, 0, past); add(new THREE.BoxGeometry(2.02, 0.16, 2.02), runeM, 0, 2.6, 0, past);
-        // 今の根もとは、上を歩くので床とほぼ同じ高さ（低い段にすると、仲間が埋まって見える）：割れた石の板と、すみの小石
-        add(new THREE.BoxGeometry(1.94, 0.05, 1.94), wallM, 0, 0.025, 0, now);
-        add(new THREE.BoxGeometry(1.94, 0.012, 0.06), runeM, 0, 0.056, (this.r() - 0.5) * 1.2, now).rotation.y = (this.r() - 0.5) * 0.6;
-        for (let k = 0; k < 2; k++) { const sx = this.r() < 0.5 ? -1 : 1, sz = this.r() < 0.5 ? -1 : 1, chip = addStone('stone', k + 2, 0.12 + this.r() * 0.06, sx * 0.82, 0.1, sz * 0.82, now); chip.rotation.set(this.r() * 3, 0, this.r() * 3); }
-      }
-      this.reserve(x, z, 1.6);
-      o.cells.push({ ch, now, past, col: { box: true, x, z, hw: 1, hd: 1, top: 4.6, y }, on: false });
+      const x = T.cx(T.colOf(i)), z = T.cz(T.rowOf(i)), y = this.gy(x, z);
+      this.burn(ch === 'R' ? 30 : 12);   // 区画の乱数は、もとの形と同じだけ進める（あとに置く物の位置を変えない）
+      this.ruinTimeCell(ch, x, z, B); this.reserve(x, z, 1.6);
+      o.cells.push({ ch, col: { box: true, x, z, hw: 1, hd: 1, top: 4.6, y }, on: false });
     }
+    this.ruinMeshes(B.now, now); this.ruinMeshes(B.past, past); this.ruinGateTiles(B.tiles, past); this.scene.add(now, past);
+    T.vault = (x, z) => { const i = T.at(x, z), c = T.ch[i]; return c === 'R' || c === 'A' ? T.h[i] + 4.7 : T.ceilOf(i); };   // 口の上はまぐさ（カメラが入らない）
+    ruin.extra = () => o.crystals.map(q => ({ x: q.pos.x, z: q.pos.z, c: new THREE.Color(q.col), I: o.can(q) ? (q.k === 'N' ? 1.5 : 0.95) : 0, R: 6.5 }));   // 水晶の光は、床と壁に焼きこむ
     // 時の水晶：石の台に、縦長の水晶。白・金・青の色は向き（W どちらへも・P 昔へ・N 今へ）。いまは使えない水晶は、暗く沈む
-    const CRYS = { W: '#f4f0ff', P: '#ffc86a', N: '#8affe0' };
+    const CRYS = { W: '#f4f0ff', P: '#ffc86a', N: '#3c9cff' };
     o.can = q => q.k === 'W' || (q.k === 'P' && !o.past) || (q.k === 'N' && o.past);
     // 閉じこめ：(x, z) から、今の姿・昔の姿を水晶で切りかえながら歩いても、入口（区画の anchor、今の姿）へ戻れない
     o.trapped = (x, z) => {
@@ -5614,12 +5602,7 @@ class ZoneKit {
       return true;
     };
     for (const [x, z, k = 'W'] of S.crystals) {
-      this.cyl(x, z, 0.7, 0.6, 'stone2', { seg: 8, r2: 0.55 });
-      const mat = new THREE.MeshBasicMaterial({ color: hdr(CRYS[k], 2.2), toneMapped: false });
-      const c = this.mesh(new THREE.OctahedronGeometry(0.42), mat, x, 1.55, z, { noShadow: true }); c.scale.y = 2;
-      const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(CRYS[k], 0.8), blending: THREE.AdditiveBlending, depthWrite: false })); sp.scale.setScalar(2.6); sp.position.copy(c.position); this.scene.add(sp);
-      this.reserve(x, z, 1.8);
-      o.crystals.push({ pos: V3(x, this.gy(x, z), z), c, mat, sp, k, col: CRYS[k] });
+      this.reserve(x, z, 1.8); o.crystals.push(this.ruinTimeCrystal(x, z, k, CRYS[k]));
     }
     // 昔の猫たちの面影：昔のあいだだけ、壁画の前や水晶のそばに、昔の猫たち（2頭身の猫のモデル）が、琥珀色に透けて立っている
     const ghostMats = [], ghostDepthM = new THREE.MeshBasicMaterial({ colorWrite: false, transparent: true });
@@ -5646,21 +5629,24 @@ class ZoneKit {
       o.ghosts.push(m.group); o.ghostModels = [...(o.ghostModels || []), m];
       if (lines) { o.talkers = [...(o.talkers || []), { m, pos: V3(x, this.gy(x, z), z), ry, lines }]; this.reserve(x, z, 1.4); }
     });
-    o.set = past => {
-      o.past = past;
+    o.set = v => {
+      o.past = v; now.visible = !v; past.visible = v;
       for (const c of o.cells) {
-        const block = c.ch === 'R' ? !past : past;
-        c.now.visible = !past; c.past.visible = past;
+        const block = c.ch === 'R' ? !v : v;
         if (block && !c.on) { kit.v.colliders.push(c.col); c.on = true; }
         else if (!block && c.on) { const i = kit.v.colliders.indexOf(c.col); if (i >= 0) kit.v.colliders.splice(i, 1); c.on = false; }
       }
-      for (const q of o.crystals) { const on = o.can(q); q.mat.color.copy(hdr(q.col, on ? 2.2 : 0.35)); q.sp.material.color.copy(hdr(q.col, on ? 0.8 : 0.08)); }
-      o.ghosts.forEach(g => { g.visible = past; });
+      for (const q of o.crystals) { q.on = o.can(q) ? 1 : 0; if (q.f == null) q.show(q.f = q.on); }
+      o.ghosts.forEach(g => { g.visible = v; });
+      ruin.rebake();
     };
     o.set(o.past);
     // 画面の色：昔のあいだは琥珀色に、すこし色あせる（この区画が映っているときだけ。今にもどると、元の色まで戻して手をはなす）
     this.tick((dt, t) => {
-      o.crystals.forEach((q, i) => { q.c.rotation.y += dt * 0.6; q.c.position.y = q.pos.y + 1.55 + Math.sin(t * 1.4 + i) * 0.08; q.sp.position.y = q.c.position.y; });
+      o.crystals.forEach((q, i) => {   // 使える水晶は、光って台の上に浮き、ゆっくり回る。使えない水晶は、暗くなって台に沈み、止まる
+        if (q.f !== q.on) { q.f += (q.on - q.f) * (1 - Math.exp(-5 * dt)); if (Math.abs(q.on - q.f) < 0.01) q.f = q.on; q.show(q.f); }
+        q.c.rotation.y += dt * 0.6 * q.f; q.c.position.y = q.pos.y + 1.24 + (0.36 + Math.sin(t * 1.4 + i) * 0.08) * q.f; q.sp.position.y = q.c.position.y;
+      });
       if (o.past) { (o.ghostModels || []).forEach(m => m.update(dt, t)); const k = 0.34 + Math.sin(t * 1.6) * 0.06; ghostMats.forEach(mt => { mt.opacity = k; }); }
       if (typeof GFX === 'undefined' || GFX.view !== kit.v || !GFX.grade) return;
       const want = o.past ? 1 : 0; if (o.tk === want && !o.past) return;
@@ -8376,6 +8362,7 @@ class ZoneKit {
   }
   // 猫の石像（台座つき）
   catStatue(x, z, ry = 0, s = 1, mat = 'stone', eye) {
+    if (this.v.ruin) return this.ruinCatStatue(x, z, ry, s, eye);
     this.box(x, z, 1.1 * s, 0.5 * s, 1.1 * s, 'stone2', { ry });
     const b = this.mesh(new THREE.SphereGeometry(0.42 * s, 14, 10), mat, x, 0.95 * s, z, { ry }); b.scale.set(1, 1.15, 0.9);
     this.mesh(new THREE.SphereGeometry(0.4 * s, 14, 10), mat, x, 1.65 * s, z, { ry }).scale.set(1.15, 0.95, 1);
@@ -8954,82 +8941,19 @@ class ZoneKit {
   }
   // 柱（遺跡・城）
   column(x, z, h = 6, r = 0.6, mat = 'marble') {
+    if (this.v.ruin) return this.ruinColumn(x, z, h, r);
     this.box(x, z, r * 2.6, 0.5, r * 2.6, mat);
     this.cyl(x, z, r, h - 1, mat, { y: 0.5, seg: 14, r2: r * 0.9, col: false });
     this.box(x, z, r * 2.6, 0.5, r * 2.6, mat, { y: h - 0.5, col: false });
     this.col(x, z, r * 1.3, h);
   }
   pillarBroken(x, z, h, fallen = false, mat = 'stone') {
+    if (this.v.ruin) return this.ruinBrokenCol(x, z, h, fallen);
     if (this.inBattleView(x, z, fallen ? Math.min(h / 2, 2) : 0.75)) { this.r(); return; }   // 戦闘の背景で戦場・カメラにかかる柱は立てない（乱数は同じだけ進める）
     if (fallen) { this.mesh(new THREE.CylinderGeometry(0.55, 0.6, h, 12), mat, x, 0.55, z, { rz: Math.PI / 2, ry: this.r() * 3 }); this.col(x, z, Math.min(h / 2, 2)); return; }
     this.cyl(x, z, 0.6, h, mat, { r2: 0.55, seg: 12 });
     this.box(x, z, 1.5, 0.4, 1.5, 'stone2', { col: false });
     if (this.r() < 0.6) { const m = this.mesh(new THREE.IcosahedronGeometry(0.5, 0), 'leaf', x + 0.3, h, z); m.scale.y = 0.4; }
-  }
-  // 壁画（ry = 絵の正面）
-  mural(x, z, ry, kind = 0, w = 5, h = 3.2, y = 2.2) {
-    const c = document.createElement('canvas'); c.width = 512; c.height = 320;
-    const g = c.getContext('2d');
-    g.fillStyle = '#c8b890'; g.fillRect(0, 0, 512, 320);
-    for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? '255,255,255' : '80,60,30'},${Math.random() * 0.12})`; g.fillRect(Math.random() * 512, Math.random() * 320, 4 + Math.random() * 20, 2 + Math.random() * 6); }
-    g.strokeStyle = '#6a5030'; g.fillStyle = '#8a6a40'; g.lineWidth = 5; g.lineCap = 'round';
-    const cat = (cx, cy, s, fill) => { g.beginPath(); g.ellipse(cx, cy, 28 * s, 34 * s, 0, 0, Math.PI * 2); fill ? g.fill() : g.stroke(); g.beginPath(); g.arc(cx, cy - 46 * s, 24 * s, 0, Math.PI * 2); fill ? g.fill() : g.stroke(); for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(cx + sd * 12 * s, cy - 64 * s); g.lineTo(cx + sd * 22 * s, cy - 84 * s); g.lineTo(cx + sd * 26 * s, cy - 58 * s); g.stroke(); } };
-    if (kind === 0) {   // 大きな樹を抱く巨大な猫：ほかの壁画と同じ線だけの絵。樹より大きな猫が寝そべり、前足を幹にまわし、頭を幹に寄せて眠る。空に三日月と星
-      g.lineWidth = 8; g.beginPath(); g.moveTo(390, 302); g.lineTo(390, 160); g.moveTo(390, 294); g.quadraticCurveTo(404, 304, 424, 310); g.stroke();
-      for (let i = 0; i < 7; i++) { g.beginPath(); g.arc(390 + Math.cos(i) * 55, 92 + Math.sin(i * 2) * 22, 40, 0, Math.PI * 2); g.stroke(); }
-      g.lineWidth = 6;
-      // 猫は少し上に描いて、胴の下に根の入るすき間をあける
-      g.save(); g.translate(0, -16);
-      g.beginPath(); g.ellipse(190, 262, 150, 40, 0, 0, Math.PI * 2); g.stroke();
-      g.beginPath(); g.arc(320, 214, 44, 0, Math.PI * 2); g.stroke();
-      for (const sd of [-1, 1]) { g.beginPath(); g.moveTo(320 + sd * 14, 174); g.lineTo(320 + sd * 28, 148); g.lineTo(320 + sd * 38, 182); g.stroke(); }
-      // 前足：胸と首もとから、幹をかかえる
-      g.beginPath(); g.moveTo(300, 264); g.quadraticCurveTo(352, 286, 406, 262); g.moveTo(352, 240); g.quadraticCurveTo(378, 252, 406, 228); g.stroke();
-      // しっぽ：胴のはしから、まるく下へ
-      g.beginPath(); g.moveTo(44, 256); g.bezierCurveTo(8, 232, 2, 300, 56, 300); g.stroke();
-      // 閉じた目
-      g.lineWidth = 4; for (const ex of [304, 332]) { g.beginPath(); g.arc(ex, 210, 7, 0.1 * Math.PI, 0.9 * Math.PI); g.stroke(); }
-      g.restore();
-      // しっぽの先が根になって、胴の下をうねりながら、樹の根もとへつながる（猫が樹にとけこんでいく。第七章の前ぶれ）
-      g.lineWidth = 5; g.beginPath(); g.moveTo(56, 284); g.quadraticCurveTo(80, 288, 96, 300); g.quadraticCurveTo(150, 314, 210, 302); g.quadraticCurveTo(270, 290, 330, 304); g.quadraticCurveTo(362, 311, 390, 300); g.stroke();
-      // 細いひげ根
-      g.lineWidth = 2.5;
-      for (const [rx, ry, l, r] of [[128, 309, 10, 12], [200, 304, 8, 14], [262, 294, 12, 10], [318, 302, 9, 12], [366, 308, 8, 10]]) {
-        g.beginPath(); g.moveTo(rx, ry); g.quadraticCurveTo(rx - l * 0.4, ry + 6, rx - l, ry + 11); g.moveTo(rx, ry); g.quadraticCurveTo(rx + r * 0.5, ry + 5, rx + r, ry + 9); g.stroke();
-      }
-      // 夜空：三日月と星
-      g.lineWidth = 5; g.beginPath(); g.arc(96, 74, 30, 0.35 * Math.PI, 1.65 * Math.PI); g.quadraticCurveTo(70, 74, 96 + Math.cos(0.35 * Math.PI) * 30, 74 + Math.sin(0.35 * Math.PI) * 30); g.stroke();
-      g.lineWidth = 4; for (const [sx, sy] of [[168, 52], [200, 108], [146, 132]]) { g.beginPath(); g.moveTo(sx - 8, sy); g.lineTo(sx + 8, sy); g.moveTo(sx, sy - 8); g.lineTo(sx, sy + 8); g.stroke(); }
-    } else if (kind === 1) {   // 樹のまわりで手をつなぐ四匹（一匹は小さい）
-      g.lineWidth = 6; g.beginPath(); g.moveTo(256, 300); g.lineTo(256, 170); g.stroke(); g.beginPath(); g.arc(256, 130, 60, 0, Math.PI * 2); g.stroke();
-      [[110, 250, 1], [190, 250, 1], [320, 250, 1], [400, 262, 0.7]].forEach(([cx, cy, s]) => cat(cx, cy, s));
-      g.beginPath(); g.moveTo(138, 240); g.lineTo(162, 240); g.moveTo(348, 240); g.lineTo(380, 248); g.stroke();
-    } else {   // 古代文字：まん中に、光る小さな猫と枯れた樹。上の段と左右の列に、古代の文字（丸・線・猫の耳・肉球を組み合わせた形）
-      g.lineWidth = 5; g.beginPath(); g.moveTo(256, 300); g.lineTo(256, 150); g.moveTo(256, 185); g.lineTo(215, 145); g.moveTo(256, 200); g.lineTo(300, 150); g.stroke();
-      g.fillStyle = '#e8d890'; cat(256, 296, 0.55, true);
-      g.strokeStyle = '#e8d890'; for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; g.beginPath(); g.moveTo(256 + Math.cos(a) * 42, 262 + Math.sin(a) * 42); g.lineTo(256 + Math.cos(a) * 60, 262 + Math.sin(a) * 60); g.stroke(); }
-      // 文字の形は、いつも同じになるよう、決まった順の乱数で
-      let sd = 7; const rnd = () => (sd = (sd * 16807) % 2147483647) / 2147483647;
-      const glyph = (gx, gy, s) => {
-        g.strokeStyle = '#5a4026'; g.fillStyle = '#5a4026'; g.lineWidth = 3.2;
-        const parts = 2 + Math.floor(rnd() * 2);
-        for (let k = 0; k < parts; k++) {
-          const t = Math.floor(rnd() * 5), ox = (rnd() - 0.5) * s * 0.5, oy = (k - (parts - 1) / 2) * s * 0.42;
-          g.beginPath();
-          if (t === 0) g.arc(gx + ox, gy + oy, s * 0.16, 0, Math.PI * 2);
-          else if (t === 1) { g.moveTo(gx - s * 0.3, gy + oy); g.lineTo(gx + s * 0.3, gy + oy); }
-          else if (t === 2) { g.moveTo(gx - s * 0.22, gy + oy + s * 0.14); g.lineTo(gx - s * 0.1, gy + oy - s * 0.16); g.lineTo(gx, gy + oy + s * 0.06); g.lineTo(gx + s * 0.1, gy + oy - s * 0.16); g.lineTo(gx + s * 0.22, gy + oy + s * 0.14); }
-          else if (t === 3) { g.moveTo(gx + ox, gy + oy - s * 0.2); g.lineTo(gx + ox, gy + oy + s * 0.2); }
-          else { for (const [px, py, r] of [[0, 0.06, 0.09], [-0.12, -0.08, 0.04], [0, -0.13, 0.04], [0.12, -0.08, 0.04]]) { g.moveTo(gx + px * s * 1.6 + r * s, gy + oy + py * s * 1.6); g.arc(gx + px * s * 1.6, gy + oy + py * s * 1.6, r * s, 0, Math.PI * 2); } g.fill(); continue; }
-          g.stroke();
-        }
-      };
-      for (let i = 0; i < 9; i++) glyph(70 + i * 46, 34, 34);
-      for (const cx of [48, 96, 416, 464]) for (let j = 0; j < 5; j++) glyph(cx, 90 + j * 46, 34);
-    }
-    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
-    this.box(x, z, w + 0.5, h + 0.5, 0.3, 'stone2', { ry, y: y - h / 2 - 0.25 });
-    this.mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: t, roughness: 0.9 }), x + Math.sin(ry) * 0.17, y, z + Math.cos(ry) * 0.17, { ry, noShadow: true });
   }
   // 封印の扉
   // 封印の扉：アーチ形に抜いた石の門（アーチの縁飾り・かなめ石・猫の耳のついた柱）に、左右二枚の石の扉（ry の正面が手前）。
@@ -9144,7 +9068,7 @@ class ZoneKit {
     }
 
     // 灯り（紋章の光が前の地面を照らす）
-    const lamp = this.light(x + s * 2.2 * sc, 3.2 * sc, z + c * 2.2 * sc, TEAL, 7, 11);
+    const lamp = o.lamp !== false && this.light(x + s * 2.2 * sc, 3.2 * sc, z + c * 2.2 * sc, TEAL, 7, 11);
     // 当たり判定：門の壁は左右、閉じている間は扉も
     for (const sd of [-1, 1]) this.colBox(x + c * sd * 3.55 * sc, z - s * sd * 3.55 * sc, (Math.abs(c) * 0.95 + Math.abs(s) * 1.3) * sc, (Math.abs(s) * 0.95 + Math.abs(c) * 1.3) * sc, HW * sc);
     const col = !open && { box: true, x, z, hw: (Math.abs(c) * W + Math.abs(s) * 0.4) * sc, hd: (Math.abs(s) * W + Math.abs(c) * 0.4) * sc, top: (Hr + W) * sc, y: this.gy(x, z) };
@@ -9683,38 +9607,6 @@ const ANCIENT_CAT_LOOKS = [
   { fur: '#f4f0e8', pattern: 'point', patches: ['#8a6a50'], eye: '#6aa8ff', muzzle: '#ffffff', scarf: '#c8a05a', accent: '#c8a05a' },
   { fur: '#d89a5a', pattern: 'tabby', patches: ['#a8683a'], eye: '#8ad86a', muzzle: '#fff4e0', paws: '#fff4e0', vest: '#5a7a6a', accent: '#8ad86a' },
 ];
-// 古代遺跡の石の神殿の正面（扉の前の地面が x0, z0。正面は +Z）：左右の石の壁、扉の上のまぐさ、三角の屋根、前に並ぶ六本の柱、
-//   扉のまわりの光る文様と、扉の上の猫の紋章。扉口は幅 6m・高さ 7m（奥の通路へ）。壁と屋根には当たり判定（カメラも入らない）
-function ruinsTemple(K, x0, z0) {
-  const y = K.gy(x0, z0 + 1), stone = K.stdM('#c8bea4', 0.9), dark = K.stdM('#9a9078', 0.95), W = 36, H = 12, D = 14, door = 6, dh = 7;
-  const box = (cx, cy, cz, w, h, d, m) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x0 + cx, y + cy, z0 + cz); b.castShadow = true; b.receiveShadow = true; K.scene.add(b); return b; };
-  const side = (W - door) / 2;
-  for (const s of [-1, 1]) { box(s * (door / 2 + side / 2), H / 2, -D / 2, side, H, D, stone); K.colBox(x0 + s * (door / 2 + side / 2), z0 - D / 2, side / 2, D / 2, H + 6); }
-  box(0, dh + (H - dh) / 2, -D / 2, door, H - dh, D, stone);
-  // 扉の奥の通路（暗い石）：天井、地図の端より奥の床、突き当たりの壁（外の森が透けて見えないように）。突き当たりには、奥へ続く光の筋
-  box(0, dh + 0.25, -D / 2, door, 0.5, D, dark);
-  const inner = K.stdM('#3a342a', 1);
-  box(0, 0.015, -D + 2.5, door, 0.03, 5, inner);
-  box(0, dh / 2, -D + 0.3, door, dh, 0.6, inner);
-  box(0, dh * 0.45, -D + 0.62, 1.6, dh * 0.7, 0.05, K.glow('#8affe0', 0.6));
-  // 正面の敷石（二段）。地面は平らなので、足が埋まらないよう、ごく薄くする
-  for (let k = 0; k < 2; k++) box(0, 0.02 + k * 0.02, 1.2 - k * 0.5, W + 2 - k * 2, 0.04 + k * 0.04, 1.2, dark);
-  // 屋根：平らな屋根と、正面の三角（三角柱）
-  box(0, H + 0.4, -D / 2, W + 2, 0.8, D + 2, dark);
-  const tri = new THREE.Shape(); tri.moveTo(-(W + 2) / 2, 0); tri.lineTo((W + 2) / 2, 0); tri.lineTo(0, 5.5); tri.lineTo(-(W + 2) / 2, 0);
-  const pg = new THREE.Mesh(new THREE.ExtrudeGeometry(tri, { depth: D + 2, bevelEnabled: false }), stone); pg.position.set(x0, y + H + 0.8, z0 - D - 1); pg.castShadow = true; K.scene.add(pg);
-  // 前の六本の柱
-  for (const cx of [-15.5, -10.5, -5.5, 5.5, 10.5, 15.5]) K.column(x0 + cx, z0 + 1.6, H, 0.85, 'stone');
-  // 扉のまわりの光る文様と、扉の上の猫の紋章（光る輪に、猫の頭）
-  const glow = K.glow('#8affe0', 1.6);
-  for (const s of [-1, 1]) box(s * (door / 2 + 0.15), dh / 2, 0.06, 0.18, dh, 0.1, glow);
-  box(0, dh + 0.15, 0.06, door + 0.5, 0.18, 0.1, glow);
-  const ring = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.45, 40), glow); ring.position.set(x0, y + dh + 2.6, z0 + 0.05); K.scene.add(ring);
-  const head = new THREE.Mesh(new THREE.CircleGeometry(0.62, 24), glow); head.position.set(x0, y + dh + 2.5, z0 + 0.05); K.scene.add(head);
-  for (const s of [-1, 1]) { const ear = new THREE.Mesh(new THREE.CircleGeometry(0.34, 3), glow); ear.position.set(x0 + s * 0.42, y + dh + 3.05, z0 + 0.05); ear.rotation.z = Math.PI / 2 + s * 0.35; K.scene.add(ear); }
-  // 正面の壁の横帯（金の文様）
-  for (const s of [-1, 1]) box(s * (door / 2 + side / 2), H - 1.2, 0.06, side, 0.3, 0.1, K.glow('#ffd8a0', 1.2));
-}
 // 玉のりの大玉の模様：ビーチボールのような、六色のしま（球の経線に沿う。大ロビーの飾りの大玉）
 function ballTex() {
   if (TexCache.circusBall) return TexCache.circusBall;
@@ -11928,11 +11820,17 @@ const ZONE_BUILD = {
   ruinsOut(K) {
     K.flora({ trees: [['round', 3], ['pine', 1]], leaf: ['#5a9a4a', '#6aa858', '#4a8a44'], bush: 0.7, rocks: 0.4, rock: '#b0a890' });
     // 四匹の猫の像（広場の西。石畳の丘で、クロが「外庭の石像の四匹」の話をする）
-    for (let i = 0; i < 4; i++) K.catStatue(-12.4 + i * 1.3, 12.5, Math.PI + (i - 1.5) * 0.2, i === 3 ? 0.7 : 1, 'stone');
+    //   一つの長い台に、肩を寄せて並ぶ。顔はすり減っている（右はしの一匹は小さい）
+    {
+      const xs = [0, 1, 2, 3].map(i => -12.4 + i * 1.3), sc = [1, 1.06, 1, 0.68]; xs.forEach((x, i) => { const s = i === 3 ? 0.7 : 1; K.boxCol(x, 12.5, 1.1 * s, 1.1 * s, 0.5 * s, Math.PI + (i - 1.5) * 0.2); });
+      const y = K.gy(-10.45, 12.5); K.ruinBlk(-10.6, y, 12.5, 5.3, 0.2, 1.5, RUIN_COL.dark, { base: y }); K.ruinBlk(-10.6, y + 0.2, 12.5, 4.9, 0.3, 1.24, RUIN_COL.stone, { base: y });
+      const px = [-12.32, -11.18, -10.02, -9.02]; px.forEach((x, i) => K.ruinCat(x, y + 0.5, 12.5, 0.3 + (i - 1.5) * -0.1, 1.24 * sc[i], { pose: 'worn', tz: (1.5 - i) * -0.035 }));
+      K.ruinChips(-10.6, 12.5, 2.7, 9, 0.24);
+    }
     // 石のねこ像の台座（広場の東）：外庭に入ったときの会話 c5_01 で、台座の上の石のねこ像（敵）が二体、目をさまして動き出す。
     //   像は探索で、その会話の前だけ立たせる（会話の舞台では、配役の石のねこ像が台座に乗る）
     const guardRy = -0.5, guards = [[7.4, 12], [10.2, 12]];
-    for (const [x, z] of guards) K.box(x, z, 1.4, 0.6, 1.4, 'stone2', { ry: guardRy, round: true });
+    for (const [x, z] of guards) { const y = K.gy(x, z), at = { r: [0, guardRy, 0], base: y }; K.boxCol(x, z, 1.4, 1.4, 0.6, guardRy); K.ruinBlk(x, y, z, 1.56, 0.16, 1.56, RUIN_COL.dark, at); K.ruinBlk(x, y + 0.16, z, 1.26, 0.3, 1.26, RUIN_COL.stone, at); K.ruinBlk(x, y + 0.46, z, 1.44, 0.14, 1.44, RUIN_COL.pale, at); }
     if (typeof buildEnemy === 'function' && typeof FieldView !== 'undefined' && K.v instanceof FieldView && !storyCond('scene:c5_01'))
       for (const [x, z] of guards) {
         const m = buildEnemy('sekizou'); m.group.position.set(x, K.gy(x, z) + 0.6, z); m.group.rotation.y = guardRy; K.scene.add(m.group);
@@ -11948,24 +11846,25 @@ const ZONE_BUILD = {
     for (const [x, z, h] of [[-42, -14, 3], [-34, -16, 2.2], [-42, 4, 2.6], [-34, 6, 1.8]]) K.pillarBroken(x, z, h);
     for (const [x, z] of [[-40, 2], [-36, -1], [-38, -8]]) K.flowers(x, z, 8, 1.4, ['#b8ffe8', '#8affe0', '#ffffff']);
     // 見張り台の跡（北の空き地）：石の台と、まわりの崩れた柱
-    K.box(-10, -38, 4, 0.8, 4, 'stone2', { round: true }); K.box(-10, -38, 2.4, 0.5, 2.4, 'stone', { y: 0.8 });
+    K.ruinWatch(-10, -38);
     for (const [x, z, h, fl] of [[-20, -34, 3, false], [4, -40, 2.4, false], [16, -34, 3.4, false], [22, -38, 2, true], [-24, -40, 2.2, false]]) K.pillarBroken(x, z, h, fl);
     K.flowers(10, -36, 10, 1.8, ['#ffffff', '#ffe08a']);
     // 東の林の空き地：崩れた柱と、倒れた猫の像
     for (const [x, z, h, fl] of [[36, -2, 3, false], [42, 2, 2.4, false], [33, 3, 2, true]]) K.pillarBroken(x, z, h, fl);
-    K.catStatue(40, -4, 2.4, 1.2, 'stone');
+    K.ruinCatStatue(40, -4, 2.4, 1.2, null, { tz: 0.16, tx: -0.1, pose: 'worn' }); K.ruinChips(40, -4, 1.3, 7, 0.3);
     // 石のねこ像の台座のまわりの崩れた柱（外庭に入ったときの会話 c5_01 で、石像といっしょに映る。乱数の並びを変えないよう最後に置く）
     for (const [x, z, h, fl] of [[4.8, 11, 3.4, false], [10.6, 9, 4.2, false], [6.5, 15.4, 3, true]]) K.pillarBroken(x, z, h, fl);
+    K.ruinGrass();
   },
   // 石畳の丘：大階段の上の高台に、つながりの石畳と遺跡の入口（門構えと猫の像、結界）。ふもとに光の庭と崩れた塔
   ruinsHill(K) {
     // 神殿の建つところ（高台の北）には、木を生やさない
     K.flora({ trees: [['round', 3], ['pine', 2]], leaf: ['#5a9a4a', '#6aa858', '#4a8a44'], bush: 0.6, rocks: 0.4, rock: '#b0a890', skip: (x, z) => Math.abs(x) < 22 && z < -31 });
-    ruinsTemple(K, 0, -33);
+    K.ruinTemple(0, -33);
     K.catStatue(-8, -29, 0.3, 1.4, 'stone', '#8affe0'); K.catStatue(8, -29, -0.3, 1.4, 'stone', '#8affe0');
     // 高台：崩れた柱、大階段の上の燭台
     for (const [x, z, h, fl] of [[-14, -24, 3, false], [14, -24, 2.5, false], [-16, -14, 2, true], [18, -14, 3, false], [-20, -30, 2.2, false], [22, -30, 2.6, false]]) K.pillarBroken(x, z, h, fl);
-    for (const x of [-7, 7]) K.brazier(x, -13, '#8affe0', 1.2);
+    for (const x of [-7, 7]) { K.brazier(x, -13, '#8affe0', 1.2); K.ruinGlow(x, -13, '#8affe0', 0.8, 5); }
     // 丘のふもと：崩れた柱と花
     for (const [x, z, h, fl] of [[-12, 20, 3, false], [12, 18, 2.4, false], [-20, 26, 2, true], [22, 24, 3, false], [8, 30, 2, false]]) K.pillarBroken(x, z, h, fl);
     K.flowers(-6, 16, 10, 2); K.flowers(10, 24, 8, 1.6, ['#ffffff', '#b8ffe8']);
@@ -11973,18 +11872,24 @@ const ZONE_BUILD = {
     for (const [x, z, h] of [[-38, -2, 2.6], [-30, -2, 2], [-38, 14, 2.2], [-28, 18, 1.8]]) K.pillarBroken(x, z, h);
     for (const [x, z] of [[-34, 14], [-37, 1], [-28, 6]]) K.flowers(x, z, 8, 1.4, ['#b8ffe8', '#8affe0', '#ffffff']);
     // 崩れた塔（東）：円い石の壁の残りと、倒れた柱
-    for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 1.5 + 0.6, h = 1.2 + K.r() * 2.6; K.box(34 + Math.cos(a) * 3.2, 6 + Math.sin(a) * 3.2, 1.6, h, 1.0, 'stone', { ry: -a }); }
+    K.ruinTower(34, 6, 3.2, Array.from({ length: 9 }, () => 1.2 + K.r() * 2.6), 0.6, Math.PI / 6);
     K.pillarBroken(30, 10, 4, true); K.pillarBroken(37, -1, 2.6, false);
     K.strokeBoards();
+    K.ruinGrass({ skip: (x, z) => Math.abs(x) < 20 && z < -31 });
   },
   // 壁画の大広間：南の入口の間から、北の大広間へ。大広間の西・東・北の壁に壁画。北の口は崩れた迷宮へ
   ruinsIn(K) {
-    K.mural(-25.8, -15, Math.PI / 2, 0); K.mural(25.8, -15, -Math.PI / 2, 1); K.mural(-12, -29.8, 0, 2);
+    K.ruinMural(-25.8, -15, Math.PI / 2, 0); K.ruinMural(25.8, -15, -Math.PI / 2, 1); K.ruinMural(-12, -29.8, 0, 2);
     for (const z of [-24, -6]) for (const x of [-17, -9, 9, 17]) K.column(x, z, 7, 0.6, 'stone');
-    for (const [x, z] of [[-6, -27], [6, -27], [-10, 26], [10, 26]]) K.brazier(x, z, '#8affe0', 1.2);
-    for (let i = 0; i < 8; i++) K.mesh(new THREE.RingGeometry(0.5, 0.6, 24), K.glow('#8affe0', 1.2), 0, 0.03, 26 - i * 4, { rx: -Math.PI / 2, noShadow: true });
+    for (const [x, z] of [[-6, -27], [6, -27], [-10, 24.6], [10, 24.6]]) { K.brazier(x, z, '#8affe0', 1.2); K.ruinGlow(x, z, '#8affe0', 0.85, 7); }
+    // 床の肉球が、入口から大広間へみちびく。まん中に、樹と四匹のモザイク
+    for (let i = 0; i < 7; i++) K.ruinPawInlay(i % 2 ? 0.5 : -0.5, 26 - i * 3.4, 1);
+    K.ruinMosaic(0, -12, 6);
     // 入口の間：門番の猫の像（目が光る）
     for (const x of [-10, 10]) K.catStatue(x, 12, Math.PI, 1.3, 'stone', '#8affe0');
+    // 天井の割れ目からの日ざし
+    K.ruinSun(-1.2, -19, 1.5); K.ruinSun(14.5, 13, 1.2, { dx: -1.4 }); K.ruinSun(-20.5, -7.5, 1.1, { dx: 1.2, dz: 1 });
+    K.ruinDressing({ keep: [[-25.8, -15, 5], [25.8, -15, 5], [-12, -29.8, 5]] });
   },
   // 崩れた迷宮：入口の間・小部屋・地下墓所・宝物庫・墓守の部屋・封印の扉の間。時の水晶と、今の瓦礫・昔の石の壁（K.timeShift）
   ruinsMaze(K) {
@@ -11994,25 +11899,32 @@ const ZONE_BUILD = {
     const open = storyCond('scene:c5_03');
     // 封印の扉：c5_03 でタマが封印を解くと開き、そのあとは開いたまま
     K.sealDoor(0, -46.2, 0, open);
-    for (let i = 0; i < 4; i++) K.mesh(new THREE.RingGeometry(0.5, 0.6, 24), K.glow('#8affe0', 1.2), 0, 0.03, 46 - i * 4, { rx: -Math.PI / 2, noShadow: true });
+    for (let i = 0; i < 4; i++) K.ruinPawInlay(i % 2 ? 0.5 : -0.5, 46 - i * 3.4, 1);
     // 地下墓所（中段の西から二つ目の小部屋）の石の棺と、宝物庫（北の段の東から二つ目）の台座
-    for (const x of [-13, -5]) K.box(x, 9, 1.4, 0.8, 2.6, 'stone2');
-    K.box(15, -19, 1.2, 1, 1.2, 'stone2'); K.mesh(new THREE.OctahedronGeometry(0.3), K.glow('#8affe0', 2.4), 15, 1.4, -19);
-    for (const [x, z] of [[-6, -42], [6, -42]]) K.brazier(x, z, '#8affe0', 1.2);
+    for (const x of [-13, -5]) K.ruinCoffin(x, 9);
+    K.ruinTreasure(15, -19);
+    for (const [x, z] of [[-6, -42], [6, -42]]) { K.brazier(x, z, '#8affe0', 1.2); K.ruinGlow(x, z, '#8affe0', 0.85, 7); }
     // 墓守の部屋（中段の西のはし）：石の寝台と、ろうそくの燭台
-    K.box(-33.5, 6.5, 1.4, 0.7, 2.4, 'stone2'); for (const [x, z] of [[-33.5, 9.5], [-21.5, 1]]) K.brazier(x, z, '#ffc86a', 1.0);
+    K.ruinBed(-33.5, 6.5); for (const [x, z] of [[-33.5, 9.5], [-21.5, 1]]) { K.brazier(x, z, '#ffc86a', 1.0); K.ruinGlow(x, z, '#ffc86a', 1.3, 7); }
     K.timeShift();
+    for (const [x, z, w, dx] of [[-20, 41, 1.4, 1.5], [21, 33, 1.2, -1.5], [28, -9, 1.1, 1.2], [-9, 20, 1.1, 1.2], [9, -22, 1.1, -1.2], [-26, -37, 1.4, 1.5]]) K.ruinSun(x, z, w, { dx });
+    K.ruinDressing({ keep: [[0, -46, 6]] });
   },
 
   // 封印の間：樹の根をかたどった祭壇と、床に広がる光る根
   ruinsSeal(K) {
-    K.box(0, -9, 3.4, 1.2, 2.2, 'stone2', { round: true });
-    const gem = K.mesh(new THREE.OctahedronGeometry(0.5), K.glow('#8affe0', 2.4), 0, 2.1, -9);
+    K.ruinAltar(0, -9);
+    K.sealDoor(0, 11.2, Math.PI, true, 1, { lamp: false });   // 迷宮の側と同じ門（入ってきた扉なので、開いたまま。灯りは、そばのかがり火でたりる）
+    const gem = K.mesh(caveGemOne(1.25, 0.42), caveCrystalMat('#8affe0', 1.6, 0.85), 0, 2.1, -9, { noShadow: true });
     K.tick((dt, t) => { gem.rotation.y += dt * 0.5; gem.position.y = 2.1 + Math.sin(t * 1.5) * 0.08; });
-    for (let i = 0; i < 7; i++) { const a = Math.PI * (0.15 + i * 0.7 / 6), len = 5 + (i % 3) * 1.5; K.mesh(new THREE.BoxGeometry(0.16, 0.04, len), K.glow('#8affe0', 1.2), Math.cos(a) * (len / 2 + 1.2), 0.03, -9 + Math.sin(a) * (len / 2 + 1.2), { ry: Math.PI / 2 - a, noShadow: true }); }
+    for (let i = 0; i < 7; i++) {
+      const a = Math.PI * (0.15 + i * 0.7 / 6), len = 5 + (i % 3) * 1.5, q = d => [Math.cos(a + Math.sin(d * 0.9 + i) * 0.09) * d, -9 + Math.sin(a + Math.sin(d * 0.9 + i) * 0.09) * d], L = [1.5, 2.6, 3.8, 5, 6.2, 7.4, 8.4].filter(d => d <= len + 1.4);
+      K.ruinFloorRoot(L.map(q), 0.085); const k = 3.4 + (i % 3) * 0.8, [x, z] = q(k), b = a + (i % 2 ? 0.55 : -0.55); K.ruinFloorRoot([[x, z], [x + Math.cos(b) * 0.9, z + Math.sin(b) * 0.9], [x + Math.cos(b + 0.2) * 1.9, z + Math.sin(b + 0.2) * 1.9]], 0.05);
+    }
     for (const z of [-6, 2]) for (const x of [-7, 7]) K.column(x, z, 7, 0.6, 'stone');
-    for (const x of [-4, 4]) K.brazier(x, 6, '#8affe0', 1.2);
+    for (const x of [-4, 4]) { K.brazier(x, 6, '#8affe0', 1.2); K.ruinGlow(x, 6, '#8affe0', 0.7, 6); }
     K.light(0, 5, -8, '#8affe0', 6, 14);
+    K.ruinDressing({ keep: [[0, -10, 6]] });
   },
 
   // ---------------- 第六章 ----------------
