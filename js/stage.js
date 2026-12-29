@@ -1532,8 +1532,8 @@ const STAGE_ITEMS = {
 const STAGE_FX = {
   // おなかが鳴る：'growl:クロ'。体がふるえる（音は鳴らさない）
   growl(arg) { const a = this.actors[arg]; if (!a) return; a.growlT = 1.5; },
-  // 左手の食べ物を、がつがつ食べる：'munch:クロ'（1.3 秒。食べおわった姿は、行の later の hold で）
-  munch(arg) { const a = this.actors[arg]; if (!a) return; a.gesture('munch'); for (let i = 0; i < 5; i++) Sfx.munch(i * 0.26); },
+  // 左手の食べ物を、がつがつ食べる：'munch:クロ'（1.3 秒。食べおわった姿は、行の later の hold で。音は鳴らさない）
+  munch(arg) { const a = this.actors[arg]; if (!a) return; a.gesture('munch'); },
   // 足音：'step'（一歩ずつ間をおいて歩く場面。土をふむ、小さな音）
   step() { Sfx.step(); },
   // しっぽをからめる：'tailWrap:ミケ,タマ' で、ミケがタマのとなりへ行って並び、二本のしっぽをねじった縄のようにからめる
