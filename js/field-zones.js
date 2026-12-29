@@ -31,9 +31,9 @@ function rollerLane(z, x0, x1, n, o) {
 }
 // ごろごろ切り通しの床：乾いた土と砂利、ところどころに草（env.js の floorTextures の 'canyon'）
 const CANYON_FLOOR = { pattern: 'canyon', floor: '#cbb38c', floor2: '#bea37a', grass: '#8aa45e', mesa: {} };
-// ミャオ街道・丘の風車：物語で粉ひき猫をおろすまで（c2_01c〜c2_01e の会話シーンの中も）は、羽根が止まっている
-const MILL_REST = Math.PI / 4, MILL_SCENES = ['c2_01c', 'c2_01d', 'c2_01e'];
-const millStopped = view => MILL_SCENES.includes(view && view.st && view.id) || (Save.data.story ? !storyCond('scene:c2_01e') : false);
+// ミャオ街道・丘の風車：物語で粉ひき猫をおろすまで（c2_01c の会話シーンの中も）は、羽根が止まっている
+const MILL_REST = Math.PI / 4, MILL_SCENE = 'c2_01c';
+const millStopped = view => !!(view && view.st && view.id === MILL_SCENE) || (Save.data.story ? !storyCond('scene:' + MILL_SCENE) : false);
 // 風車の前の小道（麦を植えない円。戦闘の背景の畑には使わない）
 const WHEAT_HILL_PATH = [[4.6, -18.2, 1.9], [3.1, -16.4, 2.1], [1.6, -14.5, 2.1], [0, -13.2, 1.9], [0.4, -16.8, 1.9], [1.9, -18, 1.4]];
 const FIELD_ZONES = {
@@ -507,11 +507,11 @@ const FIELD_ZONES = {
     ],
     anchor: [12, 80], exits: [{ key: 'b', to: 'road1' }, { key: 'a', to: 'road_rest' }],
     notes: [{ at: [8, 76], face: 0, post: ['↑ 街道の宿場（丘をこえて）', '↓ ひょうたん池・ぽかぽか村'], title: '道しるべ', text: '「北　街道の宿場（丘の上の風車をこえて）／南　ひょうたん池・ぽかぽか村」' },
-      { at: [-3, -22], mark: 1.0, until: 'scene:c2_01e', title: '丘のてっぺん', text: '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。……風車は、止まっている。' },
-      { at: [-3, -22], mark: 1.0, when: 'scene:c2_01e', title: '丘のてっぺん', text: '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。風車が、ぎいぎいと回っている。' }],
+      { at: [-3, -22], mark: 1.0, until: 'scene:c2_01c', title: '丘のてっぺん', text: '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。……風車は、止まっている。' },
+      { at: [-3, -22], mark: 1.0, when: 'scene:c2_01c', title: '丘のてっぺん', text: '丘のてっぺんのベンチ。北の道を下れば、街道の宿場だ。……ふり返ると、ひょうたん池が、きらきら光っている。風車が、ぎいぎいと回っている。' }],
     // 粉ひき猫：風車が回りだしてから（シロがいなくなって、畑で特訓しているあいだは、粉をとどけに出ている）
     npcs: [
-      { key: 'konahiki', after: 'c2_01e', until: 'scene:c2_03d', at: [4.6, -16.9], face: -0.9, lines: ['ゆうべから、いちばんうれしかったのはな。あんたが、顔を上げてくれたことだよ。', '宿場は、北へ丘をくだった先だ。茶屋のだんごは、うちの粉だぞ。'] },
+      { key: 'konahiki', after: 'c2_01c', until: 'scene:c2_03d', at: [4.6, -16.9], face: -0.9, lines: ['ゆうべから、いちばんうれしかったのはな。あんたが、顔を上げてくれたことだよ。', '宿場は、北へ丘をくだった先だ。茶屋のだんごは、うちの粉だぞ。'] },
       { key: 'konahiki', after: 'c2_03f', at: [4.6, -16.9], face: -0.9, lines: ['粉をとどけに行ってるあいだに、畑で大さわぎがあったって？　……けががなくて、なによりだ。', '黒い猫に言っといてくれ。綱の係は、いつでもあけてあるってな。'],
         v: [['done', '近ごろは、通る猫がみんな、上を向いて歩いとる。手をふってくれるのもいるんだ。……上りがいがあるよ。']] },
     ] },

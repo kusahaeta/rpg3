@@ -139,7 +139,7 @@ const SHOTS = {
 
   // 05：会話（4 匹を 2×2 で 1 枚に並べる）。第二章「綿毛の上の子猫」で、大きなたんぽぽの綿毛のてっぺんで、タマが丸くなって眠っているところ（「……すぴー……。」）
   async tama(api) {
-    await api.ev(`Debug.jump(1, 7); true`);
+    await api.ev(`Debug.jump(1, 5); true`);
     await scene(api, 'c2_03');
     await api.run(2);
     await talkTo(api, '……すぴー……。', false);
@@ -190,7 +190,7 @@ const SHOTS = {
 
   // 05：会話。第二章「自称・天才魔法使い」で、シロが「さあさあ、よってらっしゃい！…」と名のるところ
   async shiro(api) {
-    await api.ev(`Debug.jump(1, 5); true`);
+    await api.ev(`Debug.jump(1, 3); true`);
     await scene(api, 'c2_02');
     await api.run(2);
     await talkTo(api, 'さあさあ、よってらっしゃい！　世界一の天才魔法使い、シロさまの魔法をお見せするわ！');
