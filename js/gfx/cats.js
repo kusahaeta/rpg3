@@ -259,7 +259,7 @@ function buildCat(key, opt = {}) {
   const hips = new THREE.Group(); hips.position.y = CAT.HIP; root.add(hips);
 
   // ---------- 胴体 ----------
-  const bodyGeo = lathe([[0.001, -0.07], [0.12, -0.065], [0.18, 0.0], [0.2, 0.09], [0.185, 0.19], [0.15, 0.27], [0.1, 0.33], [0.001, 0.35]], 28);
+  const bodyGeo = lathe([[0.001, -0.07], [0.12, -0.065], [0.18, 0.0], [0.2, 0.09], [0.195, 0.18], [0.175, 0.262], [0.13, 0.322], [0.001, 0.355]], 28);   // 胸の上をふくらませる（まっすぐすぼめると、長い首に見える）
   bodyGeo.rotateY(Math.PI);   // 継ぎ目を背中へ
   const bodyM = T('#ffffff', { map: catBodyTex(L) });
   const body = P(bodyGeo, bodyM, { oc: lineCol }); body.scale.z = 0.86; hips.add(body);
@@ -278,12 +278,12 @@ function buildCat(key, opt = {}) {
   // ---------- 腕（短い） ----------
   const arm = side => {
     const pv = new THREE.Group(); pv.position.set(0.16 * side, 0.27, 0.01); hips.add(pv);
-    const up = P(new THREE.CapsuleGeometry(0.052, 0.06, 4, 10), furM, { oc: lineCol }); up.position.y = -0.05; pv.add(up);
+    pv.add(P(upperArmGeo(side), furM, { oc: lineCol }));
     const el = new THREE.Group(); el.position.y = -0.1; pv.add(el);
     const fo = P(new THREE.CapsuleGeometry(0.048, 0.03, 4, 10), furM, { oc: lineCol }); fo.position.y = -0.02; el.add(fo);
     const paw = P(new THREE.SphereGeometry(0.058, 14, 10), pawM, { oc: lineCol }); paw.position.y = -0.07; paw.scale.set(1, 0.95, 0.9); el.add(paw);
     const grip = new THREE.Group(); grip.position.y = -0.085; el.add(grip);
-    return { pv, el, grip, paw };
+    return { pv, el, grip, paw, side };
   };
   const armR = arm(-1), armL = arm(1);
 
@@ -385,7 +385,7 @@ function buildCat(key, opt = {}) {
     const inner = new THREE.Mesh(geo, T(tex ? '#ffffff' : L.capeIn || L.cape, { side: THREE.BackSide, ...(tex ? { map: outfitCapeTex(L) } : {}) })); cp.add(inner);
     const ol = new THREE.Mesh(geo, outlineMat(dark(tex ? L.capeTexCol[0] : L.cape), 0.0026)); ol.userData.outline = true; cp.add(ol);
     if (tex) outfitCapeTrim(cp, L, 0.4, 0.34, 0.1, P, T);
-    for (const s of [-1, 1]) { const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), accM); clasp.position.set(s * 0.11, 0.0, 0.07); neck.add(clasp); }
+    for (const s of [-1, 1]) { const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), accM); clasp.position.set(s * 0.12, 0.0, 0.078); neck.add(clasp); }
     if (L.collar) {   // 立ち襟（マオウ）
       const cg = capeGeo(0.34, 0.26, 0.2, 0.12); cg.rotateX(Math.PI); cg.translate(0, 0.0, 0);
       const col = new THREE.Group(); col.position.set(0, 0.02, -0.1); col.rotation.x = -0.25; neck.add(col);
@@ -404,8 +404,8 @@ function buildCat(key, opt = {}) {
   }
   // 首輪と鈴
   if (L.bell) {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.125, 0.018, 6, 24), T(L.bell)); band.rotation.x = Math.PI / 2; neck.add(band);
-    const b = P(new THREE.SphereGeometry(0.03, 12, 10), T('#ffd24a', { emissive: new THREE.Color('#ffd24a'), emissiveIntensity: 0.2 })); b.position.set(0, -0.035, 0.13); neck.add(b);
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.134, 0.018, 6, 24), T(L.bell)); band.rotation.x = Math.PI / 2; neck.add(band);
+    const b = P(new THREE.SphereGeometry(0.03, 12, 10), T('#ffd24a', { emissive: new THREE.Color('#ffd24a'), emissiveIntensity: 0.2 })); b.position.set(0, -0.035, 0.14); neck.add(b);
   }
   // リボン（首もと）
   if (L.ribbon) {
@@ -415,7 +415,7 @@ function buildCat(key, opt = {}) {
   // 鎧（クロ：肩当てと胸当て）
   if (L.armor) {
     const aM = T(L.armor, { emissive: new THREE.Color(L.armor), emissiveIntensity: 0.05 });
-    for (const a of [armR, armL]) { const sh = P(new THREE.SphereGeometry(0.075, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), aM); sh.position.y = 0.01; sh.scale.set(1.05, 0.9, 1.05); a.pv.add(sh); }
+    for (const a of [armR, armL]) { const sh = P(new THREE.SphereGeometry(0.075, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), aM); sh.position.set(-0.014 * a.side, -0.012, 0); sh.rotation.z = -0.45 * a.side; sh.scale.set(1.05, 0.9, 1.05); a.pv.add(sh); }   // 肩の丸みにそって外へ傾ける
     const belt = P(new THREE.TorusGeometry(0.19, 0.022, 6, 28), T('#3a2e2a')); belt.rotation.x = Math.PI / 2; belt.scale.y = 0.86; belt.position.y = 0.06; hips.add(belt);
     const bk = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.05, 0.02), accM); bk.position.set(0, 0.06, 0.168); hips.add(bk);
   }
@@ -427,7 +427,7 @@ function buildCat(key, opt = {}) {
   }
   // ベスト・服（胴にかぶせる）
   if (L.vest) {
-    const vg = lathe([[0.19, 0.0], [0.205, 0.09], [0.19, 0.19], [0.155, 0.27], [0.11, 0.32]], 24); vg.rotateY(Math.PI);
+    const vg = lathe([[0.19, 0.0], [0.205, 0.09], [0.2, 0.18], [0.18, 0.262], [0.136, 0.32]], 24); vg.rotateY(Math.PI);
     const v = P(vg, T(L.vest, { side: THREE.DoubleSide })); v.scale.set(1.04, 1, 0.9); hips.add(v);
   }
   // はちまき（ミケ）
@@ -664,6 +664,15 @@ function buildCat(key, opt = {}) {
   return model;
 }
 
+// 上腕（腕の付け根 pv の座標）：肩の玉を少し胴の中へ寄せて下げ、胴の丸みにつなげる。まっすぐな筒だと、肩の角が胴の外へ出て四角く見える。
+//   ひじの側の玉は、前腕の上の端と重なる所に置く。side：左腕 1・右腕 -1、grow：太らせる量（袖）
+function upperArmGeo(side, grow = 0, seg = 14) {
+  const x0 = -0.002, dx = 0.012, y0 = -0.09, y1 = -0.024, ra = 0.05 + grow, rb = 0.049 + grow, len = Math.hypot(dx, y1 - y0), C = 6, pts = [];
+  const k = Math.asin((ra - rb) / len);   // 二つの玉に、なめらかに接する筒
+  for (let i = 0; i <= C; i++) { const a = -Math.PI / 2 + i / C * (Math.PI / 2 + k); pts.push([Math.max(0.0005, Math.cos(a) * ra), Math.sin(a) * ra]); }
+  for (let i = 0; i <= C; i++) { const a = k + i / C * (Math.PI / 2 - k); pts.push([Math.max(0.0005, Math.cos(a) * rb), len + Math.sin(a) * rb]); }
+  return lathe(pts, seg).rotateZ(side * Math.atan2(dx, y1 - y0)).translate(side * x0, y0, 0);
+}
 // しっぽの節：下の半球（半径 ra、中心が原点）＋ 上へ len のびて半径 rb になる筒。tip：先の節は上も半球で閉じる
 function tailSegGeo(ra, rb, len, tip) {
   const pts = [], C = 4;

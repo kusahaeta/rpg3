@@ -190,7 +190,7 @@ function outfitTopper(L, { headG, P, T, upd }) {
 
 // ---------- 服 ----------
 // 胴の旋盤（buildCat の胴より少し大きく。u=0.5 が正面、u<0.5 がキャラクターの右側。v=0 が下）
-const SUIT_PROFILE = [[0.136, -0.072], [0.194, -0.004], [0.214, 0.09], [0.2, 0.19], [0.165, 0.27], [0.118, 0.322]];
+const SUIT_PROFILE = [[0.136, -0.072], [0.194, -0.004], [0.214, 0.09], [0.209, 0.18], [0.189, 0.262], [0.143, 0.32]];
 function suitRadius(y) {   // 高さ y での上着の半径（ボタンを面に置く）
   const p = SUIT_PROFILE; for (let i = 1; i < p.length; i++) if (y <= p[i][1]) { const k = (y - p[i - 1][1]) / (p[i][1] - p[i - 1][1]); return lerp(p[i - 1][0], p[i][0], k); }
   return p[p.length - 1][0];
@@ -248,30 +248,30 @@ function outfitSuit(L, { neck, hips, armR, armL, legR, legL, P, T }) {
   const sleeve = (a, col, o = {}) => {
     const m = T(col);
     if (o.puff) { const p = P(new THREE.SphereGeometry(0.085, 14, 10), m, { oc: dark2(col) }); p.position.y = -0.045; p.scale.set(1, 0.95, 1); a.pv.add(p); }
-    else { const u = P(new THREE.CapsuleGeometry(0.062, 0.06, 4, 12), m, { oc: dark2(col) }); u.position.y = -0.05; a.pv.add(u); }
+    else { a.pv.add(P(upperArmGeo(a.side, 0.01), m, { oc: dark2(col) })); }
     if (o.long) { const f = P(new THREE.CapsuleGeometry(0.057, 0.03, 4, 12), m, { oc: dark2(col) }); f.position.y = -0.02; a.el.add(f); }
-    if (o.wide) { const w = P(new THREE.CylinderGeometry(0.068, 0.088, 0.1, 14, 1, true), T(col, { side: THREE.DoubleSide }), { oc: dark2(col) }); w.position.y = -0.085; a.pv.add(w); }
+    if (o.wide) { const w = P(new THREE.CylinderGeometry(0.05, 0.088, 0.1, 14, 1, true), T(col, { side: THREE.DoubleSide }), { oc: dark2(col) }); w.position.set(-0.006 * a.side, -0.085, 0); w.rotation.z = 0.12 * a.side; a.pv.add(w); }
     if (o.cuff) { const cf = P(new THREE.TorusGeometry(0.056, 0.016, 6, 18), T(o.cuff), { oc: dark2(o.cuff), thick: 0.0015 }); cf.rotation.x = Math.PI / 2; cf.position.y = o.long ? -0.045 : -0.1; (o.long ? a.el : a.pv).add(cf); }
   };
   const pants = (lg, col) => { const t = P(new THREE.CapsuleGeometry(0.076, 0.04, 4, 12), T(col), { oc: dark2(col) }); t.position.y = -0.05; lg.pv.add(t); };
   if (kind === 'sweater') {
     for (const a of [armR, armL]) sleeve(a, c0, { long: true, cuff: c1 });
-    const tn = P(new THREE.TorusGeometry(0.112, 0.036, 8, 28), T(c0), { oc }); tn.rotation.x = Math.PI / 2; tn.scale.y = 0.88; tn.position.y = 0.004; neck.add(tn);
+    const tn = P(new THREE.TorusGeometry(0.126, 0.036, 8, 28), T(c0), { oc }); tn.rotation.x = Math.PI / 2; tn.scale.y = 0.88; tn.position.y = 0.004; neck.add(tn);
   } else if (kind === 'happi') {
     for (const a of [armR, armL]) sleeve(a, c0, { wide: true });
     const belt = P(new THREE.TorusGeometry(0.212, 0.024, 6, 32), T(c2), { oc: dark2(c2) }); belt.rotation.x = Math.PI / 2; belt.scale.y = 0.88; belt.position.y = 0.05; hips.add(belt);
     const kn = P(new THREE.SphereGeometry(0.03, 10, 8), T(c2), { oc: dark2(c2) }); kn.scale.set(1.3, 0.8, 0.6); kn.position.copy(onFront(0.05, 0.03)).setX(0.08); hips.add(kn);
     // はちまきは帽子の枠なので、ここでは首もとのたたんだ襟だけ
-    const col = P(new THREE.TorusGeometry(0.118, 0.02, 6, 28), T(c1), { oc: '#8a8a96' }); col.rotation.x = Math.PI / 2; col.scale.y = 0.88; col.position.y = 0.0; neck.add(col);
+    const col = P(new THREE.TorusGeometry(0.138, 0.02, 6, 28), T(c1), { oc: '#8a8a96' }); col.rotation.x = Math.PI / 2; col.scale.y = 0.88; col.position.y = 0.0; neck.add(col);
   } else if (kind === 'tux') {
     for (const a of [armR, armL]) sleeve(a, c0, { long: true, cuff: c1 });
     for (const lg of [legR, legL]) pants(lg, c0);
     // 蝶ネクタイ：二つの三角と、まん中の結び目
-    const bm = T(c2), bow = new THREE.Group(); bow.position.set(0, 0.0, 0.118); neck.add(bow);
+    const bm = T(c2), bow = new THREE.Group(); bow.position.set(0, 0.0, 0.134); neck.add(bow);
     for (const s of [-1, 1]) { const w = P(new THREE.ConeGeometry(0.03, 0.06, 4), bm, { oc: dark2(c2), thick: 0.0015 }); w.rotation.z = s * Math.PI / 2; w.scale.z = 0.5; w.position.x = s * 0.03; bow.add(w); }
     const k = P(new THREE.SphereGeometry(0.016, 8, 6), bm, { oc: dark2(c2), thick: 0.0015 }); k.position.z = 0.006; bow.add(k);
     // 白い立ち襟
-    const cl = new THREE.Mesh(new THREE.CylinderGeometry(0.108, 0.118, 0.035, 28, 1, true), T(c1, { side: THREE.DoubleSide })); cl.scale.z = 0.88; cl.position.y = 0.012; neck.add(cl);
+    const cl = new THREE.Mesh(new THREE.CylinderGeometry(0.126, 0.143, 0.035, 28, 1, true), T(c1, { side: THREE.DoubleSide })); cl.scale.z = 0.88; cl.position.y = 0.012; neck.add(cl);
   } else if (kind === 'clown') {
     // 袖とズボンは、胴と反対の色（右の胴が c0 なら右の袖は c1）
     sleeve(armR, c1, { puff: true, cuff: c2 }); sleeve(armL, c0, { puff: true, cuff: c2 });
