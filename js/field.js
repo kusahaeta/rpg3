@@ -385,7 +385,7 @@ class FieldView extends BaseView {
     const broken = this.s.set(this.s.broken, this.zoneId);
     this.crystals = [];
     for (let i = 0; i < Z.crystals; i++) {
-      const p = this.freeSpot(1.2);
+      const at = Z.postAt && Z.postAt[i], p = at ? { x: at[0], z: at[1] } : this.freeSpot(1.2);   // 置き場所が決まっている丸太
       const c = this.makeScratchPost(), y = put(c.g, p.x, p.z); this.scene.add(c.g); col(p.x, p.z, 0.25);
       const b = broken.has(i); if (b) c.setUsed(this.rand() * Math.PI * 2);
       this.crystals.push({ id: i, pos: V3(p.x, y, p.z), broken: b, ...c });
@@ -2340,7 +2340,7 @@ class FieldView extends BaseView {
     if (q && !o.can(q)) { flags[fk] = true; Save.save(); this.startTalk(TIME_CRYS[q.k], [q.k === 'P' ? '金の水晶は、暗く沈んでいる。……遺跡はもう「昔」の姿なので、ふれても何も起きない。' : '青の水晶は、暗く沈んでいる。……遺跡はもう「今」の姿なので、ふれても何も起きない。', ...about], null, true); this.checkTimeTrap(o); return; }
     const past = !o.past, first = fk && !flags[fk];
     o.set(past); flags[o.S.id] = past; if (fk) flags[fk] = true; Save.save();
-    const p = this.player.pos, col = past ? '#ffc86a' : '#8affe0';
+    const p = this.player.pos, col = past ? '#ffc86a' : q && q.k === 'N' ? q.col : '#8affe0';
     GFX.flash(past ? '#ffe8c0' : '#d8fff4', 0.5, 0.7);
     this.fx.ring(p.clone().add(V3(0, 0.1, 0)), col, { r: 9, life: 1.0, width: 0.3 });
     this.p.burst(p.clone().add(V3(0, 1.2, 0)), col, 60, { speed: 5, up: 1, life: 1.0, size: 0.1 });

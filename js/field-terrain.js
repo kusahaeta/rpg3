@@ -708,7 +708,7 @@ function backstageDoorFrame(out, g, w, thick, dh, room, T) {
 }
 // 古代遺跡の扉：砂色の一枚石の扉板に、浮き彫りの枠と青銅の帯。鏡板には光る線で彫った世界樹（幹は合わせ目、枝と根は左右へ、梢の弧）。
 //   閉じると左右の彫りがそろって一本の樹になる。まわりは猫の耳の柱頭をのせた石の柱と、光る宝石のかなめ石のまぐさ（ruinFrameFace）
-//   封印の扉（ZoneKit.sealDoor）と同じ一族の、ふだんの扉。封印の間（ruins_seal）は、もとの扉のまま
+//   封印の扉（ZoneKit.sealDoor）と同じ一族の、ふだんの扉。封印の間（ruins_seal）の口は、両側とも封印の扉
 const RUIN_DOOR_M = {};
 function ruinDoorMats() {
   if (RUIN_DOOR_M.slab) return RUIN_DOOR_M;
@@ -934,6 +934,8 @@ const ARCH_STYLES = {
   // にゃんこファンタジーの野外：木立（# は木の茂る地面。ZoneKit の flora で木を植える）と、岩の崖（# は切り立った岩）
   // outdoor：flora ＝ 木立、cliff ＝ 岩の崖。cap ＝ 崖の上端の草の色、path ＝ 土の道の色、exit: arch ＝ 木のアーチの門
   woods: { look: 'cliff', outdoor: 'flora', roof: false, canopy: 3.2, rock: '#8a7458', cap: '#6aa048', path: '#c2a070', trim: '#5a3a22', step: '#b0a288', glass: '#bfe8ff', glow: '#ffd27a', rail: 'wood', door: 'swing', lift: 'cage', exit: 'arch' },
+  // 古代遺跡の外（外庭・石畳の丘）：形は木立と同じ。masonry：石畳・切り石の擁壁・遺跡の部品を js/ruins.js で作る
+  ruinwoods: { look: 'cliff', outdoor: 'flora', masonry: true, roof: false, canopy: 3.2, rock: '#8a7458', cap: '#6aa048', path: '#c2a070', trim: '#5a3a22', step: '#b0a288', glass: '#bfe8ff', glow: '#ffd27a', rail: 'wood', door: 'swing', lift: 'cage', exit: 'arch' },
   // capFloor：崖のてっぺんを、歩ける地面と同じ床の模様に（単色の緑だと、地面のそばで浮いて見える）。崖のふちの緑の縁（snowLip）もつけない
   crag: { look: 'cliff', outdoor: 'cliff', roof: false, skyline: 'rock', wallH: 5, rock: '#8a8478', cap: '#7aa858', capFloor: true, path: '#b89a70', trim: '#5a3a22', step: '#aaa294', glass: '#bfe8ff', glow: '#ffd27a', rail: 'wood', door: 'swing', lift: 'cage', exit: 'arch' },
   // 地層の岩山（ごろごろ切り通し）：明るい砂岩の地層の岩肌（strata）。崖の面を岩の中へでこぼこにへこませ、角を丸める（carve：へこみの最大 m。carveStep・carveRow：面を横・縦に割る間隔 m。細かいほど重い）。崖の上は草
@@ -956,7 +958,7 @@ const ARCH_STYLES = {
   // ニャハハ城・王家の書庫：くるみ色の板張りの壁、金の縁取り、夜空の色の天井
   nyaarchive: { look: 'palace', heavy: 'royal', roof: true, wallH: 8, wall: '#8a684e', wall2: '#6a4c38', trim: '#3a2618', cliff: '#7a5a44', ceil: '#2e2440', step: '#9a7a5e', glass: '#ffe8c0', glow: '#ffd27a', light: '#ffe8c8', rail: 'ice', door: 'swing', lift: 'cage', exit: 'gate' },
   // 古代遺跡の中（壁画の大広間・崩れた迷宮・封印の間）：苔むした古い石の壁（天井あり、青緑に光る縁取り）
-  ruin: { look: 'palace', roof: true, wallH: 8, wall: '#c8c0a4', wall2: '#a8a088', trim: '#5a5a48', cliff: '#b0aa90', ceil: '#6a6a58', step: '#b8b098', glass: '#bfffe8', glow: '#8affe0', light: '#e8fff4', rail: 'ice', door: 'ruin', lift: 'cage', exit: 'gate' },
+  ruin: { look: 'palace', masonry: true, roof: true, wallH: 8, wall: '#c8c0a4', wall2: '#a8a088', trim: '#5a5a48', cliff: '#b0aa90', ceil: '#6a6a58', step: '#b8b098', glass: '#bfffe8', glow: '#8affe0', light: '#e8fff4', rail: 'ice', door: 'ruin', lift: 'cage', exit: 'gate' },
   // ねこ神の夢・うとうとの庭：お菓子の木立と、ケーキの段（cake：段の側面はスポンジとクリームの層で、なめらか。柵は立てない）
   dreamgarden: { look: 'cliff', outdoor: 'flora', roof: false, canopy: 3, cake: true, rock: '#e8b8d8', cap: '#ffd8e8', path: '#fff0c8', trim: '#c88ab8', cliff: '#ffffff', step: '#ffe8f0', glass: '#bfe8ff', glow: '#ff9ad8', rail: 'none', door: 'swing', lift: 'cage', exit: 'arch' },
   // ねこ神の夢・へんてこ回廊とねこ神の寝所：うす紫の壁と、夜空の色の天井（ゆめかわいい宮殿）
@@ -1410,12 +1412,14 @@ function buildArchitecture(view, T) {
     bed: std(th.waterBed || S.waterBed || '#23404a', { roughness: 1, metalness: 0 }),
   };
   // 床：区画のテーマの模様（1マス = 1タイル）
-  const [fmap, femap] = S.cavern ? [] : floorTextures(th, view.ch.bg);
+  const [fmap, femap] = S.cavern || S.masonry ? [] : floorTextures(th, view.ch.bg);
   if (fmap) for (const t of [fmap, femap]) t.repeat.set(1, 1);
   mats.floor = S.cavern ? cavernFloorMat() : new THREE.MeshStandardMaterial({ map: fmap, emissiveMap: femap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: th.floorGlow ?? 0.9, metalness: style === 'station' ? 0.3 : 0.05, roughness: style === 'station' ? 0.5 : 0.85 });
   // 豊かな森（テーマの lush）：地面に色むら・木立のきわの影だまり・こもれび。木立の濃さの地図は、草むら（ZoneKit.lushGrass）でも使う
   // 地層の岩山の、塊の上面：床と同じ土の模様に、頂点の色で、崖のふちから離れるほど草の色をかける（carveRock）
   if (S.strata) mats.top = new THREE.MeshStandardMaterial({ map: fmap, vertexColors: true, metalness: 0, roughness: 0.95, flatShading: true });
+  // 古代遺跡（masonry）：石畳・切り石の材質と、光と影の地図（js/ruins.js）
+  view.ruin = null; if (S.masonry) Object.assign(mats, buildRuin(view, T, S).mats);
   view.canopy = lushZone(view) ? canopyMap(T) : null;
   if (view.canopy) lushGround(mats.floor, view.canopy);
   const { cols, rows, kind } = T, K = TK;
@@ -1579,7 +1583,8 @@ function buildArchitecture(view, T) {
         if (c % 4 === 2 && r % 4 === 2) { acc('iron').box(cx - 0.02, y - 1.1, cz - 0.02, cx + 0.02, y, cz + 0.02, 't'); acc('lamp').box(cx - 0.16, y - 1.5, cz - 0.16, cx + 0.16, y - 1.1, cz + 0.16, ''); }
       } else if (style === 'palace' && !cabinRoom(i)) {
         if (r % 4 === 0) acc('wall2', 4).box(x0, y - 0.6, z0 - 0.25, x1, y, z0 + 0.25, 't');   // 格天井の梁
-        if (c % 4 === 2 && r % 4 === 2) acc('glowSoft').quad([cx - 0.9, y - 0.03, cz - 0.9], [cx + 0.9, y - 0.03, cz - 0.9], [cx + 0.9, y - 0.03, cz + 0.9], [cx - 0.9, y - 0.03, cz + 0.9]);
+        if (S.masonry) { if (c % 4 === 0) acc('wall2', 4).box(x0 - 0.2, y - 0.42, z0, x0 + 0.2, y, z1, 't'); }
+        else if (c % 4 === 2 && r % 4 === 2) acc('glowSoft').quad([cx - 0.9, y - 0.03, cz - 0.9], [cx + 0.9, y - 0.03, cz - 0.9], [cx + 0.9, y - 0.03, cz + 0.9], [cx - 0.9, y - 0.03, cz + 0.9]);
       }
     }
     if (!walk(i) && k !== K.VOID) continue;
@@ -1672,7 +1677,8 @@ function buildArchitecture(view, T) {
       if (flat) { acc('trim').slab(ex, ez, -nx, -nz, CELL, yA - 0.45, yA, 0.08); acc('glow').slab(ex, ez, -nx, -nz, CELL, yA - 0.62, yA - 0.54, 0.04); }
       else acc('glow').wall(ex, ez, -nx, -nz, CELL, 0, 0, 0.03, [yB - 0.16, yB - 0.08], [yA - 0.16, yA - 0.08]);
     } else if (style === 'palace') {
-      if (flat) { acc('wall2', 4).slab(ex, ez, -nx, -nz, CELL, yA - 0.5, yA, 0.12); acc('glow').slab(ex, ez, -nx, -nz, CELL, yA - 0.62, yA - 0.56, 0.06); }
+      if (flat && S.masonry) acc('wall2', 4).slab(ex, ez, -nx, -nz, CELL, yA - 0.4, yA, 0.12);
+      else if (flat) { acc('wall2', 4).slab(ex, ez, -nx, -nz, CELL, yA - 0.5, yA, 0.12); acc('glow').slab(ex, ez, -nx, -nz, CELL, yA - 0.62, yA - 0.56, 0.06); }
     } else if (style === 'mine') {
       if (flat && !S.cavern) acc('wood').slab(ex, ez, -nx, -nz, CELL, yA - 0.35, yA, 0.12);
     } else if (flat && !S.capFloor) snowLip(ex, ez, -nx, -nz, CELL, top);   // 崖の上が床の模様の区画（capFloor）は、緑の縁をつけない
@@ -1710,7 +1716,8 @@ function buildArchitecture(view, T) {
         acc('cap').box(mx - 0.55, top + 1.1, mz - 0.55, mx + 0.55, top + 1.22, mz + 0.55, 'b');
       }
       if (straight && along % 5 === 2) { acc('iron').slab(ex, ez, nx, nz, 0.06, y0 + 3.3, y0 + 3.4, 0.5); acc('lamp').slab(ex, ez, nx, nz, 0.3, y0 + 2.9, y0 + 3.3, 0.55, 0.15); }
-    } else {   // palace
+    } else if (S.masonry) ruinWallTrim(acc, ex, ez, nx, nz, y0, top, straight && along % 4 === 0 && !(zone.notes || []).some(n => Math.hypot(n.at[0] - px, n.at[1] - pz) < 4.6) ? [px, pz] : null, view.ruin);   // 壁画のうしろには、付け柱を立てない
+    else {   // palace
       acc('wall2', 4).slab(ex, ez, nx, nz, CELL, y0, y0 + 0.55, 0.12);
       acc('glow').slab(ex, ez, nx, nz, CELL, y0 + 0.55, y0 + 0.6, 0.08);
       const cy = Math.min(top - 0.6, y0 + 6.2);
@@ -1789,7 +1796,7 @@ function buildArchitecture(view, T) {
     if (kind[i] !== K.STAIR || stairSeen[i] || rootRamp(i)) continue;
     const ch = T.ch[i], cells = T.flood(i, k => kind[k] === K.STAIR && T.ch[k] === ch && !stairSeen[k], k => { stairSeen[k] = 1; });
     const b = T.bounds(cells), s = T.stairs.get(i), steps = Math.max(2, Math.round(Math.abs(s.h1 - s.h0) / 0.3));
-    const base = Math.min(s.h0, s.h1) - 0.02, nose = style === 'station' || style === 'palace';
+    const base = Math.min(s.h0, s.h1) - 0.02, nose = !S.masonry && (style === 'station' || style === 'palace');
     for (let n = 0; n < steps; n++) {
       const t0 = n / steps, t1 = (n + 1) / steps, y = s.h0 + (s.h1 - s.h0) * (n + 0.5) / steps;
       const a0 = s.start + s.up * s.len * t0, a1 = s.start + s.up * s.len * t1;
@@ -1798,9 +1805,11 @@ function buildArchitecture(view, T) {
       const f = s.up < 0 ? hi : lo;   // 段鼻（下の段の側）
       if (s.axis === 'z') {
         acc('step', 4).box(X0, base, lo, X1, y, hi);
+        if (S.masonry) acc('wall2', 4).box(X0, y - 0.09, f - 0.07, X1, y + 0.004, f + 0.07, 'b');   // 段のふちの石
         if (nose) acc('glowSoft').box(X0 + 0.1, y - 0.04, f - 0.03, X1 - 0.1, y + 0.005, f + 0.03, 'b');
       } else {
         acc('step', 4).box(lo, base, Z0, hi, y, Z1);
+        if (S.masonry) acc('wall2', 4).box(f - 0.07, y - 0.09, Z0, f + 0.07, y + 0.004, Z1, 'b');
         if (nose) acc('glowSoft').box(f - 0.03, y - 0.04, Z0 + 0.1, f + 0.03, y + 0.005, Z1 - 0.1, 'b');
       }
     }
@@ -1919,7 +1928,7 @@ function buildArchitecture(view, T) {
   });
 
   // 土の道（,）：マスの形がそのまま出ないよう、ぼかした塗り絵を床に重ねる
-  if (T.paint.some(v => v)) {
+  if (T.paint.some(v => v) && !S.masonry) {   // 遺跡の道は、石畳の草のうすさで見せる（buildRuin）
     const P = 16, cv = document.createElement('canvas'); cv.width = cols * P; cv.height = rows * P;
     const g = cv.getContext('2d'), col = th.path || S.path || '#b8946a', rnd = seeded(cols * 31 + rows);
     // 道のマスの円をひとつの形にまとめて、ぼかしは一度だけ（マスごとにぼかすと、長い道で数秒かかる）
