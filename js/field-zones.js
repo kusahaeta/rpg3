@@ -7344,8 +7344,32 @@ class ZoneKit {
     this.mg(M.cloth, tilt(new THREE.BoxGeometry(3.2, 0.06, 1.9)), x, y, z, rot);
     for (const v of [-0.95, 0.95]) this.mg(M.valance, tilt(new THREE.PlaneGeometry(3.2, 0.32).translate(0, -0.18, v)), x, y, z, rot);
     const c = Math.cos(ry), sn = Math.sin(ry), P = (u, v) => [x + u * c + v * sn, z - u * sn + v * c];
-    for (let i = 0; i < 5; i++) { const [px, pz] = P(-1 + i * 0.5, 0); this.mesh(new THREE.SphereGeometry(0.16, 8, 6), goods[i % goods.length], px, 1.23, pz); }
+    if (goods === 'fish') this.fishGoods(x, z, ry);
+    else for (let i = 0; i < 5; i++) { const [px, pz] = P(-1 + i * 0.5, 0); this.mesh(new THREE.SphereGeometry(0.16, 8, 6), goods[i % goods.length], px, 1.23, pz); }
     this.boxCol(x, z, 2.8, 1.4, 1, ry);
+  }
+  // 魚屋の屋台の品物（goods: 'fish'）：前の列は笹の葉に並べた焼き魚（看板の「今日のおすすめ」）、奥の列は氷をしいた箱の生の魚（まん中のすき間は、会話の画で、うしろから前の焼き魚が見えるように）。形は会話で手に持つ焼き魚と同じ（stage.js の grilledFish）
+  //   区画の flags に fishTheft があるとき（第一章 c1_01）、前の列の一匹は、ミケが取る魚（v.stolenFish。fx の takeFish で消える）
+  fishGoods(x, z, ry) {
+    const y = this.gy(x, z) + 1.07, base = new THREE.Matrix4().compose(V3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, ry, 0)), V3(1, 1, 1));
+    const mat = c => this.mc['fish' + c] || (this.mc['fish' + c] = toon(c));
+    // 魚をねかせる：体の長いほう（y）を台の奥行きへ（頭が手前）、厚み（x）を上へ
+    const lay = (u, v, a, k) => new THREE.Matrix4().compose(V3(u, 0.055 * k, v), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, Math.PI / 2 + a, Math.PI / 2, 'YXZ')), V3(k, k, k));
+    const put = (u, v, a, k, cols) => {
+      const g = grilledFish('all', cols, mat), M = base.clone().multiply(lay(u, v, a, k));
+      g.updateMatrixWorld(true);
+      for (const o of g.children) if (o.position.x > -0.01) this.mg(o.material, o.geometry.applyMatrix4(M.clone().multiply(o.matrixWorld)), 0, 0, 0);   // 下になる側の目と筋は、はぶく
+    };
+    const theft = this.v.flags && this.v.flags.fishTheft;
+    [-1.05, -0.35, 0.35, 1.05].forEach((u, i) => {
+      this.mg(this.stdM('#5f9a4a', 0.7), new THREE.CircleGeometry(0.2, 14).scale(0.75, 1.5, 1).rotateX(-Math.PI / 2).rotateY(0.12 * (i % 2 ? 1 : -1)).translate(u, 0.012, 0.4).applyMatrix4(base), 0, 0, 0);
+      const a = 0.12 * (i % 2 ? 1 : -1);
+      if (theft && i === 1) { const g = new THREE.Group(), f = grilledFish('all'); g.add(f); g.applyMatrix4(base.clone().multiply(lay(u, 0.4, a, 1.1))); this.add(g); this.v.stolenFish = g; } else put(u, 0.4, a, 1.1);
+    });
+    this.mg('wood2', new THREE.BoxGeometry(2.5, 0.07, 0.56).translate(0, 0.035, -0.28).applyMatrix4(base), 0, 0, 0);
+    this.mg(this.stdM('#e4f2fa', 0.4), new THREE.BoxGeometry(2.38, 0.03, 0.46).translate(0, 0.07, -0.28).applyMatrix4(base), 0, 0, 0);
+    base.multiply(new THREE.Matrix4().makeTranslation(0, 0.075, 0));
+    [-1.02, -0.62, -0.22, 0.5, 0.95].forEach((u, i) => put(u, -0.28, 0.1 * (i % 3 - 1), 1.15, i % 3 === 2 ? ['#ff9a7a', '#d8644a'] : i % 2 ? ['#b8c8d8', '#8098b0'] : ['#8ab8d8', '#4f83a8']));
   }
   // 魚を干す棚
   fishRack(x, z, ry = 0) {
@@ -10403,7 +10427,7 @@ const ZONE_BUILD = {
     K.catHouse(12, 20.5, 8, 6, 4.2, 'n', { roof: 'roofRed', sign: '宿屋 ひだまり亭', lit: true });
     K.barrel(-8.8, 18.5); K.flowers(16.8, 17, 8, 1.2);
     // 魚屋の屋台と干し魚、東の家
-    K.stall(18.5, 1.5, -Math.PI / 2, 'clothRed', ['#8ab8d8', '#b8c8d8', '#ff9a7a']);
+    K.stall(18.5, 1.5, -Math.PI / 2, 'clothRed', 'fish');
     K.sign(17.2, 1.5, -Math.PI / 2, post ? 'ミケと魚屋' : '魚屋', '今日のおすすめ：焼き魚', '#8ad8ff', 3.1, 2.6);
     K.fishRack(21.5, -5, 0); K.fishRack(22, 5, 0); K.barrel(16.5, -2); K.barrel(16, 5);
     K.catHouse(30, -3, 5, 6, 3.4, 'w', { roof: 'roofOrange' });
