@@ -12871,8 +12871,9 @@ const ZONE_BUILD = {
       T.target = 1;
       [[1.1, 0.35], [1.25, 0.9], [1.45, 0.25], [1.7, 0.6], [2.0, 0.15]].forEach(([s, g]) => GFX.delay(s).then(() => { if (!T.held) T.target = g; }));
     };
-    // 樹がよみがえったあとに探索で訪れると、根には声の光が、霧には色がのこっている（c8_05c の舞台では、台詞に合わせて光る）
-    if (storyCond('flag:treeRevived') && K.v instanceof FieldView) for (const T of Object.values(tips)) { T.held = true; T.glow = T.target = 0.45; warmth(warm.to = 0.7); }
+    // 樹がよみがえったあとに探索で訪れると、霧に夜明けの色がのこっている（c8_05c の舞台では、台詞に合わせて変わる）。
+    // 根は光らせない：床を這う手前の根と、色がちがって見える
+    if (storyCond('flag:treeRevived') && K.v instanceof FieldView) warmth(warm.to = 0.7);
     for (const [x, z] of [[-4, 36], [4, 36], [-6, 10], [6, 10]]) K.abyssPillar(x, z, 1.4 + K.r());
   },
 
