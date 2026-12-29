@@ -8,6 +8,7 @@
 //  演出（js/stage.js）：f 表情 / g 身振り / to 相手 / r 周りの反応 / look 視線 / face 体の向き / stance 立ち方 /
 //    move 歩く / put その場へ移す（画の切りかえで道のりを飛ばす） / hold 小物 / arm 歩くあいだも腕だけの姿勢（手を引くなど） / enter 登場 / exit 退場 / defeat 撃破 / fx 効果 / cam カメラ / later [秒, 演出] / bgm 曲
 //    tune 一度だけ流す曲（登場人物の演奏。js/audio.js の TRACKS。流すあいだ BGM は小さくなる）。弾き終わるまで、押しても先へ進めない
+//    fresh 前の行の later の、まだ起きていない演出を捨てる（早く進められたとき、前の行の動きやカメラが割りこまないように）
 //    lock 秒 … そのあいだ、押しても先へ進めない（演出を見せきる。▼ も出さない）
 //    ud { 敵: { 状態 } } 敵の模型へ渡す状態（リスの mood・push・bow など。stage の cast にも書ける。calm: true の敵は、しゃべっても光らない）
 //  stage：どの区画のどこで演じるか（zone / at / face。at は地形マップの区画ならマス座標）。
@@ -25,35 +26,71 @@ const SCENES = {
   //   ・村長の焼き魚：ミケは森で食べそこねつづけ（c1_05〜c1_07）、キングネズミに分ける（c1_08）。クロは食べずに持っていて、朝の半分こを返す
   //   ・おなかの音：クロ（c1_03）→ キングネズミ（c1_07）→ ミケ（c1_08）
   c1_01: { title: '魚どろぼう', bgm: 'village',
-    stage: { zone: 'pokapoka', at: [12, 1.5], face: 90, host: 'sakanaya',
-      cast: { mike: { at: [0, 0], item: 'fish' }, sakanaya: { at: [0.2, 2.6], face: 'mike' }, sonchou: { at: [-2.5, -5], hidden: true, face: 'mike' } },
-      points: { tree: [120, 30, 20] }, wide: { pos: [-3.4, 2.1, -4.4], look: [0.7, 0.6, 1.8] },
-      // open：ゲームのいちばん最初の画。宿屋の屋根の向こうの、にゃんだーの樹を見上げたところから、魚を手にしたミケと魚屋へおろす（台本の「樹が見える、ぽかぽか村」。タイトルの樹からつながる）
-      shots: { open: { pos: [-3.0, 0.8, -2.0], look: [30, 10, 5], to: { pos: [-3.4, 2.1, -4.4], look: [0.7, 0.6, 1.8] } } } },
+    stage: { zone: 'pokapoka', at: [12, 1.5], face: 90, host: 'sakanaya', flags: { fishTheft: true },
+      // 魚屋の屋台は前 5.7〜7.2（台の高さ 1.07）。おばちゃんは屋台に背を向けて、朝の村へ呼びこみ。ミケは、屋台の左の樽（[-3.5, 4.5]）のかげ
+      cast: { mike: { at: [-3.72, 5.2], stance: 'crouch', face: [-0.35, 6] }, sakanaya: { at: [0.4, 3.3], face: [2.2, -3], f: 'smile' }, sonchou: { at: [-6, 0.9], hidden: true, face: 'mike' } },
+      // tree：空のにゃんだーの樹／goods：屋台の焼き魚／board：村の掲示板（探索では field.js が立てる物。収穫祭の延期のはり紙）
+      points: { tree: 'skyTree', goods: [-0.35, 1.15, 6.1] }, props: [['board', -12.5, -5.6, 90, '村の掲示板', '収穫祭は延期します　——村長']],
+      wide: { pos: [-3.4, 1.5, -3.2], look: [-0.3, 0.6, 1.8] },
+      // 画
+      //   open：ゲームのいちばん最初の画。宿屋の屋根の向こうの、にゃんだーの樹を見上げたところから、朝の魚屋へおろす（台本の「樹が見える、ぽかぽか村」。タイトルの樹からつながる）。左の樽のかげに、ミケ
+      //   peekFish：屋台のうしろから、焼き魚ごしに。台の向こうから、耳・目・手の順にのぞくミケ（奥に、気づかないおばちゃんの背中）／sneak：魚を手に、ぬき足さし足でこちらへ来るミケ
+      //   caught：手前に、魚にうっとりのミケ、うしろに、ふり向いたおばちゃん／excuse：言いわけするミケの正面（魚を持つ左手の側）／droolAsk：つめよるおばちゃんと、のけぞるミケを横から
+      //   chief：ミケとおばちゃんのあいだへ、奥からやって来る村長／scold：右はしのミケと、並んで叱る二匹／aunt・elder：おばちゃん・村長の正面
+      //   treeView：三匹の背中と、空の樹／board：収穫祭の延期のはり紙／shock：がくぜんとするミケ／mikeTree：樹を見あげるミケ／last：屋台の魚ごしに、叱られるミケ（peekFish と対）
+      shots: {
+        open: { pos: [-3.0, 0.8, -2.0], look: [30, 10, 5], to: { pos: [-0.2, 1.25, -1.6], look: [-1.0, 0.62, 5.0] } },
+        peekFish: { pos: [0.75, 1.6, 7.7], look: [-0.3, 1.12, 5.4], free: true },
+        sneak: { pos: [-0.85, 0.72, -2.7], look: [-0.4, 0.55, 1.5], free: true },
+        caught: { pos: [-0.95, 0.85, -2.4], look: [-0.22, 0.55, 1.2], free: true },
+        excuse: { pos: [-0.75, 0.9, 1.95], look: [0.05, 0.6, 0], free: true }, excuse2: { pos: [-0.3, 0.92, 1.75], look: [0.0, 0.62, 0], fov: 40, free: true },
+        droolAsk: { pos: [-2.4, 0.9, 1.55], look: [0.1, 0.56, 0.6], free: true },
+        chief: { pos: [2.9, 1.15, 1.2], look: [-0.9, 0.5, 0.95], free: true },
+        scold: { pos: [-1.2, 0.95, -0.95], look: [-0.15, 0.62, 1.9], free: true },
+        aunt: { pos: [0.95, 0.95, -0.4], look: [0.72, 0.66, 1.8], free: true },
+        elder: { pos: [-0.78, 0.95, -0.75], look: [-1.12, 0.62, 1.6], free: true },
+        choice: { pos: [-0.2, 0.95, 2.0], look: [-0.42, 0.62, 0], free: true },
+        treeView: { pos: [-4.6, 0.75, -2.6], look: [4.4, 2.0, -1.0], fov: 52, free: true },
+        board: { pos: [-9.7, 1.4, -5.3], look: [-12.5, 1.2, -5.6], free: true },
+        shock: { pos: [-0.3, 0.86, 1.62], look: [0.02, 0.66, 0], fov: 40, free: true },
+        mikeTree: { pos: [1.75, 0.72, 0.75], look: [0, 0.68, 0.05], free: true },
+        last: { pos: [0.7, 1.55, 7.8], look: [-0.25, 0.23, 1.0], fov: 27, free: true },
+      } },
     lines: [
-      // ミケは盗った魚を胸の前に持って、うっとり見ている（魚屋に見つかるまで）
-      ['n', 'ミャオニアの世界。南の森の向こうに、大きな「にゃんだーの樹」が見える、ぽかぽか村。……今日も、平和な朝。', { cam: 'open', dur: 8, drift: 0, r: { mike: 'joy' }, stance: { mike: 'gazeHand' } }],
-      ['n', '……のはずだった。', { cam: 'mike', close: true, r: { mike: ['smile', 'hop'] } }],
-      ['sakanaya', 'あっ！　ミケ！　また魚盗ったね！', { f: 'angry', g: 'point', to: 'mike', r: { mike: ['surprise', 'recoil'] }, stance: { mike: 'idle' } }],
-      ['mike', 'と、盗ってないよ！　ちょっと持ってるだけ！', { f: 'surprise', g: 'shrug' }],
-      ['sakanaya', 'じゃあ、そのよだれは何だい！', { f: 'angry', g: 'point', to: 'mike' }],
-      ['mike', 'こ、これは……朝つゆ！', { f: 'worry', g: 'shake' }],
-      ['sonchou', 'ミケ！　また魚を盗ったな！', { enter: 'sonchou', move: { sonchou: [[-2, -2], [-1.3, 1.2]] }, speed: 3, f: 'angry', g: 'shake', look: { mike: 'sonchou' } }],
-      ['mike', '違うよ！　これは味見！', { f: 'joy', g: 'raise', to: 'sonchou' }],
-      ['sonchou', '昨日も味見しておったじゃろ！', { f: 'angry', g: 'point', r: { sakanaya: ['angry', 'nod'] } }],
-      ['sakanaya', 'おとといもだよ！', { f: 'angry', g: 'fist' }],
-      ['mike', 'だって、毎日ちがう魚なんだもん。毎日、味見しなきゃ！', { f: 'joy', g: 'explain' }],
-      ['sakanaya', '……りくつだけは、一人前だね。', { f: 'angry', g: 'shake' }],
+      ['n', 'ミャオニアの世界。南の森の向こうに、大きな「にゃんだーの樹」が見える、ぽかぽか村。……今日も、平和な朝。', { cam: 'open', dur: 7, drift: 0, r: { sakanaya: ['smile', 'wave'] },
+        later: [3.6, { r: { sakanaya: ['joy', 'wave'] }, later: [1.6, { stance: { mike: 'idle' }, lift: { mike: 0.32 }, look: { mike: 'goods' } }] }] }],
+      // おばちゃんの背中のうしろで、台の下から耳・目の順に出て、左右をうかがい、焼き魚を一匹。そのまま、ぬき足さし足
+      ['n', '……のはずだった。', { fresh: true, cam: 'peekFish', dur: 5, drift: 0.1, lock: 4.6, put: { mike: [-0.35, 5.42], sakanaya: [0.4, 3.3] }, face: { mike: 'goods' }, look: { mike: 'goods', sakanaya: null }, stance: { mike: 'crouch' }, lift: { mike: 0 }, r: { mike: 'neutral', sakanaya: 'smile' },
+        later: [0.35, { stance: { mike: 'idle' }, lift: { mike: 0.34 }, later: [0.6, { r: { mike: ['neutral', 'peek'], sakanaya: ['smile', 'wave'] },
+          later: [0.95, { r: { mike: ['joy', 'snatch'] }, lift: { mike: 0.46 }, later: [0.45, { fx: 'takeFish', hold: { mike: 'fish' }, stance: { mike: 'gazeHand' }, later: [0.6, { lift: { mike: 0 },
+            later: [0.35, { cam: 'sneak', dur: 3, put: { mike: [-0.95, 2.5] }, move: { mike: [0, 0] }, speed: 1.7, arm: { mike: 'gazeHand' }, face: { mike: [-0.3, -4] }, look: { mike: null }, r: { mike: 'smile' } }] }] }] }] }] }] }],
+      // 魚に見とれて、よだれ。おばちゃんがふり向く
+      ['sakanaya', 'あっ！　ミケ！　また魚盗ったね！', { cam: 'caught', dur: 4, f: 'angry', g: 'point', fx: 'drool:mike', put: { mike: [0, 0] }, face: { mike: [-0.3, -4], sakanaya: 'mike' }, look: { mike: null }, stance: { mike: 'gazeHand' }, arm: { mike: null }, r: { mike: 'joy' },
+        move: { sakanaya: [-0.55, 2.2] }, speed: 3, later: [0.65, { r: { mike: ['surprise', 'surprise'], sakanaya: ['angry', 'point'] } }] }],
+      // 背中にかくして「盗ってないよ」、見えていると気づいて「持ってるだけ」
+      ['mike', 'と、盗ってないよ！　ちょっと持ってるだけ！', { f: 'surprise', g: null, cam: 'excuse', put: { sakanaya: [0.35, 2.2] }, face: { mike: 'sakanaya' }, stance: { mike: 'hideBack' }, later: [1.3, { r: { mike: ['smile', 'give'] }, stance: { mike: 'offerL' } }] }],
+      ['sakanaya', 'じゃあ、そのよだれは何だい！', { f: 'angry', g: 'point', to: 'mike', cam: 'droolAsk', move: { sakanaya: [0.25, 1.45] }, speed: 2, face: { sakanaya: 'mike' }, stance: { mike: 'idle' }, later: [0.5, { r: { mike: ['surprise', 'recoil'] } }] }],
+      ['mike', 'こ、これは……朝つゆ！', { f: 'worry', g: 'shake', cam: 'shock', drift: 0.05, move: { sakanaya: [0.35, 1.8] }, face: { sakanaya: 'mike' }, later: [0.9, { r: { mike: ['worry', 'wipe'] }, later: [0.75, { fx: 'drool:mike,off', r: { mike: 'smile' } }] }] }],
+      ['sonchou', 'ミケ！　また魚を盗ったな！', { enter: 'sonchou', enterFx: 'quiet', cam: 'chief', dur: 5, put: { sonchou: [-4.6, 0.7] }, move: { sonchou: [-1.4, 0.95] }, speed: 2.4, f: 'angry', g: null, face: { sonchou: 'mike' }, look: { mike: 'sonchou', sakanaya: 'sonchou' }, r: { mike: ['surprise', 'surprise'] },
+        later: [1.4, { r: { sonchou: ['angry', 'point'] } }] }],
+      // 味見と言いながら、二匹の目の前で、ほんとうに食べる
+      ['mike', '違うよ！　これは味見！', { f: 'joy', g: 'raise', to: 'sonchou', cam: 'excuse', later: [1.3, { fx: 'munch:mike', later: [1.2, { hold: { mike: 'fishHead' }, stance: { mike: 'gazeHand' }, r: { mike: 'joy' } }] }] }],
+      ['sonchou', '昨日も味見しておったじゃろ！', { f: 'angry', g: 'point', to: 'mike', cam: 'scold', dur: 7, look: { sakanaya: 'mike' }, put: { sonchou: [-0.95, 1.6], sakanaya: [0.45, 1.8] }, r: { sakanaya: ['angry', 'nod'] } }],
+      ['sakanaya', 'おとといもだよ！', { f: 'angry', g: 'fist', to: 'mike', cam: 'keep', look: { sonchou: 'mike' }, r: { sonchou: ['angry', 'nod'] } }],
+      ['mike', 'だって、毎日ちがう魚なんだもん。毎日、味見しなきゃ！', { f: 'joy', g: 'explain', to: 'sakanaya', cam: 'excuse2', drift: 0.05, stance: { mike: 'idle' }, later: [1.6, { fx: 'munch:mike', later: [1.2, { hold: { mike: 'fishBones' }, r: { mike: ['joy', 'raise'] } }] }] }],
+      ['sakanaya', '……りくつだけは、一人前だね。', { f: 'angry', g: 'shake', to: 'mike', cam: 'aunt', fresh: true, stance: { mike: 'idle' }, hold: { mike: 'fishBones' } }],
       { c: [
-        ['……ごめんなさい。', [['sakanaya', '……まったく。ちゃんと謝れるなら、今回だけは許してあげるよ。', { f: 'gentle', g: 'nod' }], ['sonchou', 'ミケや、腹が減ったら、ちゃんと言いなさい。村のみんなは家族みたいなもんじゃ。', { f: 'gentle', g: 'handChest' }]], { f: 'sad', g: 'bow' }],
-        ['でも、すっごくおいしかったよ！', [['sakanaya', '感想は聞いてないよ！', { f: 'angry', g: 'fist' }], ['sonchou', '……ほっほっ。……いや、笑っとる場合か。', { f: 'smile', g: 'shake' }]], { f: 'joy', g: 'cheer' }],
+        ['……ごめんなさい。', [['sakanaya', '……まったく。ちゃんと謝れるなら、今回だけは許してあげるよ。', { f: 'gentle', g: 'nod', cam: 'aunt' }], ['sonchou', 'ミケや、腹が減ったら、ちゃんと言いなさい。村のみんなは家族みたいなもんじゃ。', { f: 'gentle', g: 'handChest', to: 'mike', cam: 'elder' }]], { f: 'sad', g: 'bow', cam: 'excuse2', drift: 0.05, hold: { mike: 'fishBones' }, stance: { mike: 'idle' } }],
+        ['でも、すっごくおいしかったよ！', [['sakanaya', '感想は聞いてないよ！', { f: 'angry', g: 'fist', cam: 'aunt', stance: { mike: 'idle' } }], ['sonchou', '……ほっほっ。……いや、笑っとる場合か。', { f: 'smile', g: 'laugh', to: 'mike', cam: 'elder', later: [1.4, { r: { sonchou: ['angry', 'shake'] } }] }]], { f: 'joy', g: 'cheer', cam: 'excuse2', drift: 0.05, stance: { mike: 'raise' } }],
       ] },
-      ['sonchou', '今年は、にゃんだーの樹の実りがとても悪い。村の魚も、いつもより大事にせんとな。', { f: 'worry', g: 'explain', look: { all: 'tree' } }],
-      ['sonchou', '……秋の収穫祭も、延期じゃ。掲示板にも、はっておいた。', { f: 'sad', g: 'lookDown' }],
-      ['mike', 'ええーーっ！？　収穫祭、やらないの！？　一年でいちばん、おいしい日なのに！', { f: 'surprise', g: 'recoil', to: 'sonchou' }],
-      ['sakanaya', 'あんたの心配は、いつも胃ぶくろだね。……まあ、あたしも、祭りで魚を焼くのは楽しみだったけどさ。', { f: 'sad', g: 'shrug' }],
-      ['mike', '樹の実り……。', { f: 'worry', g: 'think', look: { mike: 'tree' } }],
-      ['n', 'こうして、今日もいつものように叱られたミケだった。', { cam: 'wide', dur: 7 }],
+      ['sonchou', '今年は、にゃんだーの樹の実りがとても悪い。村の魚も、いつもより大事にせんとな。', { fresh: true, f: 'worry', g: 'explain', stance: { mike: 'idle' }, cam: 'treeView', dur: 9, put: { mike: [0.2, -1.5], sonchou: [-0.4, 0], sakanaya: [0.9, -0.35] }, face: { all: 'tree' }, look: { all: 'tree' }, r: { mike: 'neutral', sakanaya: 'worry' } }],
+      ['sonchou', '……秋の収穫祭も、延期じゃ。掲示板にも、はっておいた。', { f: 'sad', g: 'lookDown', to: 'mike', cam: 'elder', put: { mike: [0, 0], sonchou: [-0.95, 1.6], sakanaya: [0.45, 1.8] }, face: { sakanaya: 'mike', mike: 'sonchou' }, later: [2.0, { cam: 'board', dur: 6 }] }],
+      ['mike', 'ええーーっ！？　収穫祭、やらないの！？　一年でいちばん、おいしい日なのに！', { fresh: true, f: 'surprise', g: 'recoil', to: 'sonchou', cam: 'shock', drift: 0.05, shake: 0.12, later: [0.25, { fx: 'dropItem:mike', later: [1.4, { r: { mike: ['sad', 'bothChest'] } }] }] }],
+      ['sakanaya', 'あんたの心配は、いつも胃ぶくろだね。……まあ、あたしも、祭りで魚を焼くのは楽しみだったけどさ。', { f: 'neutral', g: 'shrug', to: 'mike', cam: 'aunt', later: [2.2, { r: { sakanaya: ['sad', 'handChest'] }, look: { sakanaya: null } }] }],
+      ['mike', '樹の実り……。', { f: 'worry', g: 'handChest', face: { mike: 'tree' }, look: { mike: 'tree' }, cam: 'mikeTree', dur: 6 }],
+      // 締め：話を聞くミケの目が、だんだん屋台の魚へ（よだれ）。おばちゃんに見つかって、また叱られる
+      ['n', 'こうして、今日もいつものように叱られたミケだった。', { fresh: true, cam: 'last', dur: 7, drift: 0.1, lock: 3.6, put: { mike: [-0.15, 0.2], sakanaya: [0.85, 1.35], sonchou: [-1.35, 0.8] }, face: { mike: [-0.15, 6], sakanaya: 'mike', sonchou: 'mike' }, look: { mike: 'sonchou', sakanaya: 'mike', sonchou: 'mike' }, r: { mike: 'sad', sonchou: ['neutral', 'explain'], sakanaya: 'neutral' },
+        later: [1.0, { look: { mike: 'goods' }, r: { mike: 'smile' }, fx: 'drool:mike', later: [1.2, { r: { sakanaya: ['angry', 'point'], sonchou: ['angry', 'shake'] }, later: [0.3, { r: { mike: ['surprise', 'recoil'] }, look: { mike: 'sakanaya' } }] }] }] }],
     ] },
   c1_02: { title: '流れ星の夜', bgm: 'sad',
     // ミケの家の前から、東（村はずれの丘のほう）の空を見ている。流れ星は村の外の、丘のあたりに落ちる

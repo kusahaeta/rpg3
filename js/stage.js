@@ -29,6 +29,8 @@ Object.assign(POSES, {
   // 手を引いて歩く（行の arm。腕だけを使う）：leadR 前の子が右手をうしろへのばす／ledL 引かれる子が左手を前へのばす
   leadR:       { armRx: 0.95, armRz: -0.45, elbowR: -0.05 },
   ledL:        { armLx: -1.35, armLz: 0.1, elbowL: -0.05 },
+  // 左手に持った物を、背中のうしろへかくす（ミケの魚）
+  hideBack:    { armLx: 0.95, armLz: -0.35, elbowL: -0.75, armRx: 0.5, armRz: 0.1, elbowR: -0.5, lean: -0.05, headX: 0.04 },
   crouch:      { hipsY: -0.42, lean: 0.35, headX: -0.25, legLx: -1.2, kneeL: 1.9, legRx: -0.9, kneeR: 1.7, armLx: -0.9, elbowL: -1.2, armRx: -0.9, elbowR: -1.2 },
   // 倒れて、右わきを下に寝ころぶ（気を失っている faint・ばたっと倒れた flop）。体ごと倒す角度は LIE_STANCES。
   //   上の手足は軽く曲げて前へ、下の脚はのばしぎみに（POSES.down は戦闘の、ひざを折って丸まる姿。会話の舞台では頭が地面にめりこんだ）
@@ -104,6 +106,10 @@ const GESTURES = {
   tilt: [[{ headY: 0.18, headX: 0.06, twist: 0.06 }, 1.3]],
   turnAway: [[{ headY: -0.7, twist: -0.18 }, 2.2]],
   hop: [[{}, 0.4, { hop: 0.25 }]],
+  peek: [[{ headY: 0.6 }, 0.4], [{ headY: -0.6 }, 0.5], [{}, 0.15]],   // 左右をうかがう
+  snatch: [[{ armLx: -2.15, armLz: -0.12, elbowL: -0.1, lean: 0.3, headX: -0.25 }, 0.5], [{ armLx: -1.7, armLz: -0.1, elbowL: -0.8, headX: 0.1 }, 0.5]],   // 台の上の物へ左手をのばして、さっと取る
+  // 右手で口もとをごしごしふく（よだれ）
+  wipe: Array.from({ length: 3 }, () => [[{ armRx: -1.5, armRz: 0.5, elbowR: -2.0, headX: 0.08, headY: 0.1 }, 0.14], [{ armRx: -1.35, armRz: 0.15, elbowR: -2.0, headX: 0.08, headY: -0.1 }, 0.14]]).flat(),
   pout: [['pout', 1.8]],
   slash: [['windup', 0.16], ['strike', 0.5]],   // 刀を振りかぶって、横に斬る（演出 strike で、踏みこみながら）
   hurt: [['hurt', 0.55]],
@@ -149,14 +155,16 @@ function inferAct(key, text) {
 // ============================================================
 // 焼き魚：第一章の話のまん中の小物（味見・半分こ・分けてあげる）。寄りの画の外からでも魚と分かる大きさと形（尾びれ・背びれ・目）、
 //   白い毛の子が持っても毛にとけない、こんがりした濃い色。もとは高さ 0.26・幅 0.07 の薄茶の玉で、手の中で見えなかった
-//   part：all まるごと／head・tail 半分にわったもの（切り口に白い身）／bone 頭のほうの半分を食べたあと（頭と骨）。手の中に、持つ所（まん中）がくる
-const GRILLED = { fish: 'all', fishPair: 'head', fishHead: 'head', fishTail: 'tail', fishBone: 'bone' };
-function grilledFish(part) {
-  const g = new THREE.Group(), body = toon('#d98a3e'), fin = toon('#a8582a'), meat = toon('#fff0d8');
+//   part：all まるごと／head・tail 半分にわったもの（切り口に白い身）／bone 頭のほうの半分を食べたあと（頭と骨）／bones 一匹まるごと食べたあと（頭・骨・尾びれ。白い毛のミケが持つので、骨は濃いめの色）。手の中に、持つ所（まん中。bones は尾びれのつけ根で、骨と頭は手の先へ）がくる
+const DROOL = [0.045, 0.115, 0.31];   // よだれ（演出 drool）のつけ根：口のはし（頭の座標）
+const GRILLED = { fish: 'all', fishPair: 'head', fishHead: 'head', fishTail: 'tail', fishBone: 'bone', fishBones: 'bones' };
+//   mat：材質の作り方（色 → 材質）と cols：[胴, ひれと筋] は、魚屋の屋台に並べる魚（ZoneKit.fishGoods）が使う
+function grilledFish(part, cols = ['#d98a3e', '#a8582a'], mat = toon) {
+  const g = new THREE.Group(), body = mat(cols[0]), fin = mat(cols[1]), meat = mat('#fff0d8');
   const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
-  const head = part !== 'tail', tail = part === 'all' || part === 'tail', bone = part === 'bone';
+  const whole = part === 'bones', head = part !== 'tail', tail = part === 'all' || part === 'tail' || whole, bone = part === 'bone' || whole, rib = whole ? mat('#c89a5c') : meat;
   // 胴（長さ 0.35・高さ 0.19・厚み 0.1）：頭が下。半分は、球を半分（骨は、頭の先だけ）に切ったもの
-  const [t0, t1] = { all: [0, Math.PI], head: [Math.PI * 0.5, Math.PI], tail: [0, Math.PI * 0.5], bone: [Math.PI * 0.7, Math.PI] }[part];
+  const [t0, t1] = { all: [0, Math.PI], head: [Math.PI * 0.5, Math.PI], tail: [0, Math.PI * 0.5], bone: [Math.PI * 0.7, Math.PI], bones: [Math.PI * 0.7, Math.PI] }[part];
   add(new THREE.SphereGeometry(0.1, 16, 10, 0, Math.PI * 2, t0, t1 - t0), body, 0, 0, 0).scale.set(0.5, 1.75, 0.95);
   if (part !== 'all') {   // 切り口の身
     const c = Math.cos(bone ? t0 : Math.PI / 2), r = Math.sin(bone ? t0 : Math.PI / 2);
@@ -164,17 +172,19 @@ function grilledFish(part) {
   }
   if (tail) {
     const t = add(new THREE.ConeGeometry(0.09, 0.13, 4), fin, 0, 0.22, 0); t.rotation.set(Math.PI, Math.PI / 4, 0); t.scale.set(0.3, 1, 1);
-    const d = add(new THREE.ConeGeometry(0.05, 0.1, 4), fin, 0, 0.02, 0.085); d.rotation.set(-0.35, Math.PI / 4, 0); d.scale.set(0.25, 1, 1);
+    if (!bone) { const d = add(new THREE.ConeGeometry(0.05, 0.1, 4), fin, 0, 0.02, 0.085); d.rotation.set(-0.35, Math.PI / 4, 0); d.scale.set(0.25, 1, 1); }
   }
   for (const sx of [-1, 1]) {   // 目（両側）と、焼き目の筋
-    if (head) { add(new THREE.SphereGeometry(0.022, 10, 8), toon('#fff8ec'), sx * 0.04, -0.12, 0.03); add(new THREE.SphereGeometry(0.012, 8, 6), toon('#2a1a14'), sx * 0.058, -0.123, 0.032); }
-    for (const [y, on] of [[-0.03, head && !bone], [0.05, tail]]) if (on) { const o = add(new THREE.SphereGeometry(0.06, 10, 6), fin, sx * 0.044, y, 0); o.scale.set(0.12, 0.12, 1); o.rotation.x = 0.5; }
+    if (head) { add(new THREE.SphereGeometry(0.022, 10, 8), mat('#fff8ec'), sx * 0.04, -0.12, 0.03); add(new THREE.SphereGeometry(0.012, 8, 6), mat('#2a1a14'), sx * 0.058, -0.123, 0.032); }
+    for (const [y, on] of [[-0.03, head && !bone], [0.05, tail && !bone]]) if (on) { const o = add(new THREE.SphereGeometry(0.06, 10, 6), fin, sx * 0.044, y, 0); o.scale.set(0.12, 0.12, 1); o.rotation.x = 0.5; }
   }
   if (bone) {   // 背骨と、小骨
-    add(new THREE.CylinderGeometry(0.009, 0.011, 0.26, 6), meat, 0, 0.01, 0);
-    [0.075, 0.06, 0.045].forEach((w, i) => { const o = add(new THREE.CylinderGeometry(0.006, 0.006, w * 2, 5), meat, 0, -0.03 + i * 0.05, 0); o.rotation.x = Math.PI / 2; });
+    const k = whole ? 1.5 : 1;   // 骨の太さ
+    add(new THREE.CylinderGeometry(0.009 * k, 0.011 * k, 0.26, 6), rib, 0, whole ? 0.04 : 0.01, 0);
+    (whole ? [0.085, 0.08, 0.065, 0.045] : [0.075, 0.06, 0.045]).forEach((w, i) => { const o = add(new THREE.CylinderGeometry(0.006 * k, 0.006 * k, w * 2, 5), rib, 0, -0.03 + i * 0.05, 0); o.rotation.x = Math.PI / 2; });
   }
-  g.position.y = { all: 0, head: 0.06, tail: -0.08, bone: 0 }[part];
+  if (whole) g.rotation.y = Math.PI / 2;   // 小骨の並ぶ面を、横（見ている人の側）へ
+  g.position.y = { all: 0, head: 0.06, tail: -0.08, bone: 0, bones: -0.2 }[part];
   return g;
 }
 
@@ -667,8 +677,8 @@ class StageView extends BaseView {
     const reserved = [{ x: ox, z: oz, r: 6 }];
     buildZoneSet(this, st.zone, { flags: st.flags, reserved });
     this.O.y = this.gy(ox, oz);
-    // props：その場面だけの小道具 [ZoneKit の部品名, 右, 前, 向き（度。0 で舞台の前へ長く、90 で右へ）, 材質]（野宿のたき火・寝袋など）
-    for (const [kind, lx, lz, deg = 0, mat] of st.props || []) { const p = this.W(lx, lz); this.kit[kind](p.x, p.z, Math.PI - th - deg * Math.PI / 180, mat); }
+    // props：その場面だけの小道具 [ZoneKit の部品名, 右, 前, 向き（度。0 で舞台の前へ長く、90 で右へ）, 材質など、部品のつづきの引数]（野宿のたき火・寝袋など）
+    for (const [kind, lx, lz, deg = 0, ...args] of st.props || []) { const p = this.W(lx, lz); this.kit[kind](p.x, p.z, Math.PI - th - deg * Math.PI / 180, ...args); }
     this.timers = []; this.lineIdx = 0; this.last = null; this.addr = null;
     this.buildCast();
     if (st.trapeze) this.tz = new TrapezeRig(this, st.trapeze);
@@ -989,6 +999,8 @@ class StageView extends BaseView {
   choice() {
     const a = this.actors[HERO]; if (!a) return;
     a.setFace('neutral'); a.gesture('think');
+    // shots に choice があれば、その画（右のまん中に出る選択肢に、顔がかくれないように）
+    if ((this.st.shots || {}).choice) { this.shot('choice', { dur: 6, drift: 0.15 }); this.lastShot = 'choice'; return; }
     // 直前の話し手の肩越しに（ミケ自身が話したあとなら、ミケだけを映す。自分の肩越しにはできない）
     //   寝ころんでいる子の肩ごしにはしない
     const L = this.last !== HERO && this.actors[this.last] && !this.actors[this.last].fall && !this.actors[this.last].foe && !this.actors[this.last].comm ? this.actors[this.last] : null;
@@ -1006,6 +1018,8 @@ class StageView extends BaseView {
   }
   // ---------- 行の演出 ----------
   apply(d) {
+    // fresh：前の行の later の、まだ起きていない演出を捨てる（早く進めると、つぎの画に前の行の動きやカメラが割りこむため）
+    if (d.fresh) this.timers.length = 0;
     const each = (o, fn) => { if (!o) return; for (const [k, val] of Object.entries(o)) (k === 'all' ? this.party : k === 'foes' ? Object.values(this.actors).filter(a => a.foe) : [this.actors[k]]).forEach(a => a && fn(a, val)); };
     // 周りの反応 r: { キャラ: '表情' | [表情, 身振り] }
     each(d.r, (a, v) => { const [f, g] = Array.isArray(v) ? v : [v]; a.setFace(f); if (g) a.gesture(g); });
@@ -1534,6 +1548,31 @@ const STAGE_FX = {
   growl(arg) { const a = this.actors[arg]; if (!a) return; a.growlT = 1.5; },
   // 左手の食べ物を、がつがつ食べる：'munch:クロ'（1.3 秒。食べおわった姿は、行の later の hold で。音は鳴らさない）
   munch(arg) { const a = this.actors[arg]; if (!a) return; a.gesture('munch'); },
+  // 口のはしから、よだれがたれる：'drool:ミケ'。'drool:ミケ,off' で、ふきとる
+  drool(arg) {
+    const [k, off] = String(arg).split(','), a = this.actors[k]; if (!a || !a.m.headPivot) return;
+    if (off) { if (a.drool) { a.drool.removeFromParent(); a.drool = null; } return; }
+    if (a.drool) return;
+    const g = a.drool = new THREE.Group(), m = new THREE.MeshStandardMaterial({ color: '#8fd0ff', roughness: 0.08, metalness: 0, emissive: '#4aa4e8', emissiveIntensity: 0.35 });
+    const thread = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.014, 1, 8).translate(0, -0.5, 0), m), bead = new THREE.Mesh(new THREE.SphereGeometry(0.02, 12, 10), m);
+    g.add(thread, bead); g.position.set(...DROOL); a.m.headPivot.add(g);
+    let t = 0;
+    this.zoneTicks.push(dt => { if (a.drool !== g) return; t += dt;   // のびて、玉がふくらみ、ゆっくり上下する
+      const e = ease01(t / 0.9), L = 0.012 + 0.05 * e + Math.sin(t * 3.2) * 0.009 * e;
+      thread.scale.set(e, L, e); bead.position.y = -L; bead.scale.setScalar(Math.max(0.01, e)); });
+  },
+  // 手に持った物を、ぽろっと落とす：'dropItem:ミケ'（足もとにころがって、そのまま残る）
+  dropItem(arg) {
+    const a = this.actors[arg], o = a && a.item; if (!o) return;
+    this.scene.attach(o); a.item = null; a.hold(null);
+    const p0 = o.position.clone(), q0 = o.quaternion.clone(), p1 = p0.clone().addScaledVector(V3(Math.sin(a.yaw), 0, Math.cos(a.yaw)), 0.22); p1.y = this.gy(p1.x, p1.z) + 0.035;
+    const q1 = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a.yaw + 0.6, Math.PI / 2, 'YXZ'));
+    let t = 0; this.zoneTicks.push(dt => { if (t >= 1) return; t = Math.min(1, t + dt / 0.55);
+      const u = Math.min(1, t / 0.7), b = t > 0.7 ? Math.sin((t - 0.7) / 0.3 * Math.PI) * 0.05 : 0;   // 落ちて、一度だけ小さくはねる
+      o.position.lerpVectors(p0, p1, u); o.position.y = lerp(p0.y, p1.y, u * u) + b; o.quaternion.slerpQuaternions(q0, q1, u); });
+  },
+  // 屋台の焼き魚を、一匹取る：'takeFish'（区画の flags に fishTheft がある舞台だけ。取った魚は、行の hold で手に持たせる）
+  takeFish() { if (this.stolenFish) this.stolenFish.visible = false; },
   // 足音：'step'（一歩ずつ間をおいて歩く場面。土をふむ、小さな音）
   step() { Sfx.step(); },
   // しっぽをからめる：'tailWrap:ミケ,タマ' で、ミケがタマのとなりへ行って並び、二本のしっぽをねじった縄のようにからめる
