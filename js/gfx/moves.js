@@ -19,6 +19,17 @@ const VIGNETTE = 1.15;   // 画面のふちの暗さの、ふだんの値（core
 // 月影一閃のポーズ：刀をうしろへ流して駆けぬける・刀を左の腰へおさめる（居合の構えより腰が高い）
 const ISSEN_RUN = { hipsY: -0.14, lean: 0.5, twist: -0.3, headX: -0.1, armRx: -0.4, armRz: -1.4, elbowR: 0, armLx: 0.5, armLz: 0.3, elbowL: -0.8, legLx: -1.0, kneeL: 0.9, legRx: 0.7, kneeR: 1.0 };
 const ISSEN_NOTO = { ...POSES.iai, hipsY: -0.08, lean: 0.12, twist: 0.1, headX: 0.15, headY: 0.2, armRz: 0.6, legLx: -0.4, kneeL: 0.35, legRx: 0.3, kneeR: 0.35 };
+// 満月のポーズ：踏みきりの沈みこみ・跳ねあがる伸び・ふりかぶり・ふりおろし・急降下・着地・決めのかまえ・血ぶり
+const MANGETSU = {
+  crouch: { hipsY: -0.3, lean: 0.62, twist: -0.25, headX: -0.35, armRx: 0.55, armRz: -0.75, elbowR: -0.2, armLx: -0.6, armLz: 0.5, elbowL: -0.7, legLx: -1.15, kneeL: 1.55, legRx: 0.35, kneeR: 1.35 },
+  leap: { hipsY: 0.04, lean: 0.05, twist: -0.1, headX: -0.3, armRx: 0.5, armRz: -0.5, elbowR: -0.1, armLx: -1.6, armLz: 0.5, elbowL: -0.4, legLx: 0.35, kneeL: 0.3, legRx: 0.6, kneeR: 0.5 },
+  raise: { lean: -0.12, twist: -0.35, headX: 0.12, headY: -0.25, armRx: -2.7, armRz: -0.35, elbowR: -0.5, armLx: 0.5, armLz: 1.1, elbowL: -0.4, legLx: -0.75, kneeL: 1.35, legRx: 0.45, kneeR: 1.5 },
+  cut: { lean: 0.55, twist: -0.45, headX: -0.1, armRx: -0.5, armRz: -0.7, elbowR: 0, armLx: 0.7, armLz: 0.9, elbowL: -0.3, legLx: -1.0, kneeL: 1.4, legRx: 0.7, kneeR: 0.9 },
+  dive: { lean: 0.9, twist: -0.3, headX: -0.55, armRx: 0.3, armRz: -0.9, elbowR: 0, armLx: 0.8, armLz: 0.7, elbowL: -0.3, legLx: 0.5, kneeL: 0.7, legRx: 0.8, kneeR: 0.4 },
+  land: { hipsY: -0.32, lean: 0.55, twist: 0.35, headX: -0.3, armRx: -0.2, armRz: -1.0, elbowR: -0.1, armLx: 0.5, armLz: 0.9, elbowL: -0.4, legLx: -1.2, kneeL: 1.5, legRx: 0.75, kneeR: 0.8 },
+  hold: { hipsY: -0.32, lean: 0.5, twist: -0.75, headX: -0.15, headY: 0.45, armRx: -0.7, armRz: 0.55, elbowR: -0.7, armLx: -0.2, armLz: 0.6, elbowL: -0.8, legLx: -0.95, kneeL: 1.1, legRx: 0.7, kneeR: 0.8 },
+  flick: { hipsY: -0.22, lean: 0.4, twist: 0.7, headX: -0.05, headY: -0.3, armRx: -0.6, armRz: -1.35, elbowR: 0, armLx: 0.35, armLz: 0.6, elbowL: -0.5, legLx: -0.8, kneeL: 0.8, legRx: 0.65, kneeR: 0.5 },
+};
 // 影分身のポーズ：腰を落とし、二本の小太刀を左右へ翼のように広げる構え・二本をうしろへ流して駆けぬける（刀の向きは swordAim で）
 const KAGE_WING = { hipsY: -0.2, lean: 0.3, headX: -0.15, armRx: -0.4, armRz: -1.0, elbowR: -0.3, armLx: -0.4, armLz: 1.0, elbowL: -0.3, legLx: -0.8, kneeL: 1.0, legRx: 0.6, kneeR: 0.9 };
 const KAGE_RUN = { hipsY: -0.14, lean: 0.55, headX: -0.1, armRx: 0.5, armRz: -0.6, elbowR: -0.2, armLx: 0.5, armLz: 0.6, elbowL: -0.2, legLx: -1.0, kneeL: 0.9, legRx: 0.7, kneeR: 1.0 };
@@ -222,6 +233,56 @@ const NYANDER_KIME = { hipsY: -0.1, lean: -0.05, twist: -0.1, headX: 0, headY: 0
 // ぶんまわしの構え：腰を落として、剣を持つ右手を横へ（剣の向きは swordAim が外へ水平に向ける）。左手は前で力をためる
 const SWING_OUT = { hipsY: -0.16, lean: 0.12, armRx: -0.15, armRz: -1.3, elbowR: -0.05, armLx: -0.35, armLz: 0.6, elbowL: -0.7, legLx: -0.5, kneeL: 0.5, legRx: 0.5, kneeR: 0.45 };
 const SWING_BACK = { ...SWING_OUT, hipsY: -0.22, lean: 0.25, headY: 0.2 };   // 振りかぶり：もっと低く、顔は敵へ
+// 光を足しながら、アルファのぶんだけ下の色をおおう重ね方（明るい草原でも、暗い洞窟でも見える）
+const MANGETSU_LIGHT = { transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor };
+// 満月の材質（絵はぜんぶシェーダーで描く）：sky 夜空と月・arc 光の斬撃。使い方は moonSky・moonArc
+const MANGETSU_MATS = {
+  sky: {
+    transparent: true, depthWrite: false,
+    vertexShader: 'uniform vec2 at; varying vec2 vU; void main(){ vU = position.xy * vec2(length(modelMatrix[0].xyz) / length(modelMatrix[1].xyz), 1.0) - at; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: `uniform float op, R, time, dark; uniform vec3 tint; varying vec2 vU;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      float fbm(vec2 p){ return nz(p) * 0.5 + nz(p * 2.1 + 3.7) * 0.28 + nz(p * 4.3 + 8.1) * 0.15 + nz(p * 8.9 + 1.3) * 0.07; }
+      float star(vec2 p, float s){ vec2 i = floor(p), f = fract(p) - 0.5; vec2 o = (vec2(h(i + 3.1), h(i + 7.7)) - 0.5) * 0.7; return step(s, h(i)) * smoothstep(0.07, 0.0, length(f - o)) * (0.3 + 0.7 * h(i + 1.7)); }
+      void main(){
+        vec2 q = vU / R; float r = length(q), g = max(0.0, r - 1.0);
+        float halo = (exp(-g * 2.4) * 0.5 + exp(-g * 9.0) * 0.5) * (1.0 - 0.9 * dark);
+        vec3 c = mix(vec3(0.020, 0.030, 0.105), vec3(0.004, 0.006, 0.028), smoothstep(-1.4, 0.7, vU.y)) + vec3(0.7, 0.78, 1.0) * star(vU * 12.0 + 40.0, 0.84) * smoothstep(0.1, 0.7, g);
+        c += vec3(0.20, 0.24, 0.52) * halo * 0.62;
+        vec2 w = q + 0.14 * vec2(nz(q * 3.0 + 2.0), nz(q * 3.0 + 9.0)); float sea = fbm(w * 2.3 + 3.4);
+        vec3 day = mix(vec3(1.0, 0.90, 0.66), vec3(0.50, 0.44, 0.44), smoothstep(0.46, 0.66, sea) * 0.62) * (0.74 + 0.30 * sqrt(max(0.0, 1.0 - r * r)));
+        day = mix(day, day * vec3(0.030, 0.036, 0.085) + vec3(0.03, 0.04, 0.12) * pow(min(r, 1.0), 6.0), dark);
+        c = mix(c, day, smoothstep(1.004, 0.996, r));
+        // 月の前をながれる、うすい雲。月の光をうけるふちだけが明るい
+        float cl = fbm(vec2(vU.x * 1.15 - time * 0.16 + 20.0, vU.y * 4.2 + 21.7)), band = smoothstep(0.75, 0.15, abs(vU.y + 0.60)) * 0.95 + smoothstep(0.35, 0.0, abs(vU.y - 0.40)) * 0.5;
+        float k = smoothstep(0.50, 0.70, cl) * band; c = mix(c, vec3(0.030, 0.038, 0.115) + vec3(0.46, 0.42, 0.44) * halo * smoothstep(0.72, 0.52, cl), k * 0.86);
+        gl_FragColor = vec4(c / max(tint, vec3(0.05)), op); }`,
+  },
+  arc: {
+    ...MANGETSU_LIGHT,
+    vertexShader: 'varying vec2 vU; void main(){ vU = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    // head・len：ふりぬいた刃先の角度と、そこから尾までの長さ。W：厚み（半径 1 に対して）。full：ひとまわりした輪の、中の満ちぐあい。er：ほどけて消えるぐあい
+    fragmentShader: `uniform float head, len, W, full, er, op, seed; uniform vec3 tint; varying vec2 vU;
+      float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
+      float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
+      void main(){
+        float r = length(vU), b = mod(head - atan(vU.y, vU.x), 6.28318), s = b / max(len, 0.001);
+        if (s > 1.0) discard;
+        float tp = mix(pow(max(0.0, sin(3.14159 * pow(s, 0.62))), 0.85), 1.0, step(0.001, full)), w = max(W * tp * smoothstep(0.0, 0.8, len), 0.0004), d = (1.0 - r) / w;   // tp：両はしへ細くなる
+        float ins = smoothstep(1.0, 0.992, r), body = ins * clamp(1.0 - d, 0.0, 1.0);
+        float str = nz(vec2(r * 64.0 + seed, b * 1.2 + seed)) * 0.55 + nz(vec2(r * 23.0 - seed, b * 0.7)) * 0.45;   // 刃のながれにそった、細いすじ
+        float hot = body * body * (0.55 + 0.75 * str) + smoothstep(0.80, 0.95, body);                              // 熱さ：刃先ほど白く、内がわは、すじになって夜へほどける
+        float a = smoothstep(0.02, 0.38, hot) * smoothstep(er * 1.5 - 0.35, er * 1.5, str * 0.8 + body * 0.45);
+        vec3 c = mix(vec3(0.07, 0.09, 0.50), vec3(1.0, 0.42, 0.05), smoothstep(0.05, 0.42, hot));
+        c = mix(c, vec3(1.25, 0.80, 0.24), smoothstep(0.35, 0.75, hot)); c = mix(c, vec3(2.2, 2.05, 1.65), smoothstep(0.72, 1.15, hot) * (1.0 - 0.7 * er));
+        float rimw = exp(-max(0.0, r - 1.0) * 30.0) * (1.0 - ins) * tp * tp * (1.0 - er);
+        float fl = full * smoothstep(1.0, 0.99, r) * (0.45 + 0.55 * r * r) * (1.0 - er) * (0.55 + 0.75 * nz(vec2(r * 14.0 + seed, b * 1.1 + r * 3.0)));   // 満ちた光：ふちほど濃く、うずのすじ
+        vec3 o = c * a + vec3(1.0, 0.58, 0.18) * rimw * 0.4 + vec3(1.0, 0.70, 0.30) * fl * (1.0 - a) * 0.6;
+        gl_FragColor = vec4(o / max(tint, vec3(0.12)), clamp(a * 0.95 + fl * 0.35 * (1.0 - a) + rimw * 0.15, 0.0, 1.0)) * op; }`,
+  },
+};
+const mangetsuMat = (kind, uniforms) => new THREE.ShaderMaterial({ ...MANGETSU_MATS[kind], uniforms });
 const MOVES = {
   // ねこパンチ：剣を持たない左の手で、ぽかっと
   punch: {
@@ -1009,49 +1070,210 @@ const MOVES = {
       this.glare(e);   // 仲間は attackEnd の wide で戻る
     },
   },
-  // 満月：夜空に満月がのぼる。クロは月を背に跳びあがって刀で円をえがき、敵のみんなへ三日月の刃が降りそそぐ（月は跳びあがる画だけ。敵がわの画には出さない）
+  // 満月：踏みきりから斬りおわりまで、カメラを切らない一続きの動き。
+  //   うしろの低い所から踏みきりを見送り、跳ぶクロを追って見上げると、月。ひとふりで月の光を刀がさらい、三日月の斬撃になる →
+  //   斬撃とクロがいっしょに急降下（カメラも追って見おろす）、そのまま敵の列へ → 着地して、返す刀で左へ駆けぬけ、足を止めずに敵のまわりをひとまわり →
+  //   輪が閉じて光が満ち、刀をはらうと、ほどけてみんなが斬れる。
+  //   動きはぜんぶ、ひとつの時計（t 秒）で決める。クロの道のり・カメラ・刃先・光が、いつもつながっているように。月は空の画だけに出す
   fullMoon: {
     async attack(e, ts, c) {
-      const m = e.model, h = e.home, cen = this.enemyCenter();
-      this.focus(e); this.face(e, cen);
-      this.dim(1, 0.5, [0.42, 0.48, 0.78]);
-      // 横の低いところから見上げる。月はクロのうしろ
-      const cam = V3(h.x + 3.6, 0.5, h.z - 1.0), top = V3(h.x, 3.0, h.z - 1.4);
-      this.setCam(cam, V3(h.x, 1.0, h.z - 0.8), { snap: true });
-      const moon = this.moonDisc(top.clone().add(top.clone().sub(cam).normalize().multiplyScalar(14)).add(V3(0, 1.5, 0)), 2.6, 2.0);
-      await this.tweenPose(m, POSES.slam, 0.15);
-      this.lastAttack.moved = true;
-      this.tweenPose(m, POSES.jump, 0.1);
-      const from = m.group.position.clone();
-      await GFX.tween(0.4, k => {
-        m.group.position.lerpVectors(from, top, Ease.out(k));
-        this.setCam(cam, V3(h.x, lerp(1.0, 2.8, k), lerp(h.z - 0.8, top.z, k)), { snap: true });
-        for (let i = 0; i < 2; i++) this.p.emit(this.hitPoint(e.u), V3((Math.random() - 0.5) * 0.5, -1.2, (Math.random() - 0.5) * 0.5), hdr(c.col, 2.5), { life: 0.4, size: 0.1 });
-      }, Ease.linear);
-      // 刀で円をえがく
-      Sfx.swing();
-      const ctr = this.hitPoint(e.u);
-      this.fx.ring(ctr, c.col, { r: 1.7, life: 0.7, face: cam, width: 0.1 });
-      this.fx.swirl(ctr, c.col, { r: 1.5, life: 0.5, tilt: Math.PI / 2, speed: 14, arc: 3.4, width: 0.06 });
-      await this.sweep(m, POSES.strike2, 0.12, c.col, { n: 4 });
-      await this.sweep(m, POSES.strike, 0.12, c.col, { n: 4 });
-      await GFX.delay(0.2);
-      // 敵がわへ切りかえ：三日月の刃が降りそそぐ（クロはそのあいだに着地）。月はここで消す
-      m.group.visible = false; moon.visible = false;
-      this.setCam(V3(cen.x + 1.2, 2.4, cen.z + 7.6), V3(cen.x, 1.4, cen.z), { snap: true });
-      const drops = [];
-      ts.forEach((t, i) => {
-        const p = this.hitPoint(t.u);
-        for (let j = 0; j < 3; j++) drops.push(GFX.delay(i * 0.06 + j * 0.13).then(() => this.crescent(p.clone().add(V3((Math.random() - 0.5) * 0.5, (Math.random() - 0.5) * 0.4, 0.2)), c.col, { r: 1.1 + Math.random() * 0.3, angle: Math.random() * Math.PI * 2, life: 0.4, drop: 3 })));
-        GFX.delay(i * 0.06 + 0.3).then(() => this.fx.pillar(t.home, c.col, { h: 9, r: t.model.radius * 0.5 + 0.15, life: 0.5, k: 0.6 }));
+      const m = e.model, h = e.home, cen = this.enemyCenter(), low = GFX.low, U = GFX.grade.uniforms, B = GFX.bloom, bloom = this.bloomStrength, g = m.group;
+      const wide = Math.max(...ts.map(t => Math.abs(t.home.x - cen.x) + t.model.radius)), topH = Math.max(...ts.map(t => this.foeTop(t)));
+      this.hitGlow = 0.2; this.breakGlow = 0.15; this.hitRing = false;   // 夜の画なので、命中と弱点撃破の白い光をおさえる
+      this.fit = null;   // 大きな敵に合わせた引きは、下で自分で決める
+      this.focus(e); this.lastAttack.moved = true;
+      if (m.face) { m.face.set('serious'); m.face.blinkT = m.face.closed ? 0 : 3; }   // 月の前でまばたきさせない（金の目を見せる）
+
+      // ---- 時刻（秒）：踏みきり・頂点・ふる・急降下・斬撃が届く・着地・駆けだす・止まる・満ちる・はらう
+      const T = { jump: 0.34, top: 0.84, cut: 1.16, dive: 1.4, hit: 1.7, land: 1.74, run: 1.93, stop: 2.74, full: 2.92, flick: 3.02, end: 3.11 };
+      const seg = (t, a, b) => clamp((t - a) / (b - a), 0, 1), smooth = k => k * k * (3 - 2 * k), near = (rate, dt) => 1 - Math.exp(-rate * dt);
+
+      // ---- 場所
+      const C = V3(cen.x, 0, cen.z), waist = clamp(topH * 0.5, 0.6, 1.9);
+      // 円は、体の足もと（雲などの台もふくめて）より外へ。中に入ると、かくれて見えない
+      const bx = new THREE.Box3(), foot = Math.max(...ts.map(t => { bx.makeEmpty(); t.model.inner.traverse(o => { if (o.isMesh && o.visible) { const b = new THREE.Box3().setFromObject(o); if (b.min.y < 0.35) bx.union(b); } }); return bx.isEmpty() ? 0 : Math.max(bx.max.x - C.x, C.x - bx.min.x); }));
+      const R = Math.max(2.1, wide + 0.9, Math.min(foot + 0.45, 3.4)), Rz = Math.min(R, Math.max(2.5, R * 0.85)), front = C.z + Math.max(...ts.map(t => t.home.z - C.z + t.model.radius)) + 0.55;
+      const top = V3(lerp(h.x, C.x, 0.35), 4.1, h.z - 1.3);                          // 跳んだ頂点（足もと）
+      const A = V3(C.x + R * 0.62, 0, front + 0.5), A2 = A.clone().add(V3(0.45, 0, 0.12));   // 着地する所と、すべって止まる所
+      const ga = Math.PI + 1.04, out = 0.34, onRing = (a, o) => o.set(C.x + Math.cos(a) * (R + out), 0, C.z - Math.sin(a) * (Rz + out));   // 円の上の角度は、画面の右が 0、奥まわりに π で左。クロは円の少し外を走り、刃先が円の上を通る
+      const Q = onRing(ga, V3()), tan0 = V3(Math.sin(ga) * (R + out), 0, Math.cos(ga) * (Rz + out)).normalize(), K = Q.clone().addScaledVector(tan0, -2.4);   // 駆けだしは、円のはじまりへ、円にそう向きで入る
+      const dash = (k, o) => o.set(0, 0, 0).addScaledVector(A2, (1 - k) ** 2).addScaledVector(K, 2 * k * (1 - k)).addScaledVector(Q, k * k);
+      let Ld = 0; { const p = V3(), q = A2.clone(); for (let i = 1; i <= 12; i++) { dash(i / 12, p); Ld += p.distanceTo(q); q.copy(p); } }
+      const Lr = Math.PI * (R + Rz + 2 * out), kd = Ld / (Ld + Lr);
+      const pace = u => { const a = 0.14, b = 0.3, n = 1 - (a + b) / 2; return (u < a ? u * u / (2 * a) : u < 1 - b ? u - a / 2 : n - (1 - u) ** 2 / (2 * b)) / n; };   // 駆けだしで加速し、おわりは足をすべらせて止まる
+
+      // ---- カメラ：うしろの低い所 → 跳んだクロを追って見上げる → 斬撃を追って見おろす → 敵がわの引き
+      const tanF = Math.tan(19 * Math.PI / 180), far = Math.max((topH + 1.9) / 2 / tanF, (R + 0.7) / tanF / this.camera.aspect) + Rz;
+      const look = V3(C.x, topH * 0.37 + 0.02, C.z + 0.4), eye = V3(C.x + far * 0.14, 1.3 + far * 0.25, C.z + far);
+      const sc = V3(top.x + 0.3, 1.35, h.z + 2.75), sl = V3(top.x + 0.15, top.y + 0.5, top.z);
+      const keys = [
+        [0, V3(h.x + 1.7, 1.15, h.z + 3.5), V3(h.x + 0.5, 0.42, h.z - 1), 40],
+        [T.jump, V3(h.x + 1.45, 0.85, h.z + 3.2), V3(h.x + 0.4, 0.4, h.z - 1), 39],
+        [T.top + 0.02, sc, sl, 38],
+        [T.dive - 0.04, sc.clone().add(V3(-0.12, 0.12, -0.32)), sl.clone().add(V3(0.05, -0.1, 0)), 37],
+        [T.hit - 0.02, eye, look, 38],
+        [T.end + 0.12, eye.clone().lerp(look, 0.09).add(V3(-far * 0.09, 0, 0)), look, 37],
+      ];
+      const cp = V3(), cl = V3(), camAt = t => {
+        let i = 0; while (i < keys.length - 2 && t >= keys[i + 1][0]) i++;
+        const [t0, p0, l0, f0] = keys[i], [t1, p1, l1, f1] = keys[i + 1], x = seg(t, t0, t1), k = i === 1 ? 1 - (1 - x) ** 2.2 : i === 2 ? x : i === 3 ? smooth(x ** 1.25) : i === 4 ? 1 - (1 - x) ** 1.6 : smooth(x);
+        this.setCam(cp.lerpVectors(p0, p1, k), cl.lerpVectors(l0, l1, k), { snap: true }); this.setFov(lerp(f0, f1, k));
+      };
+      this.roll = 0; camAt(0);
+      // 空の画と敵がわの画の、画面の右と上（まだカメラがそこにいなくても使えるように、計算しておく）
+      const axes = (p, l, a) => { const d = l.clone().sub(p).normalize(), x = V3().crossVectors(d, V3(0, 1, 0)).normalize(), y = V3().crossVectors(x, d); return { x: x.clone().multiplyScalar(Math.cos(a)).addScaledVector(y, Math.sin(a)), y: y.clone().multiplyScalar(Math.cos(a)).addScaledVector(x, -Math.sin(a)), d }; };
+      const S = axes(sc, sl, 0);
+
+      // ---- 夜がおりる。月は遠い空の一点に止めておき、カメラが見上げると、上からあらわれる
+      const NIGHT = [0.24, 0.29, 0.6], night = k => { U.desat.value = 0.35 * k; U.vignette.value = VIGNETTE + 0.6 * k; };
+      this.dim(1, T.jump, [0.3, 0.36, 0.68]);
+      B.strength = 0.015;   // 月は、夜の暗さを打ち消したぶん明るいので、にじみをほぼ切る（白くかすんで、影絵がぼけないように）
+      const sky = this.moonSky(sc.clone().add(sl.clone().addScaledVector(S.x, 0.3).addScaledVector(S.y, 0.3).sub(sc).multiplyScalar(16)), 0.86, m);
+      const bars = v => { for (const x of this.ents.values()) if (!x.ally && x.u.el) x.u.el.style.visibility = v; };   // 空を見上げる画では、敵の名前と HP のバーを出さない
+      let veiled = false;
+      const veil = k => { sky.u.op.value = k; if ((k > 0.35) !== veiled) { veiled = !veiled; bars(veiled ? 'hidden' : ''); this.p.points.visible = !veiled; } };   // ほたるなど景色の粒も、夜空の手前に大きくぼけて映るのでかくす
+
+      // ---- 刀と体：どれも目あてへなめらかに寄せる（姿勢が一瞬で切りかわらないように）
+      const aim = this.swordAim(m), want = V3(0.5, -0.15, 0.85).normalize(), body = V3(0, m.height * 0.5, 0), pos = h.clone(), prev = h.clone(), vel = V3(), tmp = V3();
+      this.weaponGrow(m, 1.25, T.jump);
+      let yaw = Math.PI, roll = 0, sq = 0; const s0 = g.scale.clone(); const qr = new THREE.Quaternion(), qy = new THREE.Quaternion(), UP = V3(0, 1, 0);
+      const poseTo = (P, k, x) => { for (const key of POSE_KEYS) m.pose[key] = lerp(m.pose[key] || 0, (P[key] || 0) + (x && x[key] || 0), k); };
+      const turn = (a, k) => { yaw += Math.atan2(Math.sin(a - yaw), Math.cos(a - yaw)) * k; };
+      const dust = (p, n, sp) => this.p.burst(p.clone().setY(0.08), hdr('#8a84a8', 1.1), low ? n >> 1 : n, { speed: sp, up: 0.4, life: 0.5, size: 0.11, drag: 3 });
+      const foeHit = amt => { for (const t of ts) { this.squash(t, amt); this.p.burst(this.hitPoint(t.u), hdr('#ffdf9a', 2), low ? 4 : 9, { speed: 3.4, life: 0.45, size: 0.05, drag: 3 }); } };
+
+      // ---- 光の斬撃（どれも、クロの動きに合わせて手で進める）
+      let wave = null, back = null, ring = null, ghost = 0;
+      const w0 = V3(), w1 = V3(), q0 = new THREE.Quaternion(), F = axes(eye, look, -1.38), R0 = 1.7, R1 = R * 1.12, fall = V3();
+      w1.set(C.x, waist + 0.05, front).addScaledVector(F.x, -R1 * 0.93);
+
+      // ---- 出来事（時刻が来たら一度だけ）
+      const events = [
+        [0, () => { Sfx.tone(55, 1.2, 'sine', 0.1, 10); Sfx.wind(0.36, 0.1, 300, 900, 0.3); }],
+        [T.jump, () => { dust(h, 18, 2.4); Sfx.noise(0.2, 0.18, 500); Sfx.wind(0.5, 0.16, 700, 1900, 0.08); GFX.shake(0.06); }],
+        [T.top + 0.1, () => { for (const k of [-1, 1]) this.glint(m.eyePos(k), '#ffd24a', 0.12); }],
+        [T.cut, () => {
+          Sfx.swing(); Sfx.wind(0.3, 0.22, 2400, 600, 0.04); Sfx.tone(110, 0.4, 'sine', 0.12, -50);
+          wave = this.moonArc({ c: w0.copy(pos).add(body).addScaledVector(S.d, -0.5), R: R0, x: S.x, y: S.y, from: 2.0, turn: -4.0, W: 0.42 }); q0.copy(wave.q);
+        }],
+        [T.cut + 0.1, () => GFX.shake(0.08)],
+        [T.dive, () => { Sfx.wind(0.36, 0.24, 500, 2600, 0.3); B.strength = 0.07; }],
+        [T.hit, () => { foeHit(0.24); GFX.shake(0.16); Sfx.noise(0.3, 0.26, 1500); Sfx.tone(84, 0.35, 'sine', 0.16, -36); wave.out(0.3); }],
+        [T.land, () => { dust(A, 16, 2.4); Sfx.noise(0.16, 0.14, 420); }],
+        [T.run, () => {
+          dust(A2, 12, 2.6); Sfx.swing(); Sfx.wind(0.82, 0.2, 900, 2600, 0.35);
+          const r = R * 1.75, { x, y } = axes(eye, look, 1.48);
+          back = this.moonArc({ c: V3(C.x, waist + 0.25, front).addScaledVector(x, -r * 0.95), R: r, x, y, from: -0.74, turn: 1.62, W: 0.22 });
+          ring = this.moonArc({ c: V3(C.x, 0.08, C.z), R, ry: Rz / R, x: V3(1, 0, 0), y: V3(0, 0, -1), from: ga, turn: -Math.PI * 2, W: 0.2, ground: true });
+        }],
+        [T.run + 0.1, () => { foeHit(0.22); GFX.shake(0.12); Sfx.noise(0.2, 0.18, 1800); }],
+        [T.stop - 0.12, () => { dust(Q, 12, 1.6); Sfx.noise(0.22, 0.12, 380); }],
+        [T.stop - 0.04, () => { ring.fill(T.full - T.stop); this.dim(1, 0.16, [0.15, 0.18, 0.42]); Sfx.tone(82, 0.6, 'sine', 0.16, -14); [294, 440].forEach((q, i) => Sfx.tone(q, 0.5, 'sine', 0.03, 0, i * 0.03, 0.05)); }],
+        [T.flick, () => {
+          Sfx.swing(); Sfx.wind(0.14, 0.18, 2600, 800, 0.02);
+          // はらう刀の太刀すじ：手前へ引いた刀を、敵のほうへ大きくふりぬく
+          const a = this.moonArc({ c: pos.clone().add(V3(0, m.height * 0.42, 0)), R: 1.55, x: V3(1, 0.1, 0).normalize(), y: V3(0, 0.3, -1).normalize(), from: -2.1, turn: 3.7, W: 0.3 });
+          GFX.tween(0.09, k => a.sweep(k), Ease.out).then(() => a.out(0.26));
+        }],
+      ];
+
+      let last = 0, ei = 0, backDone = false;
+      const step = t => {
+        const dt = Math.max(0, t - last); last = t;
+        // 場所
+        prev.copy(pos);
+        let runK = 0, heading = null;
+        if (t < T.jump) pos.copy(h);
+        else if (t < T.dive) {
+          const u = seg(t, T.jump, T.top), hang = seg(t, T.top, T.dive);
+          pos.lerpVectors(h, top, 1 - (1 - u) ** 1.5); pos.y = top.y * (1 - (1 - u) ** 2);
+          pos.addScaledVector(S.x, 0.16 * hang); pos.y -= 0.1 * hang * hang;   // 頂点で、ほんの少し流れながら沈みはじめる
+          tmp.copy(pos);
+        } else if (t < T.land) {
+          const u = seg(t, T.dive, T.land), k = u ** 1.3;
+          const s0 = tmp.copy(top).addScaledVector(S.x, 0.16); s0.y -= 0.1;
+          pos.lerpVectors(s0, A, k);
+        } else if (t < T.run) { const u = seg(t, T.land, T.run - 0.02); pos.lerpVectors(A, A2, 1 - (1 - u) ** 2); }
+        else {
+          runK = pace(seg(t, T.run, T.stop));
+          if (runK < kd) dash(runK / kd, pos); else onRing(ga - (runK - kd) / (1 - kd) * Math.PI * 2, pos);
+        }
+        if (dt > 0) vel.subVectors(pos, prev).divideScalar(dt);
+        const sp = Math.hypot(vel.x, vel.z); if (sp > 1.5) heading = Math.atan2(vel.x, vel.z);
+        // 姿勢・向き・刀
+        let wr = 0, ak = 14;
+        if (t < T.jump) { const cr = seg(t, 0, T.jump - 0.05); poseTo(t < T.jump - 0.05 ? MANGETSU.crouch : MANGETSU.leap, near(cr < 1 ? 15 : 40, dt)); want.set(0.45, -0.1, 0.88); }
+        else if (t < T.cut) {
+          // 跳びながら体をひねって、横顔を月へ。刀は下から弧をえがいて、頭のうしろへ
+          const u = seg(t, T.jump, T.top);
+          poseTo(u < 0.3 ? MANGETSU.leap : MANGETSU.raise, near(u < 0.3 ? 30 : 9, dt));
+          yaw = lerp(Math.PI, 0.95, smooth(seg(t, T.jump + 0.06, T.top + 0.05))); wr = 0.14 * smooth(u) + 0.1 * smooth(seg(t, T.cut - 0.14, T.cut));   // ふる直前に、もうひと呼吸ためる
+          const a = lerp(3.9, 2.0, smooth(seg(t, T.jump + 0.1, T.top + 0.1))) + 0.18 * smooth(seg(t, T.cut - 0.14, T.cut));
+          want.copy(S.x).multiplyScalar(Math.cos(a)).addScaledVector(S.y, Math.sin(a)); ak = 22;
+        } else if (t < T.dive) {
+          const k = 1 - (1 - seg(t, T.cut, T.cut + 0.13)) ** 2.2, a = 2.18 - 4.1 * k;
+          poseTo(MANGETSU.cut, near(28, dt)); turn(1.35, near(12, dt)); wr = 0.24 - 0.62 * smooth(seg(t, T.cut, T.cut + 0.2));
+          want.copy(S.x).multiplyScalar(Math.cos(a)).addScaledVector(S.y, Math.sin(a)); ak = 90;
+          if (wave) wave.sweep(k);
+        } else if (t < T.land) {
+          const u = seg(t, T.dive, T.land); poseTo(MANGETSU.dive, near(16, dt)); if (heading != null) turn(heading, near(14, dt));
+          wr = -0.38 * (1 - smooth(u)); want.copy(vel).normalize().multiplyScalar(-0.8).add(tmp.set(-0.5, -0.1, 0)).normalize(); ak = 12;
+        } else if (t < T.run) { poseTo(MANGETSU.land, near(34, dt)); turn(-Math.PI * 0.62, near(11, dt)); want.set(0.75, 0.1, -0.55); ak = 22; }   // 敵を左に見て沈みこみ、返す刀のかまえ
+        else if (t < T.stop - 0.1) {
+          const w = t * 52, st = Math.sin(w) * 0.55;
+          poseTo(ISSEN_RUN, near(26, dt), { legLx: 0.15 + st, legRx: 0.15 - st, kneeL: 0.2 - st * 0.4, kneeR: st * 0.4 });
+          if (heading != null) turn(heading, near(24, dt));
+          want.copy(vel).setY(0).normalize().multiplyScalar(-0.72).add(tmp.set(C.x - pos.x, 0, C.z - pos.z).normalize().multiplyScalar(0.62)).setY(-0.12); ak = 34;   // 刃先は体のうしろ、円の上を通る
+        } else if (t < T.flick) { poseTo(MANGETSU.hold, near(13, dt)); turn(Math.atan2(C.x - pos.x, C.z - pos.z), near(11, dt)); want.set(-0.5, 0.05, 0.86); ak = 13; }
+        else { const a = -2.1 + 3.7 * (1 - (1 - seg(t, T.flick, T.end)) ** 2); poseTo(MANGETSU.flick, near(34, dt)); turn(Math.atan2(C.x - pos.x, C.z - pos.z) + 0.35, near(20, dt)); want.set(Math.cos(a), 0.05, -Math.sin(a)); ak = 80; }
+        // 踏みきりの沈みこみと伸び、着地と決めの沈みこみ（体をたてに縮めたぶん、横へふくらませる）
+        const sw = t < T.jump - 0.05 ? 0.17 * smooth(seg(t, 0, T.jump - 0.08)) : t < T.jump + 0.12 ? -0.15 : t < T.land ? 0 : t < T.land + 0.1 ? 0.16 : t > T.stop - 0.08 && t < T.flick ? 0.1 : 0;
+        sq = lerp(sq, sw, near(26, dt)); g.scale.set(s0.x * (1 + sq * 0.5), s0.y * (1 - sq), s0.z * (1 + sq * 0.5));
+        roll = lerp(roll, wr, near(t < T.cut ? 14 : 24, dt));
+        aim.dir.lerp(want.normalize(), near(ak, dt)); if (aim.dir.lengthSq() < 0.05) aim.dir.copy(want); aim.dir.normalize();
+        g.quaternion.copy(qr.setFromAxisAngle(S.d, -roll)).multiply(qy.setFromAxisAngle(UP, yaw));
+        body.y = m.height * 0.5 * (1 - sq); g.position.copy(pos).add(body).sub(tmp.copy(body).applyQuaternion(g.quaternion));
+        // 空
+        veil(smooth(seg(t, T.jump + 0.1, T.jump + 0.34)) * (1 - smooth(seg(t, T.dive + 0.05, T.hit - 0.08))));
+        sky.u.dark.value = smooth(seg(t, T.cut + 0.02, T.cut + 0.2)); night(smooth(seg(t, 0, T.jump)));
+        // 空で放った斬撃は、ふくらみを先にして敵の列へ落ちていく。通りぬけながら、ほどける
+        if (wave && t >= T.dive - 0.06) {
+          const u = seg(t, T.dive - 0.06, T.hit), k = u ** 1.9;
+          if (u < 1) { wave.o.position.lerpVectors(w0, w1, k); fall.subVectors(w1, w0).normalize(); }
+          else wave.o.position.copy(w1).addScaledVector(F.x, 3.4 * (t - T.hit));
+          wave.o.quaternion.slerpQuaternions(q0, wave.orient(F.x, F.y), smooth(Math.min(1, u * 1.15))); wave.size(lerp(R0, R1, k)); wave.span(lerp(2.0, 1.42, k), lerp(4.0, 2.84, k));
+        }
+        if (back && !backDone) { const k = Math.min(1, runK / kd / 0.92); back.sweep(smooth(k)); if (k >= 1) { backDone = true; GFX.delay(0.07).then(() => back.out(0.28)); } }
+        if (ring && t <= T.stop) ring.sweep(clamp((runK - kd) / (1 - kd), 0, 1));
+        if (!low && t > T.run && t < T.stop - 0.1 && (ghost -= dt) <= 0) { ghost = 0.045; this.afterimage(e, { life: 0.2, op: 0.4, depth: true }); }
+        while (ei < events.length && t >= events[ei][0]) events[ei++][1]();
+        if (t <= T.end) camAt(t);
+      };
+      await GFX.tween(T.end, (k, u) => step((u ?? k) * T.end), Ease.linear);
+      veil(0); sky.stop(); g.scale.copy(s0);
+      g.rotation.set(0, yaw, 0); g.position.copy(pos);   // quaternion で回していたぶんを、ふつうの向き（rotation.y）に戻す。戻さないと、attackEnd のあと逆を向く
+      // ---- はらった刀に合わせて、満ちた光が一度にほどけ、みんなが斬れる（ダメージは、このすぐあと）
+      Sfx.noise(0.5, 0.3, 2400); Sfx.noise(0.35, 0.22, 600); Sfx.tone(90, 0.5, 'sine', 0.18, -42);
+      GFX.slowmo(0.3, 0.24); this.aberr(0.014, 0.3); GFX.shake(0.22);
+      ring.out(0.4); this.dim(1, 0.35, NIGHT);
+      [...ts].sort((p, q) => p.home.x - q.home.x).forEach((t, i) => {
+        const p = this.hitPoint(t.u), r = clamp(this.foeTop(t) * 0.8, 1.25, 2.6), { x, y } = axes(this.camera.position, look, (i % 2 ? 1 : -1) * (0.5 + Math.random() * 0.3));   // 円の中心を敵の横へずらして、弧が敵をななめに通りぬけるように
+        const arc = this.moonArc({ c: p.clone().addScaledVector(x, -r * 0.82), R: r, x, y, from: 1.25, turn: -2.5, W: 0.34 });
+        GFX.tween(0.07, k => arc.sweep(k), Ease.out).then(() => GFX.delay(0.06)).then(() => arc.out(0.3));
+        this.squash(t, 0.3);
+        this.p.burst(p, hdr('#ffdf9a', 2.4), low ? 10 : 22, { speed: 4, life: 0.65, size: 0.055, drag: 3 });
       });
-      await Promise.all(drops);
-      await GFX.delay(0.15);
-      m.group.position.copy(h); m.group.visible = true;
-      m.setPose(POSES.ready);
-      this.lastAttack.moved = false;
-      GFX.flash(c.col, 0.2, 0.3);
-      this.dim(0, 0.5);
+      await GFX.delay(0.05);
+      // 刀をはらった姿のまま残る。持ち場へ戻りはじめたら（attackEnd）、夜が明ける
+      const dest = g.position.clone(); let wait = 12;
+      const stay = dt => {
+        wait -= dt;
+        if (this.lastAttack && g.position.distanceTo(dest) < 0.02 && wait > 0) return;
+        this.late.delete(stay); aim.release(0.2); this.weaponGrow(m, 1, 0.2);
+        const b0 = B.strength, d0 = U.desat.value / 0.35; GFX.tween(0.4, k => { if (GFX.view === this) B.strength = lerp(b0, bloom, k); }, Ease.inOut, true);
+        this.dim(0, 0.55); GFX.tween(0.55, k => night(d0 * (1 - k)), Ease.inOut, true);
+      };
+      this.late.add(stay);
     },
   },
   // ためぎり：その場で大きく振りかぶって力をため、一気に間合いをつめて振りおろす
@@ -3918,22 +4140,6 @@ Object.assign(BattleView.prototype, {
     this.late.add(late);
     return () => this.late.delete(late);
   },
-  // 月：カメラに向いた白い円と、まわりのにじみ（life 秒で、ふわっとあらわれて消える）。木や崖にかくれない（skyPin）。もどり値の visible で途中で消せる
-  moonDisc(p, r, life) {
-    const g = new THREE.Group();
-    const mat = new THREE.MeshBasicMaterial({ color: hdr('#fff8e4', 1.6), transparent: true, opacity: 0, depthWrite: false, fog: false });
-    const disc = new THREE.Mesh(new THREE.CircleGeometry(r, 48), mat); disc.renderOrder = SKY_ORDER;
-    const hm = new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#d8d0ff', 0.8), blending: THREE.AdditiveBlending, transparent: true, opacity: 0, depthWrite: false, fog: false });
-    const halo = new THREE.Sprite(hm); halo.renderOrder = SKY_ORDER + 0.1;
-    g.add(disc, halo);
-    const unpin = this.skyPin(g, p, r);
-    this.fx.add(g, life, k => {
-      mat.opacity = Math.min(1, k * 5, (1 - k) * 4);
-      hm.opacity = mat.opacity * 0.7; halo.scale.setScalar(r * 5 * (1 + 0.05 * Ease.out(k)));
-      if (k >= 1) unpin();
-    });
-    return g;
-  },
   // 月影一閃の月：画を切りかえるたびに place で、カメラから見て決まった向き（right：横、up：上）の遠くへ置きなおす
   //   （どの画にも、同じ月が出ているように見せる）。木や崖にかくれない（skyPin）。fade() で消える
   issenMoon(dist = 14, r = 1.15) {
@@ -3995,6 +4201,52 @@ Object.assign(BattleView.prototype, {
     });
     return ctl;
   },
+  // ---------- 満月の部品 ----------
+  // 満月のシェーダーを、戦いのはじめにほかのものとまとめて作らせておく（撃った瞬間に作ると、そこで一度止まる）。見えない小さな板を置いておくだけ
+  moonWarm() {
+    const g = new THREE.Group(); g.visible = false;
+    for (const k of Object.keys(MANGETSU_MATS)) g.add(new THREE.Mesh(new THREE.PlaneGeometry(0.01, 0.01), mangetsuMat(k, {})));
+    this.scene.add(g);
+  },
+  // 夜空と月：景色をぜんぶおおう一枚の板（m のすぐうしろの深さ）に、星と月と雲を描く。どの戦場でも同じ夜になる。月は at（遠くの一点）の向きに止まっていて、星と雲も月といっしょに動く（カメラを振ると、空ごと流れる）。R は大きさ（画角 37 度のとき、画面の高さの半分が 1）。u.op は濃さ、u.dark は月の光の消えぐあい
+  moonSky(at, R, m) {
+    const u = { op: { value: 0 }, time: { value: 0 }, dark: { value: 0 }, at: { value: new THREE.Vector2() }, R: { value: R }, tint: GFX.grade.uniforms.tint };
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mangetsuMat('sky', u));
+    o.frustumCulled = false; o.renderOrder = SKY_ORDER;
+    const v = V3(), f = V3();
+    const late = () => {
+      const cam = this.camera; cam.updateMatrixWorld(); cam.getWorldDirection(f);
+      const d = Math.max(3, v.copy(m.group.position).sub(cam.position).dot(f) + 1.4);
+      const hh = d * Math.tan(cam.fov * Math.PI / 360) * 1.02;
+      o.position.copy(cam.position).addScaledVector(f, d); o.quaternion.copy(cam.quaternion); o.scale.set(hh * cam.aspect, hh, 1);
+      v.copy(at).project(cam); u.at.value.set(v.x * cam.aspect / 1.02, v.y / 1.02); u.R.value = R * Math.tan(18.5 * Math.PI / 180) / Math.tan(cam.fov * Math.PI / 360);
+    };
+    this.late.add(late);
+    this.fx.add(o, 1e6, (k, x, dt) => { u.time.value += dt; });
+    return { u, stop: () => { this.late.delete(late); o.visible = false; this.fxKill(o); } };
+  },
+  // 光の斬撃：c を中心に、x・y の面の上を、角度 from から turn だけふりぬいた三日月。外のふちが白く熱い刃先で、内がわへ金→夜の青とほどける。輪郭線は引かない
+  //   W：厚み（半径に対して）・ground：地面の上の輪（草や敵にかくれる。なければ、いつも手前に描く）・ry：たての縮み
+  //   もどり値：sweep(k) ふりぬいた割合・span(先, 長さ) 弧の先の角度と長さ・size(半径)・orient(x, y) その面へ向ける回転・fill(秒) 中が光で満ちる・out(秒) ほどけて消える
+  moonArc({ c, R, x, y, from, turn, W, ry = 1, ground = false }) {
+    // turn が負（時計まわり）のときは、面を裏がえして、シェーダーの中ではいつも同じ向きにふる
+    const sg = Math.sign(turn), orient = (a, b) => { const Y = b.clone().multiplyScalar(sg); return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(a, Y, V3().crossVectors(a, Y))); };
+    const u = { head: { value: from * sg }, len: { value: 0 }, W: { value: W }, full: { value: 0 }, er: { value: 0 }, op: { value: 1 }, seed: { value: Math.random() * 50 }, tint: GFX.grade.uniforms.tint };
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), mangetsuMat('arc', u));
+    o.quaternion.copy(orient(x, y)); o.position.copy(c); o.scale.set(R, R * ry, 1);
+    o.material.depthTest = ground; o.renderOrder = ground ? 9 : 12; o.frustumCulled = false;
+    this.fx.add(o, 1e6);
+    let r = R, dead = false;
+    const size = k => o.scale.set(k, k * ry, 1), ctl = {
+      o, orient, q: o.quaternion.clone(),
+      size: k => { r = k; size(k); },
+      sweep: k => { u.head.value = (from + turn * k) * sg; u.len.value = Math.min(6.2831, Math.abs(turn) * k); },
+      span: (head, len) => { u.head.value = head; if (!dead) u.len.value = len; },
+      fill: d => GFX.tween(d, k => { u.full.value = k; u.W.value = lerp(W, 0.8, k); }, Ease.inOut),
+      out: (d = 0.3) => { dead = true; const l = u.len.value; return GFX.tween(d, k => { u.er.value = k; if (!u.full.value) u.len.value = l * (1 - 0.45 * k); size(r * (1 + 0.05 * k)); }, Ease.linear).then(() => { o.visible = false; this.fxKill(o); }); },
+    };
+    return ctl;
+  },
   // 色収差を一瞬かけて、すっと戻す
   aberr(k, dur) {
     const U = GFX.grade.uniforms;
@@ -4012,8 +4264,8 @@ Object.assign(BattleView.prototype, {
     m.rotation.x = -Math.PI / 2; m.position.set(at.x, 0.03, at.z); m.scale.setScalar(r);
     return this.fx.add(m, life, k => { mat.opacity = 0.75 * Math.min(1, k * 8, (1 - k) * 5); });
   },
-  // 三日月の斬撃：カメラに向いた三日月が、ひらきながら消える（angle：三日月のふくらむ向き。drop：その高さから落ちてくる）
-  crescent(p, col, { r = 1.2, angle = 0, life = 0.4, drop = 0 } = {}) {
+  // 三日月の斬撃：カメラに向いた三日月が、ひらきながら消える（angle：三日月のふくらむ向き）
+  crescent(p, col, { r = 1.2, angle = 0, life = 0.4 } = {}) {
     const shape = (inner) => {
       const s = new THREE.Shape();
       s.absarc(0, 0, 1, -Math.PI / 2, Math.PI / 2, false);
@@ -4028,7 +4280,6 @@ Object.assign(BattleView.prototype, {
     return this.fx.add(g, life, k => {
       g.quaternion.copy(this.camera.quaternion); g.rotateZ(angle + k * 0.5);
       g.scale.setScalar(r * (0.55 + Ease.out(k) * 0.6));
-      if (drop) g.position.set(p.x, p.y + drop * (1 - Ease.out(Math.min(1, k * 2.5))), p.z);
       glow.material.opacity = 1 - k * k; core.material.opacity = 1 - k;
     });
   },

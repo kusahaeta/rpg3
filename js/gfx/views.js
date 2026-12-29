@@ -391,6 +391,7 @@ class BattleView extends BaseView {
     this.wide();
     this.setCam(V3(0, 9, 16), V3(0, 1, -3), { snap: true });
     battle.allies.forEach((u, i) => this.addAlly(u, i, battle.allies.length));
+    if (battle.allies.some(u => u.def.ult && u.def.ult.anim === 'fullMoon')) this.moonWarm();
   }
 
   // ---------- 配置 ----------
