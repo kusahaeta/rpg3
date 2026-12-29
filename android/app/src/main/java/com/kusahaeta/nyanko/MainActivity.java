@@ -10,6 +10,7 @@ import android.view.Window;
 import android.view.WindowInsets;
 import android.view.WindowInsetsController;
 import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
 import android.webkit.MimeTypeMap;
 import android.webkit.RenderProcessGoneDetail;
 import android.webkit.WebResourceRequest;
@@ -18,6 +19,9 @@ import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.window.OnBackInvokedDispatcher;
+
+import com.google.android.play.core.review.ReviewManager;
+import com.google.android.play.core.review.ReviewManagerFactory;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -73,6 +77,8 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(false);
         s.setSupportZoom(false);
         s.setCacheMode(WebSettings.LOAD_NO_CACHE);
+        // ゲームから nyankoReview.postMessage(0) で、Google Play のレビューを頼む
+        web.addJavascriptInterface(new ReviewRequest(), "nyankoReview");
         web.setWebViewClient(new WebViewClient() {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest req) {
@@ -95,6 +101,20 @@ public class MainActivity extends Activity {
             }
         });
         setContentView(web);
+    }
+
+    /** Google Play のレビューのお願いを出す。出すかどうか・回数は Play ストアが決める（圏外や Play のない端末では何も出ない） */
+    private final class ReviewRequest {
+        // WebView の裏のスレッドから呼ばれるので、画面のスレッドに移す
+        @JavascriptInterface
+        public void postMessage(int body) {
+            runOnUiThread(() -> {
+                ReviewManager manager = ReviewManagerFactory.create(MainActivity.this);
+                manager.requestReviewFlow().addOnSuccessListener(MainActivity.this, info -> {
+                    if (!isFinishing()) manager.launchReviewFlow(MainActivity.this, info);
+                });
+            });
+        }
     }
 
     private WebResourceResponse serveAsset(Uri url) {

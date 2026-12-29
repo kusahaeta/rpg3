@@ -77,7 +77,7 @@ const Story = {
     const step = cur.step;
     const next = () => { this.advance(); this.run(); };
     switch (step.t) {
-      // review：その会話を見終えたら、App Store のレビューを頼む（askReview）
+      // review：その会話を見終えたら、ストアのレビューを頼む（askReview）
       case 'scene': App.go(DialogueScreen, step.id, step.review ? () => { askReview(); next(); } : next); break;
       case 'battle': this.battle(step.stage, step.after ? () => App.go(DialogueScreen, step.after, next) : next); break;
       case 'field': {
@@ -486,10 +486,11 @@ const Debug = {
 };
 Debug.init();
 
-// iOS のアプリで一度だけ、App Store のレビューを頼む（次の画面が出て、少し落ちついてから）。
-// 出すかどうか・回数は iOS が決める。受け口のないブラウザ版・Android 版では何もしない
+// アプリで一度だけ、ストア（App Store・Google Play）のレビューを頼む（次の画面が出て、少し落ちついてから）。
+// 出すかどうか・回数はストアが決める。受け口は iOS が webkit.messageHandlers.review（GameViewController.swift）、
+// Android が window.nyankoReview（MainActivity.java）。受け口のないブラウザ版では何もしない
 function askReview() {
-  const review = window.webkit && webkit.messageHandlers && webkit.messageHandlers.review;
+  const review = (window.webkit && webkit.messageHandlers && webkit.messageHandlers.review) || window.nyankoReview;
   if (!review || Save.data.flags.reviewAsked) return;
   Save.data.flags.reviewAsked = true; Save.save();
   setTimeout(() => { try { review.postMessage(0); } catch (e) { /* 出せなくてもよい */ } }, 2000);

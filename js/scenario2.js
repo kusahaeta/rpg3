@@ -1421,7 +1421,7 @@ const RECAP_2 = {
 //  物語の進行
 //  away：その段階のあいだ、一行を離れている子（フィールドの隊列と戦闘に出ない。js/state.js の teamMembers）
 //  heal：目的地に着いたら、会話の前にみんなの HP を全回復する（やられた子も起きる。全員の力がいる仕掛けの前・宿から遠いボスの前など。js/story.js の arrive）
-//  review：その会話を見終えたら、iOS のアプリで一度だけ App Store のレビューを頼む（js/story.js の askReview）
+//  review：その会話を見終えたら、アプリで一度だけストア（App Store・Google Play）のレビューを頼む（js/story.js の askReview）
 //  tip：その段階の探索で出す説明。'warp'：目的地へ、ワールドマップからひとっとびできること（js/tutorial.js の WarpTutorial）
 // ------------------------------------------------------------
 const STORY = [
