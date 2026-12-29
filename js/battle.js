@@ -1538,7 +1538,7 @@ class Battle {
       this.updateUnit(e); await wait(1100); return;
     }
     let mv;
-    if (e.charging) { mv = ENEMY_MOVES[e.charging]; e.charging = null; }
+    if (e.charging) { mv = ENEMY_MOVES[e.charging]; e.charging = null; this.updateUnit(e); }   // 撃ちはじめたら「強攻撃準備中」の札を消す
     else mv = this.pickMove(e);
     await this.execEnemyMove(e, mv);
   }
