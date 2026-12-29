@@ -20,7 +20,7 @@ export const SCENES = {
 
   // ミャオ街道の丘：南の斜面の道を、風車の立つ頂上へかけ上がる
   async hill(api, out) {
-    await api.ev(`P.prep(1, 14); P.field('road1_hill', 16, 14, 0)`);
+    await api.ev(`P.prep(1, 15); P.field('road1_hill', 16, 14, 0)`);
     await api.run(1);
     await api.ev(`P.noFoes(); { const v = Game.activeField; v.camPitch = 0.22; v.camDist = 6; } true`);
     await api.run(1);
@@ -30,7 +30,7 @@ export const SCENES = {
 
   // まどろみの林：大きなたんぽぽの綿毛につかまって、川をこえる
   async fluff(api, out) {
-    await api.ev(`P.prep(1, 7); P.field('woods', -19, -6, 0)`);
+    await api.ev(`P.prep(1, 8); P.field('woods', -19, -6, 0)`);
     await api.run(1.5);
     await api.ev(`P.noFoes(); { const v = Game.activeField; v.camPitch = 0.3; v.camDist = 6; } true`);
     await api.start(out);
@@ -69,7 +69,7 @@ export const SCENES = {
 
   // ごろごろ切り通し：坂の脇の退避所で、坂いっぱいに突っこんでくる特攻隊長をやりすごす（退避所の中は見えないので、録画のはじめに見つけたことにする）
   async boulder(api, out) {
-    await api.ev(`P.prep(1, 15); P.field('road2', 5, 23, -Math.PI / 2)`);
+    await api.ev(`P.prep(1, 16); P.field('road2', 5, 23, -Math.PI / 2)`);
     await api.run(1.5);
     await api.ev(`P.noFoes(); P.cam = v => { const p = v.player.pos, y = p.y + (v.player.vis ?? 0);
       v.camera.position.set(p.x + 2.5, p.y + 2.2, p.z + 6); v.camera.lookAt(-1, p.y + 0.8, p.z - 3); }; true`);
@@ -81,7 +81,7 @@ export const SCENES = {
 
   // 見晴らし台：一行のうしろから、遠くのニャハハ王国のお城と笑顔の塔を見る（締めの画。会話ウィンドウは出さない）
   async vista(api, out) {
-    await api.ev(`P.prep(1, 16); App.go(DialogueScreen, 'c2_05b', () => {}); document.querySelector('[data-auto]')?.remove(); true`);
+    await api.ev(`P.prep(1, 17); App.go(DialogueScreen, 'c2_05b', () => {}); document.querySelector('[data-auto]')?.remove(); true`);
     await api.run(1.2);
     for (let i = 0; i < 2; i++) { await api.ev(dialogNext); await api.run(0.2); await api.ev(dialogNext); await api.run(0.4); }
     await api.run(2);
@@ -105,7 +105,7 @@ export const SCENES = {
 
   // デバッグのメニュー：探索のメニューから「デバッグ」を開き、章へジャンプの一覧を見せる
   async debugmenu(api, out) {
-    await api.ev(`P.prep(1, 7); P.field('woods', -19, -6, 0)`);
+    await api.ev(`P.prep(1, 8); P.field('woods', -19, -6, 0)`);
     await api.run(1.5);
     await api.ev(`P.noFoes(); true`);
     await api.run(0.5);
@@ -190,7 +190,7 @@ export const SCENES = {
 
   // まどろみの林：大きなたんぽぽの綿毛のてっぺんで、タマが眠っている（c2_03 の 6 行目「……すぴー……。」）
   async tamaNap(api, out) {
-    await api.ev(`P.prep(1, 6); App.go(DialogueScreen, 'c2_03', () => {}); document.querySelector('[data-auto]')?.remove(); true`);
+    await api.ev(`P.prep(1, 7); App.go(DialogueScreen, 'c2_03', () => {}); document.querySelector('[data-auto]')?.remove(); true`);
     await api.run(1.5);
     // 5 行目のミケ「ほんとだ！　かわいい！」まで送る。短い行は一瞬で出しきるので、1 回ずつ送って文を見る
     const said = t => api.ev(`document.querySelector('.screen.dialog').innerText.includes(${JSON.stringify(t)})`);
@@ -356,7 +356,7 @@ const TITLE_LOOK = {
 
 Object.assign(SCENES, {
   // 風車の丘：頂上の風車と小麦畑を背に、4 匹がこちらへ走ってくる（動画の頭）
-  w_run: wide((api, out) => walk(api, out, { zone: 'road1_hill', x: -2, z: -2, sx: -0.2, run: true, sec: 4, dist: 3.4, pitch: 0.08, prep: [1, 14, 17] })),
+  w_run: wide((api, out) => walk(api, out, { zone: 'road1_hill', x: -2, z: -2, sx: -0.2, run: true, sec: 4, dist: 3.4, pitch: 0.08, prep: [1, 15, 17] })),
   // 各地をカメラのほうへ歩く（どれも同じ構図で、背景だけが変わる）
   w_village: wide((api, out) => walk(api, out, { zone: 'pokapoka', x: 0, z: 12, yaw: 180, sx: 0.15 })),
   w_forest: wide((api, out) => walk(api, out, { zone: 'forest_in', x: -2, z: -12, sx: 0.12 })),
@@ -371,7 +371,7 @@ Object.assign(SCENES, {
 
   // まどろみの林：大きなたんぽぽの綿毛につかまって、川をこえる
   w_glide: wide(async (api, out) => {
-    await api.ev(`P.prep(1, 7); P.field('woods', -19, -6, 0)`);
+    await api.ev(`P.prep(1, 8); P.field('woods', -19, -6, 0)`);
     await api.run(1.5);
     await api.ev(`P.noFoes(); { const v = Game.activeField; v.camPitch = 0.3; v.camDist = 6; } true`);
     await fieldUi(api);
@@ -386,7 +386,7 @@ Object.assign(SCENES, {
 
   // ごろごろ切り通し：坂いっぱいに突っこんでくる特攻隊長を、坂の脇の退避所でやりすごす
   w_boar: wide(async (api, out) => {
-    await api.ev(`P.prep(1, 15); P.field('road2', 5, 23, -Math.PI / 2)`);
+    await api.ev(`P.prep(1, 16); P.field('road2', 5, 23, -Math.PI / 2)`);
     await api.run(1.5);
     await api.ev(`P.noFoes(); P.cam = v => { const p = v.player.pos;
       v.camera.position.set(p.x + 2.5, p.y + 2.2, p.z + 6); v.camera.lookAt(-1, p.y + 1.7, p.z - 3); }; true`);
@@ -432,7 +432,7 @@ Object.assign(SCENES, {
   }),
   // タマ：第二章「綿毛の上の子猫」で、大きなたんぽぽの綿毛のてっぺんで眠っている（「……すぴー……。」）
   w_tama: wide(async (api, out) => {
-    await api.ev(`Debug.jump(1, 6); true`);
+    await api.ev(`Debug.jump(1, 7); true`);
     await scene(api, 'c2_03');
     await api.run(2);
     await talkTo(api, '……すぴー……。');

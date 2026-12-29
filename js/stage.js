@@ -17,6 +17,9 @@ Object.assign(POSES, {
   weak:        { hipsY: -0.04, lean: 0.14, headX: 0.22, armLx: -0.55, armLz: -0.2, elbowL: -1.4, armRz: -0.1, elbowR: -0.25, kneeL: 0.12, kneeR: 0.1 },
   kneel:       { hipsY: -0.47, lean: 0.1, headX: 0.18, legLx: -1.5, kneeL: 1.5, legRx: 0.12, kneeR: 1.45, armLx: -0.75, armLz: 0.1, elbowL: -0.35, armRx: -0.2, armRz: -0.25, elbowR: -0.4 },
   sit:         { hipsY: -0.3, lean: 0.04, legLx: -1.45, kneeL: 1.35, legRx: -1.45, kneeR: 1.35, armLx: -0.55, armLz: 0.1, elbowL: -0.9, armRx: -0.55, armRz: -0.1, elbowR: -0.9 },   // いすに腰かける（cast の y でいすの高さまで持ち上げる）
+  // だんごを食べる：左手の串を口もとへ（eat は立ったまま、sitEat は縁台に腰かけて）
+  eat:         { armLx: -1.5, armLz: -0.1, elbowL: -1.0, armRx: -0.1, armRz: -0.12, elbowR: -0.3 },
+  sitEat:      { hipsY: -0.3, lean: 0.04, legLx: -1.45, kneeL: 1.35, legRx: -1.45, kneeR: 1.35, armLx: -1.5, armLz: -0.1, elbowL: -1.0, armRx: -0.55, armRz: -0.1, elbowR: -0.9 },
   crouch:      { hipsY: -0.42, lean: 0.35, headX: -0.25, legLx: -1.2, kneeL: 1.9, legRx: -0.9, kneeR: 1.7, armLx: -0.9, elbowL: -1.2, armRx: -0.9, elbowR: -1.2 },
   guardStaff:  { hipsY: -0.02, armRx: -1.1, armRz: 0.1, elbowR: -0.9, armLx: -0.6, armLz: -0.25, elbowL: -1.1, legLx: -0.25, legRx: 0.2, kneeL: 0.2, kneeR: 0.2 },
   explain:     { armRx: -0.9, armRz: -0.35, elbowR: -0.9, armLz: 0.2, elbowL: -0.3, headY: 0.05 },
@@ -299,6 +302,8 @@ class Actor {
         const p = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), toon('#2a1a14')); p.position.set(sx * 0.058, -0.123, 0.032); g.add(p);
         for (const y of [-0.03, 0.05]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 6), fin); s.scale.set(0.12, 0.12, 1); s.position.set(sx * 0.044, y, 0); s.rotation.x = 0.5; g.add(s); }
       }
+    } else if (item === 'dango') { const s = dangoStick(); s.position.y = 0.3; s.rotation.z = Math.PI; g.add(s);   // 三色だんご：串の根もとを持つ
+    } else if (item === 'dangoPlate') { g.add(dangoPlate());
     } else if (item === 'rawFish') {   // 生の魚（シロの魔法で降ってくる魚と同じ色）。焼き魚より大きく、遠くからでも見える
       const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 12, 8), toon('#8ab8d8')); f.scale.set(0.55, 2, 0.8); f.position.y = 0.12; g.add(f);
       const t = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.1, 3), toon('#6a98b8')); t.position.y = 0.36; t.scale.z = 0.3; g.add(t);
@@ -367,6 +372,7 @@ class Actor {
     }
     g.position.y = -0.03;
     if (item === 'jarashiUp') { g.rotation.x = Math.PI; g.userData.swing = true; }   // 手の先（腕の向き）へのばす
+    if (item === 'dango') g.rotation.x = Math.PI;   // だんごを手の先へ
     if (item === 'rawFish') g.rotation.x = Math.PI;   // 頭を手の先へ（差し出すしぐさで、相手のほうへ向く）
     if (item === 'letter') g.rotation.x = Math.PI / 2;   // 封筒の面を、手のひらの向き（見ている人の側）へ
     if (item === 'leaf') g.rotation.set(-1.9, 0, 0.2);   // 軸をつまんで、葉を下へ垂らす（立てると大きな頭にめりこむ）。gazeHand の手で、面が前を向く
@@ -1099,13 +1105,30 @@ class TrapezeRig {
   }
 }
 
+// 三色だんごの串（長さ 0.34。だんごは y が大きいほう）と、二本のせた皿。会話の舞台で、手に持つ・縁台に置く
+function dangoStick() {
+  const g = new THREE.Group(), st = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.34, 6), toon('#c89a5a')); g.add(st);
+  ['#8ad06a', '#fff6e8', '#ffa8c4'].forEach((c, i) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.05, 14, 10), toon(c)); m.position.y = -0.02 + i * 0.088; m.castShadow = true; g.add(m); });
+  return g;
+}
+function dangoPlate() {
+  const g = new THREE.Group(), p = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.14, 0.03, 24), toon('#5a86a8')); p.position.y = 0.015; p.castShadow = p.receiveShadow = true; g.add(p);
+  for (const s of [-1, 1]) { const d = dangoStick(); d.rotation.x = Math.PI / 2; d.position.set(s * 0.065, 0.08, -0.03); g.add(d); }
+  return g;
+}
+
 // ---------- 動く小道具（台本の fx 'item:名前,動き,引数…'。名前ごとに一つ。はじめて使うときに作る） ----------
 //   futon（ふとん）：show,右,前（床に置く）／lift,役（頭の上にかかげる）／throw,役（放り投げて、その役の頭にばさっとかぶさる）／
 //                    bed,役（その役が、ふとんの上にぴょんと移って、すわって眠る）／tug,役（その役のほうへ、ゆさゆさ引っぱられる）／
 //                    back（眠っていた役は元の場所へ、かけぶとんは床へ）／hide
 //   can（アルミ缶）：show,右,前（床に立てる）／stand,役（その役が、ぴょんと缶の上にのる）／crush（べこっとつぶれる）／
 //                    slice（輪切りになって、ころころ並ぶ）／fish（魚が一ぴき、上にぽとっとのる）／reset（新しい缶。のっていた役は元の場所へ）／hide
+//   dango（だんごの皿）：show,右,前,高さ（縁台などの上に置く）／hide
 const STAGE_ITEMS = {
+  dango(v) {
+    const g = dangoPlate(); g.visible = false; v.scene.add(g);
+    return { g, show(lx, lz, y = 0) { g.position.copy(v.W(+lx, +lz)); g.position.y += +y; g.visible = true; Sfx.tone(520, 0.08, 'sine', 0.04, -120); }, hide() { g.visible = false; } };
+  },
   // 白い敷きぶとん・水色のまくら・ピンクのかけぶとん。かけぶとんは、ふっくら綿の入った一枚の布（格子の頂点）で、場面ごとに形を変える：
   //   床（頭の側を折り返して敷く）／寝床（すわって眠る子のひざにかかる）／かかげる（頭の上で、左右にたれる）／
   //   飛ぶ（ひろがって波打つ）／かぶさる（頭からすっぽり、顔がかくれるところまで。四すみが少し長くたれる）
