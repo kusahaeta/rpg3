@@ -25,6 +25,10 @@ Object.assign(POSES, {
   // だんごを食べる：左手の串を口もとへ（eat は立ったまま、sitEat は縁台に腰かけて）
   eat:         { armLx: -1.5, armLz: -0.1, elbowL: -1.0, armRx: -0.1, armRz: -0.12, elbowR: -0.3 },
   sitEat:      { hipsY: -0.3, lean: 0.04, legLx: -1.45, kneeL: 1.35, legRx: -1.45, kneeR: 1.35, armLx: -1.5, armLz: -0.1, elbowL: -1.0, armRx: -0.55, armRz: -0.1, elbowR: -0.9 },
+  halves:      { armLx: -1.35, armLz: 0.35, elbowL: -0.6, armRx: -1.35, armRz: -0.35, elbowR: -0.6, headX: -0.04 },   // 半分こした魚を、両手に持って見せる
+  // 手を引いて歩く（行の arm。腕だけを使う）：leadR 前の子が右手をうしろへのばす／ledL 引かれる子が左手を前へのばす
+  leadR:       { armRx: 0.95, armRz: -0.45, elbowR: -0.05 },
+  ledL:        { armLx: -1.35, armLz: 0.1, elbowL: -0.05 },
   crouch:      { hipsY: -0.42, lean: 0.35, headX: -0.25, legLx: -1.2, kneeL: 1.9, legRx: -0.9, kneeR: 1.7, armLx: -0.9, elbowL: -1.2, armRx: -0.9, elbowR: -1.2 },
   // 倒れて、右わきを下に寝ころぶ（気を失っている faint・ばたっと倒れた flop）。体ごと倒す角度は LIE_STANCES。
   //   上の手足は軽く曲げて前へ、下の脚はのばしぎみに（POSES.down は戦闘の、ひざを折って丸まる姿。会話の舞台では頭が地面にめりこんだ）
@@ -103,6 +107,7 @@ const GESTURES = {
   pout: [['pout', 1.8]],
   slash: [['windup', 0.16], ['strike', 0.5]],   // 刀を振りかぶって、横に斬る（演出 strike で、踏みこみながら）
   hurt: [['hurt', 0.55]],
+  munch: Array.from({ length: 5 }, () => [[{ ...POSES.eat, headX: 0.2 }, 0.13], [{ ...POSES.eat, headX: 0.02 }, 0.13]]).flat(),   // 左手の物を、がつがつ食べる（1.3 秒）
   gazeHand: [['gazeHand', 8]],   // 左手に持った物（手紙など）を、胸の前で見つめる
   // 笛と太鼓の合奏（ハチとブチ。曲 duet は 8 秒・一拍 0.5 秒）：笛は拍ごとに体をゆらし、太鼓は一拍に一度、振りあげて打つ
   playFlute: Array.from({ length: 16 }, (_, i) => [{ ...POSES.flute, lean: i % 2 ? 0.02 : -0.05, headY: i % 4 < 2 ? -0.18 : -0.06 }, 0.5]),
@@ -142,6 +147,37 @@ function inferAct(key, text) {
 // ============================================================
 //  役者：立ち位置・向き・視線・身振り・歩き・登場
 // ============================================================
+// 焼き魚：第一章の話のまん中の小物（味見・半分こ・分けてあげる）。寄りの画の外からでも魚と分かる大きさと形（尾びれ・背びれ・目）、
+//   白い毛の子が持っても毛にとけない、こんがりした濃い色。もとは高さ 0.26・幅 0.07 の薄茶の玉で、手の中で見えなかった
+//   part：all まるごと／head・tail 半分にわったもの（切り口に白い身）／bone 頭のほうの半分を食べたあと（頭と骨）。手の中に、持つ所（まん中）がくる
+const GRILLED = { fish: 'all', fishPair: 'head', fishHead: 'head', fishTail: 'tail', fishBone: 'bone' };
+function grilledFish(part) {
+  const g = new THREE.Group(), body = toon('#d98a3e'), fin = toon('#a8582a'), meat = toon('#fff0d8');
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  const head = part !== 'tail', tail = part === 'all' || part === 'tail', bone = part === 'bone';
+  // 胴（長さ 0.35・高さ 0.19・厚み 0.1）：頭が下。半分は、球を半分（骨は、頭の先だけ）に切ったもの
+  const [t0, t1] = { all: [0, Math.PI], head: [Math.PI * 0.5, Math.PI], tail: [0, Math.PI * 0.5], bone: [Math.PI * 0.7, Math.PI] }[part];
+  add(new THREE.SphereGeometry(0.1, 16, 10, 0, Math.PI * 2, t0, t1 - t0), body, 0, 0, 0).scale.set(0.5, 1.75, 0.95);
+  if (part !== 'all') {   // 切り口の身
+    const c = Math.cos(bone ? t0 : Math.PI / 2), r = Math.sin(bone ? t0 : Math.PI / 2);
+    add(new THREE.SphereGeometry(0.1 * r, 16, 8), meat, 0, 0.175 * c, 0).scale.set(0.5, 0.14, 0.95);
+  }
+  if (tail) {
+    const t = add(new THREE.ConeGeometry(0.09, 0.13, 4), fin, 0, 0.22, 0); t.rotation.set(Math.PI, Math.PI / 4, 0); t.scale.set(0.3, 1, 1);
+    const d = add(new THREE.ConeGeometry(0.05, 0.1, 4), fin, 0, 0.02, 0.085); d.rotation.set(-0.35, Math.PI / 4, 0); d.scale.set(0.25, 1, 1);
+  }
+  for (const sx of [-1, 1]) {   // 目（両側）と、焼き目の筋
+    if (head) { add(new THREE.SphereGeometry(0.022, 10, 8), toon('#fff8ec'), sx * 0.04, -0.12, 0.03); add(new THREE.SphereGeometry(0.012, 8, 6), toon('#2a1a14'), sx * 0.058, -0.123, 0.032); }
+    for (const [y, on] of [[-0.03, head && !bone], [0.05, tail]]) if (on) { const o = add(new THREE.SphereGeometry(0.06, 10, 6), fin, sx * 0.044, y, 0); o.scale.set(0.12, 0.12, 1); o.rotation.x = 0.5; }
+  }
+  if (bone) {   // 背骨と、小骨
+    add(new THREE.CylinderGeometry(0.009, 0.011, 0.26, 6), meat, 0, 0.01, 0);
+    [0.075, 0.06, 0.045].forEach((w, i) => { const o = add(new THREE.CylinderGeometry(0.006, 0.006, w * 2, 5), meat, 0, -0.03 + i * 0.05, 0); o.rotation.x = Math.PI / 2; });
+  }
+  g.position.y = { all: 0, head: 0.06, tail: -0.08, bone: 0 }[part];
+  return g;
+}
+
 class Actor {
   constructor(view, key, m, o = {}) {
     Object.assign(this, { v: view, key, m, foe: !!o.foe, comm: !!o.comm, base: key.replace(/#\d+$/, '') });
@@ -260,6 +296,10 @@ class Actor {
       if (v > 4) Object.assign(Q, { armRx: 0.9, armRz: -0.4, elbowR: -0.2, armLx: -0.9, armLz: 0.3, elbowL: -1.0 });
       for (const k of POSE_KEYS) P[k] = lerp(P[k], Q[k], this.gait);
     }
+    // arm：歩いているあいだも、腕だけはその姿勢のまま（手を引く・引かれる）
+    this.armW = clamp((this.armW || 0) + (this.arm ? dt : -dt) / 0.25, 0, 1);
+    if (this.arm) this.armP = POSES[this.arm];
+    if (this.armW > 0) for (const k in this.armP) P[k] = lerp(P[k], this.armP[k], this.armW);
     // 視線：頭を見ている相手へ（体の向きとの差ぶん）
     const lp = this.fall ? null : this.lookPoint();   // 寝ころんでいるあいだは、話し手のほうへ首を回さない
     let hy = 0, hx = 0;
@@ -271,6 +311,8 @@ class Actor {
     P.headY += this.head.y; P.headX += this.head.x;
     // 息づかい・重心の揺れ
     P.twist += Math.sin(t * 0.6 + this.seed) * 0.025; P.hipsY += Math.sin(t * 0.9 + this.seed) * 0.004;
+    // おなかが鳴る（演出 growl）：おなかから体がぶるぶるふるえて、おさまる
+    if (this.growlT > 0) { this.growlT -= dt; const k = Math.min(1, this.growlT / 0.5); P.twist += Math.sin(this.growlT * 38) * 0.09 * k; P.hipsY += Math.sin(this.growlT * 29) * 0.03 * k; }
     // 跳ねる
     let hop = 0;
     if (this.hopT < 1) { this.hopT = Math.min(1, this.hopT + dt / 0.42); hop = Math.sin(this.hopT * Math.PI) * this.hopH; }
@@ -451,16 +493,10 @@ class Actor {
     });
     if (!item || !this.m.armL) return;
     const g = new THREE.Group();
-    if (item === 'fish') {   // 焼き魚：第一章の話のまん中の小物（味見・半分こ・分けてあげる）。寄りの画の外からでも魚と分かる大きさと形（尾びれ・背びれ・目）、
-      //   白い毛の子が持っても毛にとけない、こんがりした濃い色。もとは高さ 0.26・幅 0.07 の薄茶の玉で、手の中で見えなかった
-      const body = toon('#d98a3e'), fin = toon('#a8582a');
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10), body); f.scale.set(0.5, 1.75, 0.95); g.add(f);   // 長さ 0.35・高さ 0.19・厚み 0.1
-      const t = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.13, 4), fin); t.position.y = 0.22; t.rotation.set(Math.PI, Math.PI / 4, 0); t.scale.set(0.3, 1, 1); g.add(t);
-      const d = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 4), fin); d.position.set(0, 0.02, 0.085); d.rotation.set(-0.35, Math.PI / 4, 0); d.scale.set(0.25, 1, 1); g.add(d);
-      for (const sx of [-1, 1]) {   // 目（両側）と、焼き目の筋
-        const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), toon('#fff8ec')); e.position.set(sx * 0.04, -0.12, 0.03); g.add(e);
-        const p = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), toon('#2a1a14')); p.position.set(sx * 0.058, -0.123, 0.032); g.add(p);
-        for (const y of [-0.03, 0.05]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 6), fin); s.scale.set(0.12, 0.12, 1); s.position.set(sx * 0.044, y, 0); s.rotation.x = 0.5; g.add(s); }
+    if (GRILLED[item]) {   // 焼き魚（まるごと・半分こ・骨）
+      g.add(grilledFish(GRILLED[item]));
+      if (item === 'fishPair') {   // 半分こ：左手に頭のほう、右手にしっぽのほう。右手の grip は会話中に武器ごとかくれるので、腕（el）につける
+        const R = this.m.armR, t = grilledFish('tail'); t.position.y = R.grip.position.y - 0.03; R.el.add(t); this.extraItems = [t];
       }
     } else if (item === 'dango') { const s = dangoStick(); s.position.y = 0.3; s.rotation.z = Math.PI; g.add(s);   // 三色だんご：串の根もとを持つ
     } else if (item === 'dangoPlate') { g.add(dangoPlate());
@@ -954,16 +990,19 @@ class StageView extends BaseView {
     const a = this.actors[HERO]; if (!a) return;
     a.setFace('neutral'); a.gesture('think');
     // 直前の話し手の肩越しに（ミケ自身が話したあとなら、ミケだけを映す。自分の肩越しにはできない）
-    const L = this.last !== HERO && this.actors[this.last] && !this.actors[this.last].foe && !this.actors[this.last].comm ? this.actors[this.last] : null;
+    //   寝ころんでいる子の肩ごしにはしない
+    const L = this.last !== HERO && this.actors[this.last] && !this.actors[this.last].fall && !this.actors[this.last].foe && !this.actors[this.last].comm ? this.actors[this.last] : null;
     if (L) this.ots(L, a, { dur: 6, drift: 0.15 }); else this.single(a, { close: true, dur: 6 });
     this.lastShot = 'choice';
   }
-  give(k) {
+  give(k, d) {
     const a = this.actors[k]; if (!a) return;
+    if (d) this.apply(d);
     a.setFace('serious'); a.gesture('nod');
     a.m.group.visible = true; a.alpha = 1;
     for (const p of this.party) if (p !== a) { p.look = k; if (p.key === HERO) { p.setFace('joy'); p.gesture('cheer'); } }
-    this.shot('wide', { drift: 0.4, dur: 6 }); this.lastShot = 'wide';
+    if (d && d.look) this.apply({ look: d.look });
+    this.shot((this.st.shots || {}).give ? 'give' : 'wide', { drift: 0.4, dur: 6 }); this.lastShot = 'wide';   // 仲間になる画：shots に give があれば、その画
   }
   // ---------- 行の演出 ----------
   apply(d) {
@@ -982,6 +1021,7 @@ class StageView extends BaseView {
     });
     each(d.move, (a, v) => { const pts = (Array.isArray(v[0]) ? v : [v]).map(p => this.W(p[0], p[1])); a.walkTo(pts, d.speed || 1.6); });
     each(d.hold, (a, v) => a.hold(v));
+    each(d.arm, (a, v) => { a.arm = v; });
     each(d.ud, (a, v) => Object.assign(a.m.group.userData, v));
     each(d.weapon, (a, v) => { a.showWeapon(v); if (v) { this.fx.sprite(a.m.handPos(), (CHARS[a.key] || NPCS[a.key] || {}).color || ELEMENTS.physical.color, 1.0, 0.5); Sfx.zap(); } });
     each(d.meow, a => Sfx.meow(a.base));
@@ -1490,6 +1530,12 @@ const STAGE_ITEMS = {
 
 // ---------- 物語の出来事の演出（台本の fx: '名前:引数' で呼ぶ。this は StageView） ----------
 const STAGE_FX = {
+  // おなかが鳴る：'growl:クロ'。体がふるえて、低い音
+  growl(arg) { const a = this.actors[arg]; if (!a) return; a.growlT = 1.5; Sfx.growl(); },
+  // 左手の食べ物を、がつがつ食べる：'munch:クロ'（1.3 秒。食べおわった姿は、行の later の hold で）
+  munch(arg) { const a = this.actors[arg]; if (!a) return; a.gesture('munch'); for (let i = 0; i < 5; i++) Sfx.munch(i * 0.26); },
+  // 足音：'step'（一歩ずつ間をおいて歩く場面。土をふむ、小さな音）
+  step() { Sfx.step(); },
   // しっぽをからめる：'tailWrap:ミケ,タマ' で、ミケがタマのとなりへ行って並び、二本のしっぽをねじった縄のようにからめる
   //   'tailWrap:off' で、ほどいて、もとの場所へもどる（からめていなければ何もしない）
   //   からめているあいだ、二匹は前を向いたまま（頭は話し手を見る）。行の cam: 'keep' と組み合わせると、からめるところをうしろから撮る
