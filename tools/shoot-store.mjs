@@ -237,10 +237,8 @@ const TITLE_LOOK = {
   tama:  { sleep: true, pose: { headX: 0.4, headY: 0.15, lean: 0.06, armLx: -0.9, armLz: 0.45, elbowL: -1.5, armRx: -0.9, armRz: -0.45, elbowR: -1.5 } },
   maou:  { face: 'smug', pose: 'ULT_POSE_MAOU' },   // あごを上げすぎると顔が見えないので、決めポーズより少し下げる（下の headX・lean）
 };
-SHOTS.title = async api => {
-  await api.ev(`document.querySelectorAll('.t-start, .t-lang').forEach(e => e.style.visibility = 'hidden'); true`);
-  await api.run(2);
-  await api.ev(`{ const v = GFX.view, cx = 0, cz = 8.1, L = ${JSON.stringify(TITLE_LOOK).replace('"ULT_POSE_MAOU"', '{ ...ULT_POSES.maou.pose, headX: -0.18, lean: -0.15 }')};
+// 5 匹をカメラ（cx・cz）へ向け、TITLE_LOOK の表情とポーズにして、カメラを (0, 1.3, 8.1) に止める。after：毎コマの最後に足す処理（ページの中の JS。v が使える）
+const titlePose = (api, after = '') => api.ev(`{ const v = GFX.view, cx = 0, cz = 8.1, L = ${JSON.stringify(TITLE_LOOK).replace('"ULT_POSE_MAOU"', '{ ...ULT_POSES.maou.pose, headX: -0.18, lean: -0.15 }')};
     const keys = ['mike', 'kuro', 'shiro', 'tama', 'maou'];
     v.cats.forEach((m, i) => { const p = m.group.position, c = L[keys[i]]; m.group.rotation.y = Math.atan2(cx - p.x, cz - p.z);
       Object.assign(m.look, { t: 1e9, y: 0, tw: 0, up: 0 });
@@ -250,7 +248,45 @@ SHOTS.title = async api => {
     // 下りきった位置（ゆれのまん中）に置いて、日本語版・英語版で同じ構図にする
     const up = v.update.bind(v);
     v.update = (...a) => { up(...a); v.cats.forEach((m, i) => { for (const k of POSE_KEYS) m.pose[k] = (POSES.idle[k] || 0); Object.assign(m.pose, L[keys[i]].pose); });
-      v.camPos.set(0, 1.3, 8.1); v.camera.position.copy(v.camPos); v.curLook.copy(v.camLook); v.camera.lookAt(v.curLook); }; } true`);
+      v.camPos.set(0, 1.3, 8.1); v.camera.position.copy(v.camPos); v.curLook.copy(v.camLook); v.camera.lookAt(v.curLook); ${after} }; } true`);
+SHOTS.title = async api => {
+  await api.ev(`document.querySelectorAll('.t-start, .t-lang').forEach(e => e.style.visibility = 'hidden'); true`);
+  await api.run(2);
+  await titlePose(api);
+  await step(api, 45);
+};
+
+// App Store の「ヘッダ」（3840×1646）と「検索結果」（3840×2560）。機種や向きで端が切られ、必ず見えるのは Apple の言う Art safe area だけなので、
+// 1 枚を使い回さず（5244×2950 では、まん中の 1402×962 しか残らず、猫の顔がみんな切れてロゴだけになった）、欄ごとに作り、ロゴと 5 匹をその中におさめる。外がわは丘・樹・空の景色だけ。
+//   safe：切れない範囲（x・y・幅・高さ。出力の px）。gap：となりの猫とのあいだ（m）、px：そのあいだを何 px に写すか（大きさが決まる）。
+//   foot：猫の足もと（世界の原点の高さ）を写す y。足は枠の下へ少し出てよい（顔とロゴは出さない）。
+//   logo：ロゴの文字の大きさと上のはし（px）。縦がせまいので 1 行にする。tree：樹の大きさ（ヘッダは縦がせまく、もとの大きさだと幹だけの柱に見えるので、葉まで入るよう縮める）
+const WIDE = {
+  header: { w: 3840, h: 1646, safe: [1097, 493, 1646, 661], gap: 0.72, px: 300, foot: 1240, logo: { ja: [150, 497], en: [160, 490] }, tree: 0.6 },
+  search: { w: 3840, h: 2560, safe: [836, 765, 2168, 1030], gap: 0.72, px: 398, foot: 1800, logo: { ja: [200, 775], en: [225, 768] }, tree: 1 },
+};
+for (const [name, o] of Object.entries(WIDE)) SHOTS[name] = async api => {
+  const W = o.w / 2, H = o.h / 2, [size, top] = o.logo[process.env.SHOT_LANG || 'ja'];
+  await api.ev(`{ document.querySelectorAll('.t-start, .t-lang, .t-name').forEach(e => e.style.display = 'none');
+    const st = document.createElement('style'); st.textContent = \`
+      #app { left: 0 !important; top: 0 !important; width: ${W}px !important; height: ${H}px !important; transform: none !important; }
+      #gl { width: ${W}px !important; height: ${H}px !important; }
+      .t-logo { position: absolute !important; left: 0; right: 0; top: ${top / 2}px; margin: 0 !important; animation: none !important; }
+      .t-logo h1 { font-size: ${size / 2}px !important; line-height: 1.05 !important; white-space: nowrap; }
+      .t-logo h1 span { animation: none !important; }\`;
+    document.head.appendChild(st);
+    { const i = document.createElement('i'); i.textContent = LANG === 'en' ? ' ' : ''; document.querySelector('.t-logo br').replaceWith(i); }   // 改行を取って 1 行に（字の色は nth-child で決まるので、数がずれないよう空の要素を残す）
+    GFX.resize = () => {}; for (const r of [GFX.renderer, GFX.composer]) { r.setPixelRatio(2); r.setSize(${W}, ${H}, false); } } true`);
+  await api.run(2);
+  // 5 匹を寄せて並べなおし、足もとの草をその並びに合わせて植えなおす（もとの草のままだと体に刺さる）
+  await api.ev(`{ const v = GFX.view; v.cats.forEach((m, i) => m.group.position.set((i - 2) * ${o.gap}, 0, 2.5 + Math.abs(i - 2) * 0.12));
+    v.scene.children.filter(c => c.isInstancedMesh).forEach(c => v.scene.remove(c));
+    titleMeadow(v.scene, v.cats.map(m => m.group.position));
+    v.scene.children.forEach(c => { if (c.position.z === -150) c.scale.multiplyScalar(${o.tree}); }); } true`);   // にゃんだーの樹（TitleView の TP）
+  // 写る大きさは画角で、上下の位置は画のずらし（setViewOffset）で決める。カメラの位置と向きはタイトルのまま（樹・丘・猫の重なりが変わらない）
+  await titlePose(api, `{ const c = v.camera, W = ${W}, H = ${H}, f = ${o.px / 2} / ${o.gap} * (8.1 - 2.5);
+      c.aspect = W / H; c.fov = 2 * Math.atan(H / 2 / f) * 180 / Math.PI; c.clearViewOffset(); c.updateMatrixWorld();
+      const p = V3(0, 0, 2.5).project(c); c.setViewOffset(W, H, p.x * W / 2, (0.5 - p.y / 2) * H - ${o.foot / 2}, W, H); }`);
   await step(api, 45);
 };
 
@@ -276,7 +312,8 @@ SHOTS.icon = async api => {
   return { clip: { x: 280, y: 0, width: 720, height: 720, scale: 1 } };
 };
 
-const [name, out, sizeArg = '1280x720', scaleArg = '3'] = process.argv.slice(2);
+const WD = WIDE[process.argv[2]];   // ヘッダ・検索結果は大きさが決まっている（倍率 2）
+const [name, out, sizeArg = WD ? `${WD.w / 2}x${WD.h / 2}` : '1280x720', scaleArg = WD ? '2' : '3'] = process.argv.slice(2);
 if (!SHOTS[name] || !out) { console.error(`使い方: node tools/shoot-store.mjs <${Object.keys(SHOTS).join('|')}> <出力.png> [幅x高さ] [倍率]`); process.exit(1); }
 const [w, h] = sizeArg.split('x').map(Number);
 await session(async api => {

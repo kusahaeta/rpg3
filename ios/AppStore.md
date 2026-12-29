@@ -233,8 +233,8 @@ iPhone 6.9 インチ（横 2868×1320）を 3〜10 枚。`ios/screenshots/` の 
 見出しはゲームの画面の上に重ねる（ゲームと同じ丸ゴシック。英語版は英語の見出し）。ゲームの画面は枠の横はばいっぱいに広げ（左右に星の帯を残さない）、はみ出す上下を切る。
 
 - 6.1／6.3 インチの枠は `6.3inch/`（2622×1206）、6.5 インチの枠は `6.5inch/`（2778×1284）。6.9 インチの分があれば、ほかのサイズは要らない
-- 英語版は `en/` に同じ並び（`en/` のすぐ下が 6.9 インチ、`en/6.3inch/`・`en/6.5inch/`・`en/header.png`）。English (U.S.) のローカリゼーションに入れる
-- ヘッダの画像・検索結果の画像は `header.png`（5244×2950。JPEG は受け付けない）。06-title と同じ、5 匹がこちらを向いた性格のポーズのタイトル。Google Play のフィーチャー グラフィック（`android/store/feature-graphic.png`、1024×500）も同じ画から作る
+- 英語版は `en/` に同じ並び（`en/` のすぐ下が 6.9 インチ、`en/6.3inch/`・`en/6.5inch/`・`en/header.png`・`en/search.png`）。English (U.S.) のローカリゼーションに入れる
+- ヘッダの画像は `header.png`（3840×1646。PNG だけ）、検索結果の画像は `search.png`（3840×2560）。App Store Connect の「ヘッダと検索結果」で、それぞれの欄に別々に入れる（「ヘッダの素材を検索結果にも使う」は選ばない）。端は機種や向きで切られ、必ず見えるのは [Apple の言う Art safe area](https://developer.apple.com/help/app-store-connect/reference/app-information/creative-assets-specifications) だけ：ヘッダはまん中の 1646×661、検索結果はまん中の 2168×1030。ロゴと 5 匹の顔をその中におさめ、外がわは丘・樹・空の景色だけにした。はじめは 1 枚（5244×2950）を両方に使い回していたが、必ず見えるのが 1402×962 しかなく、検索結果で見切れた（2026-12-29 に作り直し）。画は 06-title と同じ、5 匹がこちらを向いた性格のポーズ。Google Play のフィーチャー グラフィック（`android/store/feature-graphic.png`、1024×500）は 06-title の画から作る
 
 作りなおすときは、ゲームの画面（16:9）だけを 3840×2160 で撮ってから、`tools/store-compose.mjs` で切り抜き・並べ・見出しを入れる。撮るのは `tools/shoot-store.mjs`（紹介動画の録画と同じ仮の時計でコマ送りするので、毎回同じ画になる。いくつも同時に動かすと読みこみの速さで 1〜2 コマずれるので、1 つずつ撮る）（タイトルも）。ヘッドレスの Chrome で `?debug` のゲームを開き、画質は「なめらか」に固定して撮る。場面の中身・切り方・見出しの文は、それぞれのスクリプトの SHOTS・SLIDES に書いてある：
 
@@ -244,7 +244,7 @@ for n in combo demon woods tower yoroi fit-mike fit-kuro fit-shiro fit-tama shir
 node tools/store-compose.mjs <撮るフォルダ>/ja ja     # ios/screenshots/ の 3 サイズと android/store/screenshots/
 ```
 
-英語版は `SHOT_LANG=en` を付けて `<撮るフォルダ>/en/` に撮り、`node tools/store-compose.mjs <撮るフォルダ>/en en`（`ios/screenshots/en/` と、Google Play の `android/store/screenshots/en/` に書く）。ヘッダは `node tools/shoot-store.mjs title ios/screenshots/header.png 1280x720 4.096875`（5244×2950。英語版は `SHOT_LANG=en` で `en/header.png`）。フィーチャー グラフィックは、日本語の title.png（3840×2160）を 1024×576 に縮めて、上から 60px のところで 500px の高さに切る（`sips -z 576 1024 title.png --out t.png && sips -c 500 1024 --cropOffset 60 0 t.png --out android/store/feature-graphic.png`）英語版（`android/store/en/feature-graphic.png`）は、`SHOT_LANG=en` で撮った title.png から同じ切り方で作る。
+英語版は `SHOT_LANG=en` を付けて `<撮るフォルダ>/en/` に撮り、`node tools/store-compose.mjs <撮るフォルダ>/en en`（`ios/screenshots/en/` と、Google Play の `android/store/screenshots/en/` に書く）。ヘッダと検索結果は `node tools/shoot-store.mjs header ios/screenshots/header.png` と `node tools/shoot-store.mjs search ios/screenshots/search.png`（英語版は `SHOT_LANG=en` で `en/` の下に。大きさ・切れない範囲・並べ方は、スクリプトの WIDE）。フィーチャー グラフィックは、日本語の title.png（3840×2160）を 1024×576 に縮めて、上から 60px のところで 500px の高さに切る（`sips -z 576 1024 title.png --out t.png && sips -c 500 1024 --cropOffset 60 0 t.png --out android/store/feature-graphic.png`）英語版（`android/store/en/feature-graphic.png`）は、`SHOT_LANG=en` で撮った title.png から同じ切り方で作る。
 
 ## プレビュー動画
 
