@@ -380,7 +380,7 @@ const ENEMY_MOVES = {
   kodokuCharge: { name: 'すべての声が遠ざかっていく…', type: 'charge', next: 'kodokuNova' },
   kodokuNova: { name: 'ひとりぼっちの世界', anim: 'dome', elem: 'quantum', type: 'aoe', mult: 1.7 },
   // ラスボスのコドクだけの大技（コドクの影は、ひとりぼっちの世界のまま）
-  eclipseCharge: { name: '空から、光が消えていく…', type: 'charge', next: 'eclipse' },
+  eclipseCharge: { name: '空から、光が消えていく…', type: 'charge', next: 'eclipse', dark: true },   // dark：世界から色と光が消えたまま、次の技を待つ（BattleView.lightsOut）
   // 第二形態（月蝕の王）からの技：マントの中の夜空へ引きこむ。灯りが消えて、かかっている強化がひとつ消える
   starless: { name: '星のない夜', anim: 'starless', elem: 'quantum', type: 'aoe', mult: 0.7, solo: true, eff: { kind: 'snuff', chance: 1 } },
   eclipse: { name: '孤独の月蝕', anim: 'eclipse', elem: 'quantum', type: 'aoe', mult: 1.7 },

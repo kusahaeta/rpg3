@@ -40,9 +40,9 @@ const THEMES = {
   // 樹の地下：暗い根と光る樹液
   root: { top: '#0a0a14', horizon: '#1a2418', bottom: '#080a08', nebA: '#8aff8a', nebB: '#ffe08a', fog: '#10180e', fogD: 0.02, clouds: 0, sun: '#b8ffb8', stars: 0,
     floor: '#3a3024', floor2: '#34281e', line: '#b8ff8a', key: '#d8ffc8', sky: '#8ab88a', ground: '#1a1a10', rim: '#b8ff8a', metal: 0, pattern: 'roots', floorGlow: 0.45, rough: 0.95, light: 0.95 },
-  // 世界の果て：孤独が満ちる夜明け前
+  // 世界の果て：孤独が満ちる夜明け前。色と光は、コドクの技「空から、光が消えていく…」で奪われる（WORLD_DRAIN）
   end: { top: '#08061a', horizon: '#3a2a6a', bottom: '#0a0818', nebA: '#8a5aff', nebB: '#ff8ab8', fog: '#1a1438', fogD: 0.012, clouds: 0.4, sun: '#b8a8ff', stars: 1.2,
-    floor: '#2a2438', floor2: '#241e30', line: '#b8a8ff', key: '#d8d0ff', sky: '#8a7ab8', ground: '#141024', rim: '#b8a8ff', metal: 0.05, pattern: 'dirt', floorGlow: 0.1, rough: 0.9, light: 0.95 },
+    floor: '#3e3552', floor2: '#352d48', line: '#b8a8ff', key: '#d8d0ff', sky: '#8a7ab8', ground: '#141024', rim: '#b8a8ff', metal: 0.05, pattern: 'ash', floorGlow: 0, rough: 0.9, light: 0.95 },
   // タイトルの丘：日がしずむころ。地平線は夕焼け、空の上のほうから星が出はじめる
   //   sunDir：太陽の向き（右手の地平線のすぐ上）。starLo：星が見えはじめる高さ（地平線の近くの明るい空には出さない）。cloudDim：雲を夕方の色に沈める。
   //   hzW：地平線の色から空の上の色へ変わる高さ（せまくして、夕焼けを地平線の近くの帯に）
@@ -57,10 +57,24 @@ const THEMES = {
     floor: '#ffd8e8', floor2: '#ffe8f0', line: '#ff9ad8', key: '#fff8f0', sky: '#ffe8f8', ground: '#d8b8e8', rim: '#b8e8ff', metal: 0, pattern: 'checker', floorGlow: 0.1, rough: 0.7, light: 1.1 },
 };
 
+// 世界から色と光が消える（戦闘の技「空から、光が消えていく…」。BattleView.lightsOut が動かす）。
+//   gray：色のなさ（0〜1）。sky：空の暗さ（0〜1。地平線の明るみから先に消える）。gone・reach：地面・岩・根・霧の海の闇。
+//   a（仲間）と b（コドク）から reach m より遠い所が闇になる。reach をちぢめると、遠くから順に光が消えて、二つのまわりだけが残る。
+//   世界の果ての材質（abyssFade・mistSeaMat）と空だけにかかる。猫とコドクの色は変わらない。場面を作るたびに 0 にもどす
+const WORLD_DRAIN = { gray: { value: 0 }, sky: { value: 0 }, gone: { value: 0 }, reach: { value: 400 }, a: { value: new THREE.Vector3() }, b: { value: new THREE.Vector3() } };
+const drainReset = () => { WORLD_DRAIN.gray.value = WORLD_DRAIN.sky.value = WORLD_DRAIN.gone.value = 0; WORLD_DRAIN.reach.value = 400; };
+const DRAIN_GLSL = `uniform float dGray, dGone, dReach; uniform vec3 dA, dB;
+    vec3 drainWorld(vec3 c, vec3 w){
+      c = mix(c, vec3(dot(c, vec3(0.3, 0.59, 0.11))) * 1.25, dGray);
+      float d = min(distance(w, dA), distance(w, dB) + 1.6);
+      return c * (1.0 - dGone * smoothstep(dReach * 0.3, dReach, d));
+    }`;
+const drainUniforms = u => Object.assign(u, { dGray: WORLD_DRAIN.gray, dGone: WORLD_DRAIN.gone, dReach: WORLD_DRAIN.reach, dA: WORLD_DRAIN.a, dB: WORLD_DRAIN.b });
+
 const SkyShader = {
   vertexShader: `varying vec3 vDir; void main(){ vDir = normalize(position); vec4 p = projectionMatrix * modelViewMatrix * vec4(position,1.0); gl_Position = p.xyww; }`,
   fragmentShader: `
-    uniform vec3 top, horizon, bottom, nebA, nebB, sun, sunDir; uniform float time, stars, clouds, starLo, cloudDim, hzW;
+    uniform vec3 top, horizon, bottom, nebA, nebB, sun, sunDir; uniform float time, stars, clouds, starLo, cloudDim, hzW, dGray, dSky;
     varying vec3 vDir;
     float hash(vec3 p){ p = fract(p * 0.3183099 + 0.1); p *= 17.0; return fract(p.x * p.y * p.z * (p.x + p.y + p.z)); }
     float noise(vec3 x){ vec3 i = floor(x), f = fract(x); f = f*f*(3.0-2.0*f);
@@ -91,13 +105,15 @@ const SkyShader = {
         float st = step(1.0 - 0.01 * stars, r) * smoothstep(0.35, 0.0, length(fract(p) - 0.5)) * (0.6 + 0.4 * sin(time * 2.0 + r * 80.0));
         col += vec3(1.0, 0.97, 0.9) * st * smoothstep(starLo, starLo + 0.15, h) * 2.0;
       }
+      // 色と光が消える（WORLD_DRAIN）：地平線の明るみから、天のほうへ
+      col = mix(col, vec3(dot(col, vec3(0.3, 0.59, 0.11))) * 1.25, dGray) * (1.0 - 0.985 * clamp(dSky * 1.8 - max(h, 0.0) * 0.8, 0.0, 1.0));
       gl_FragColor = vec4(col, 1.0);
     }`,
 };
 
 function skyOctaves() { return GFX.low ? 3 : 5; }
 function makeSky(th) {
-  const u = { time: { value: 0 }, stars: { value: th.stars || 0 }, clouds: { value: th.clouds || 0 }, starLo: { value: th.starLo ?? -0.05 }, cloudDim: { value: th.cloudDim ?? 1 }, hzW: { value: th.hzW ?? 0.6 },
+  const u = { time: { value: 0 }, stars: { value: th.stars || 0 }, clouds: { value: th.clouds || 0 }, starLo: { value: th.starLo ?? -0.05 }, cloudDim: { value: th.cloudDim ?? 1 }, hzW: { value: th.hzW ?? 0.6 }, dGray: WORLD_DRAIN.gray, dSky: WORLD_DRAIN.sky,
     sunDir: { value: new THREE.Vector3(...(th.sunDir || [0.45, 0.35, -0.8])) } };
   for (const k of ['top', 'horizon', 'bottom', 'nebA', 'nebB', 'sun']) u[k] = { value: new THREE.Color(th[k] || '#ffffff') };
   // OCT：雲・星のもようの細かさ（重ねる回数）。軽量の画質では減らす（空は画面の半分ほどをしめ、1 画素ごとの計算が重い）
@@ -132,6 +148,26 @@ function floorTextures(th, theme) {
       if (th.pattern === 'grass') for (let i = 0; i < 90; i++) { const x = Math.random() * S, y = Math.random() * S, c = ['#ffffff', '#ffe07a', '#ffb8d8', '#b8d8ff'][i % 4]; for (let k = 0; k < 5; k++) { g.fillStyle = c; g.beginPath(); g.arc(x + Math.cos(k * 1.26) * 3, y + Math.sin(k * 1.26) * 3, 2.4, 0, Math.PI * 2); g.fill(); } g.fillStyle = '#ffcf4a'; g.beginPath(); g.arc(x, y, 1.6, 0, Math.PI * 2); g.fill(); }
       else { blobs(60, ['rgba(160,210,120,.35)'], 20, 50); for (let i = 0; i < 40; i++) { e.fillStyle = `rgba(255,240,160,${0.2 + Math.random() * 0.4})`; e.beginPath(); e.arc(Math.random() * S, Math.random() * S, 1.5 + Math.random() * 2, 0, Math.PI * 2); e.fill(); } }
       break;
+    }
+    // 灰のつもった岩（世界の果て）：灰の吹きだまりのむら、岩のひび割れ（影と、光の当たるふち）、砂つぶ。どの絵も、となりのくり返しとつながる
+    case 'ash': {
+      const O = [-S, 0, S], wrap = fn => { for (const ox of O) for (const oy of O) { g.save(); g.translate(ox, oy); fn(); g.restore(); } };
+      const drifts = (n, cols, r0, r1, lg) => { for (let i = 0; i < n; i++) { const x = Math.random() * S, y = Math.random() * S, r = r0 + Math.random() * (r1 - r0), k = 0.45 + Math.random() * 0.4; lg.fillStyle = cols[i % cols.length]; lg.beginPath(); for (const ox of O) for (const oy of O) if (x + ox > -r && x + ox < S + r && y + oy > -r && y + oy < S + r) { lg.moveTo(x + ox + r, y + oy); lg.ellipse(x + ox, y + oy, r, r * k, 0, 0, 7); } lg.fill(); } };
+      // ぼかす層は、ふちの外からもぼけが入るよう、上下左右につないで描いたものを真ん中だけ使う
+      const soft = (px, draw) => { const q = 4, m = 32, N = S / q + m * 2, mk2 = () => { const c = document.createElement('canvas'); c.width = c.height = N; return c; }, a = mk2(), b = mk2(), c1 = mk2(), ag = a.getContext('2d'), bg = b.getContext('2d'), cg = c1.getContext('2d');
+        ag.scale(1 / q, 1 / q); draw(ag); for (const ox of [-1, 0, 1]) for (const oy of [-1, 0, 1]) bg.drawImage(a, 0, 0, S / q, S / q, m + ox * S / q, m + oy * S / q, S / q, S / q);
+        cg.filter = `blur(${px / q}px)`; cg.drawImage(b, 0, 0); g.drawImage(c1, m, m, S / q, S / q, 0, 0, S, S); for (const c of [a, b, c1]) c.width = c.height = 0; };
+      soft(14, lg => drifts(170, [th.floor2, th.floor], 26, 90, lg));
+      soft(26, lg => drifts(34, ['rgba(190,188,206,.24)', 'rgba(30,28,42,.26)'], 46, 120, lg));
+      // ひび：太いものは少しだけ、あとは細く短く。先へいくほど細くなる
+      const cracks = [];
+      const crack = (x, y, a, w, n) => { for (let q = 0; q < n; q++) { a += (Math.random() - 0.5) * 1.1; const l = 7 + Math.random() * 17, x1 = x + Math.cos(a) * l, y1 = y + Math.sin(a) * l; cracks.push([w * (1 - 0.8 * q / n), x, y, x1, y1]); x = x1; y = y1; if (w > 0.9 && Math.random() < 0.14) crack(x, y, a + (Math.random() < 0.5 ? 1 : -1) * (0.7 + Math.random() * 0.5), w * 0.6, 3 + Math.random() * 6 | 0); } };
+      for (let k = 0; k < 12; k++) crack(Math.random() * S, Math.random() * S, Math.random() * 6.28, 1.5 + Math.random() * 1.1, 14 + Math.random() * 16 | 0);
+      for (let k = 0; k < 60; k++) crack(Math.random() * S, Math.random() * S, Math.random() * 6.28, 0.8, 3 + Math.random() * 7 | 0);
+      const line = (d, col) => { g.strokeStyle = col; g.lineCap = 'round'; for (const lv of [0.4, 0.8, 1.3, 1.9, 2.6]) { g.lineWidth = lv; g.beginPath(); for (const [w, x, y, x1, y1] of cracks) if (w <= lv && w > lv - 0.7) { g.moveTo(x + d, y + d); g.lineTo(x1 + d, y1 + d); } g.stroke(); } };
+      wrap(() => { line(1.3, 'rgba(204,202,220,.20)'); line(0, 'rgba(22,20,32,.50)'); });
+      for (const [col, n] of [['rgba(28,26,38,.38)', 700], ['rgba(200,198,216,.36)', 620]]) { g.fillStyle = col; g.beginPath(); for (let i = 0; i < n; i++) { const x = Math.random() * S, y = Math.random() * S, r = 0.5 + Math.random() * Math.random() * 2.6; g.moveTo(x + r, y); g.ellipse(x, y, r, r * 0.7, 0, 0, 7); } g.fill(); }
+      noise(5000, 0.06); break;
     }
     // 乾いた土と砂利（ごろごろ切り通し）：土の色むら、小石、地面のひび、ところどころに草の生えた所（草の色 th.grass）
     case 'canyon': {
@@ -227,6 +263,7 @@ function treeHealth() {
 
 // scene に環境を構築し { update, particles } を返す
 function buildEnvironment(scene, theme, renderer, opts = {}) {
+  drainReset();
   const th = { ...(THEMES[theme] || THEMES.meadow), ...((opts.zone && opts.zone.th) || {}) };
   const root = new THREE.Group(); scene.add(root);
   scene.fog = new THREE.FogExp2(th.fog, th.fogD);
@@ -882,9 +919,8 @@ const ENV_PROPS = {
   // 世界の果て（地の底）からは、にゃんだーの樹は見えない（区画の world_end も skyTree: false）
   end(T) {
     T.noTree = true;
-    const rm = new THREE.MeshStandardMaterial({ color: '#1a1428', roughness: 1, flatShading: true });
-    for (let i = 0; i < 14; i++) { const a = Math.random() * Math.PI * 2, r = 60 + Math.random() * 60; const m = new THREE.Mesh(new THREE.DodecahedronGeometry(6 + Math.random() * 8, 0), rm); m.position.set(Math.cos(a) * r, 4 + Math.random() * 30, Math.sin(a) * r); T.root.add(m); const y0 = m.position.y, ph = Math.random() * 6; T.updaters.push((dt, t) => { m.position.y = y0 + Math.sin(t * 0.3 + ph) * 1.5; m.rotation.y += dt * 0.02; }); }
-    motes(T, '#b8a8ff', 20, { size: 0.07, life: 6, k: 2.2 });
+    // 静かに舞いおりる灰（昇る光の粒は出さない）。遠くの岩の影は、区画の組み立て（worldEnd）で置く
+    motes(T, '#b8a8ff', 16, { size: 0.05, life: 8, k: 1, fall: true, drift: 0.7 });
   },
   dream(T) {
     puffClouds(T, 18, '#ffe8f8', 10);
@@ -1196,6 +1232,49 @@ function lushRootMat() {
   };
   m.customProgramCacheKey = () => 'lushRoot';
   return m;
+}
+// 世界の果ての根の材質：樹皮の絵（lushRootTex）を、赤みをおさえた薄い茶色にして使う。苔はつけない。光（emissive）は、樹皮の割れ目より皮の高い所に強く
+function abyssRootMat() {
+  const t = lushRootTex();
+  const m = new THREE.MeshStandardMaterial({ map: t.map, normalMap: t.normal, normalScale: new THREE.Vector2(1.1, 1.1), vertexColors: true, roughness: 0.95, metalness: 0, emissive: '#4a3a26', emissiveIntensity: 0.5 });
+  m.onBeforeCompile = sh => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+        { float l = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11)); diffuseColor.rgb = mix(l * vec3(1.12, 1.08, 1.0), diffuseColor.rgb * 1.15, 0.55) * vec3(1.14, 1.22, 0.84); }`)
+      .replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance *= 0.25 + 2.2 * texture2D(map, vMapUv).g;');
+    abyssFade(sh);
+  };
+  m.customProgramCacheKey = () => 'abyssRoot';
+  return m;
+}
+// 奈落の霧：区画の高さ（形の座標の y）が低いほど、霧の色にとける。岩盤の裏・根・遠くの岩が、霧の海からうかび上がって見えるように。
+//   色と光が消える技（WORLD_DRAIN）も、ここでかける
+const ABYSS_MIST = { col: '#3d2f72', deep: '#1a1440', y: -11 };
+function abyssFade(sh) {
+  sh.uniforms.mistCol = { value: new THREE.Color(ABYSS_MIST.col) }; drainUniforms(sh.uniforms);
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying float vMistY; varying vec3 vDrainW;').replace('#include <begin_vertex>', '#include <begin_vertex>\n  vMistY = position.y; vDrainW = (modelMatrix * vec4(position, 1.0)).xyz;');
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', `#include <common>\nvarying float vMistY; varying vec3 vDrainW; uniform vec3 mistCol;\n${DRAIN_GLSL}`)
+    .replace('#include <fog_fragment>', `#include <fog_fragment>
+      gl_FragColor.rgb = drainWorld(mix(gl_FragColor.rgb, mistCol, smoothstep(0.0, ${(-ABYSS_MIST.y).toFixed(1)}, -1.5 - vMistY)), vDrainW);`);
+}
+// すでにある材質に、奈落の霧を足す
+function abyssMist(m) {
+  const f = m.onBeforeCompile, k = m.customProgramCacheKey ? m.customProgramCacheKey() : '';
+  m.onBeforeCompile = (sh, r) => { f.call(m, sh, r); abyssFade(sh); }; m.customProgramCacheKey = () => 'mist' + k.length + k.slice(0, 40);
+  return m;
+}
+// 霧の海の材質：ゆっくり流れる濃淡。遠くは空の地平線の色につながる（空より手前の画面をしめるので、空の雲の計算もへる）
+function mistSeaMat(horizon) {
+  return new THREE.ShaderMaterial({
+    uniforms: drainUniforms({ nz: { value: lushNoiseTex() }, time: LUSH.time, col: { value: new THREE.Color(ABYSS_MIST.col) }, deep: { value: new THREE.Color(ABYSS_MIST.deep) }, hz: { value: new THREE.Color(horizon) } }),
+    vertexShader: 'varying vec2 vP; varying vec3 vW; varying float vD; void main(){ vP = position.xy; vW = (modelMatrix * vec4(position, 1.0)).xyz; vec4 mv = modelViewMatrix * vec4(position, 1.0); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }',
+    fragmentShader: `uniform sampler2D nz; uniform float time; uniform vec3 col, deep, hz; varying vec2 vP; varying vec3 vW; varying float vD;
+      ${DRAIN_GLSL}
+      void main(){
+        float a = texture2D(nz, vP * 0.0016 + vec2(time * 0.0004, 0.0)).r, b = texture2D(nz, vP * 0.0043 + vec2(a * 0.12, -time * 0.0007)).g, c = texture2D(nz, vP * 0.0121 + b * 0.05).b;
+        vec3 k = mix(deep, col * 1.18, smoothstep(0.25, 0.8, a * 0.45 + b * 0.38 + c * 0.17));
+        gl_FragColor = vec4(drainWorld(mix(k, hz, smoothstep(30.0, 230.0, vD)), vW), 1.0);
+      }`,
+  });
 }
 // 小枝の葉の材質：葉の絵（leafSprayTex）の板を、両面で。
 //   光の当たり方は板の向きではなく、樹冠のまるみ（頂点の法線）で決めるので、なめらかに変わる。そこで光の計算は頂点ごとにして
