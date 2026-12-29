@@ -5010,13 +5010,15 @@ class ZoneKit {
       // 笑い袋（look: 'laugh'）：赤い丸台に、口をひもで結んだ布の袋。笑わせると金色に光って、ぷるぷるゆれる
       const mem = S.look === 'memory', laugh = S.look === 'laugh';
       const litCol = mem ? '#ffe2a8' : laugh ? '#ffe07a' : '#cfefff', dimCol = mem ? '#b08a50' : laugh ? '#c8a070' : '#8a6aff';
-      const dim = laugh ? this.M('#c8a878') : this.glow(mem ? '#8a6a3a' : '#6a4aa0', 0.7), bright = this.glow(litCol, laugh ? 1.8 : 3.2);
+      const cave = this.v.cavern && !mem && !laugh;   // 黒影洞窟の光の水晶：岩から生えた六角の水晶
+      const dim = laugh ? this.M('#c8a878') : cave ? caveCrystalMat('#8a5cf0', 0.8) : this.glow(mem ? '#8a6a3a' : '#6a4aa0', 0.7), bright = cave ? caveCrystalMat(litCol, 1.7, 1) : this.glow(litCol, laugh ? 1.8 : 3.2);
       S.lamps.forEach(([x, z], i) => {
         const y = this.gy(x, z), lit = open || !!flags[S.id + '_' + i];
         if (mem) { this.box(x, z, 1.1, 0.7, 0.8, 'stone2', { round: true }); if (S.items && S.items[i]) S.items[i](this, x, y + 0.7, z); }
         else if (laugh) { this.cyl(x, z, 0.55, 0.8, 'clothRed', { seg: 16 }); this.mesh(new THREE.CylinderGeometry(0.6, 0.6, 0.06, 16), 'gold', x, 0.82, z); }
+        else if (cave) this.caveLampBase(x, z);
         else this.cyl(x, z, 0.5, 0.8, 'rockDark', { seg: 7, r2: 0.36 });
-        const c = this.mesh(mem ? new THREE.SphereGeometry(0.26, 16, 12) : laugh ? new THREE.SphereGeometry(0.36, 16, 12) : new THREE.OctahedronGeometry(0.34), lit ? bright : dim, x, mem ? 1.7 : laugh ? 1.22 : 1.3, z, { noShadow: true }); if (!mem && !laugh) c.scale.y = 1.7;
+        const c = this.mesh(mem ? new THREE.SphereGeometry(0.26, 16, 12) : laugh ? new THREE.SphereGeometry(0.36, 16, 12) : cave ? caveGemOne(1.25, 0.27) : new THREE.OctahedronGeometry(0.34), lit ? bright : dim, x, mem ? 1.7 : laugh ? 1.22 : cave ? 1.42 : 1.3, z, { noShadow: true }); if (!mem && !laugh && !cave) c.scale.y = 1.7;
         if (laugh) { const knot = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.24, 10), this.M('#c8a878')); knot.position.y = 0.4; c.add(knot); const tie = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.03, 6, 12), this.mat('clothRed')); tie.position.y = 0.3; tie.rotation.x = Math.PI / 2; c.add(tie); }
         const cy = c.position.y - y;
         const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(lit ? litCol : dimCol, lit ? 0.9 : 0.35), blending: THREE.AdditiveBlending, depthWrite: false }));
@@ -5079,21 +5081,22 @@ class ZoneKit {
     const B = S.beam, kit = this, T = this.T, HY = 1.15;
     const gst = (B.init || [0]).map((v, g) => flags[`${S.id}_g${g}`] ?? v);
     const called = !B.call || o.open || !!flags[S.id + '_mir'] || (B.init || [0]).some((_, g) => flags[`${S.id}_g${g}`] != null);
-    const dimM = this.glow('#6a4aa0', 0.7);
+    const dimM = this.v.cavern ? caveCrystalMat('#8a5cf0', 0.85) : this.glow('#6a4aa0', 0.7);
     // 大水晶：大きな岩の台に、人の背の倍ほどの紫の大水晶と、根もとをかこむ小さな水晶。光を放つと白く輝いて、ゆっくりまわる
     //   （光の水晶は高さ 1.2m ほど。ひと目で「大」と分かるよう、高さ 4m ほどにする）
     const [fx, fz] = B.from, fy = this.gy(fx, fz);
-    this.cyl(fx, fz, 1.5, 0.9, 'rockDark', { seg: 9, r2: 1.15 });
-    const core = this.mesh(new THREE.OctahedronGeometry(1.05), dimM, fx, 3.0, fz, { noShadow: true }); core.scale.y = 2.0;
+    const cave = this.v.cavern;
+    if (cave) this.caveBigBase(fx, fz); else this.cyl(fx, fz, 1.5, 0.9, 'rockDark', { seg: 9, r2: 1.15 });
+    const core = this.mesh(cave ? caveGemOne(4.3, 0.92) : new THREE.OctahedronGeometry(1.05), dimM, fx, 3.0, fz, { noShadow: true }); if (!cave) core.scale.y = 2.0;
     const side = [0, 1, 2, 3, 4].map(k => {
       const a = k / 5 * Math.PI * 2 + 0.4, r = 0.36 + (k % 2) * 0.14;
-      const m = this.mesh(new THREE.OctahedronGeometry(r), dimM, fx + Math.cos(a) * 0.95, 0.9 + r * 1.4, fz + Math.sin(a) * 0.95, { noShadow: true });
-      m.scale.y = 1.9; m.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); return m;
+      const m = this.mesh(cave ? caveGemOne(r * 4.4, r * 0.62, false, 0.2 + k * 0.17) : new THREE.OctahedronGeometry(r), dimM, fx + Math.cos(a) * 0.95, 0.9 + r * 1.4, fz + Math.sin(a) * 0.95, { noShadow: true });
+      if (!cave) m.scale.y = 1.9; m.rotation.set(Math.sin(a) * 0.45, 0, -Math.cos(a) * 0.45); return m;
     });
     const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#8a6aff', 0.4), blending: THREE.AdditiveBlending, depthWrite: false }));
     halo.position.set(fx, fy + 3.0, fz); halo.scale.setScalar(3.5); this.scene.add(halo);
     // 光ったときは、明るさを少しおさえて、まぶしさで形がとばないようにする
-    const bigLit = this.glow('#dff4ff', 1.5);
+    const bigLit = this.v.cavern ? caveCrystalMat('#dff4ff', 1.05, 0.75) : this.glow('#dff4ff', 1.5);
     // 光の鏡：石の台に、ななめに立てた水晶の板（上から見て「/」か「＼」。F で向きが変わる）。枠と台の宝石の色が同じ鏡は、いっしょに回る
     const glass = new THREE.MeshStandardMaterial({ color: '#d8ecff', emissive: '#6a8aff', emissiveIntensity: 0.4, metalness: 0.7, roughness: 0.12 });
     const mirrors = B.mirrors.map(([x, z, g = 0], i) => {
@@ -9304,13 +9307,14 @@ class ZoneKit {
   // 光る水晶の塊
   // 光る鉱石：小さな水晶の群れ（高さ 0.3〜0.7m ほど。根もとの岩から、少しずつかたむいて生える）
   ore(x, z, n = 4, col = '#a07bff', s = 1) {
+    if (this.v.cavern) return this.caveOre(x, z, n, col, s);
     const g = this.glow(col, 1.7);
     this.stone(x, 0.1 * s + this.gy(x, z), z, [0.35 * s, 0.175 * s, 0.35 * s], [0, this.r() * 3, 0], 'rockDark');
     for (let i = 0; i < n + 2; i++) { const h = (0.35 + this.r() * 0.45) * s, m = this.mesh(new THREE.OctahedronGeometry(0.11 * s, 0), g, x + (this.r() - 0.5) * 0.6 * s, h * 0.45, z + (this.r() - 0.5) * 0.6 * s, { rz: (this.r() - 0.5) * 0.9, rx: (this.r() - 0.5) * 0.6, ry: this.r() * 3, noShadow: true }); m.scale.y = h * 4; }
     this.col(x, z, 0.4 * s, 0.8 * s);
   }
   // 石筍
-  stalag(x, z, h = 3) { const m = this.mesh(new THREE.ConeGeometry(0.5 + h * 0.12, h, 6), 'rockDark', x, h / 2, z, { ry: this.r() * 3 }); this.col(x, z, 0.4 + h * 0.1, h); return m; }
+  stalag(x, z, h = 3) { if (this.v.cavern) return this.caveStalag(x, z, h); const m = this.mesh(new THREE.ConeGeometry(0.5 + h * 0.12, h, 6), 'rockDark', x, h / 2, z, { ry: this.r() * 3 }); this.col(x, z, 0.4 + h * 0.1, h); return m; }
   floatRock(x, z, y, s = 1, col = 'darkStone') {
     const m = this.stoneMesh(col, posHash(x, z), s < 1.6 ? 1 : 2); m.scale.set(s, s * 0.6, s); m.position.set(x, y + this.gy(x, z), z); m.rotation.y = this.r() * 3; this.add(m);
     const y0 = m.position.y, ph = this.r() * 6; this.tick((dt, t) => { m.position.y = y0 + Math.sin(t * 0.6 + ph) * 0.4; m.rotation.y += dt * 0.1; });
@@ -11676,6 +11680,9 @@ const ZONE_BUILD = {
     for (let i = 0; i < 3; i++) K.mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.9, 6), '#2a2220', -50, 0.1, -14, { rz: Math.PI / 2, ry: i * 1.05 });
     K.v.emitters.push(dt => { if (Math.random() < dt * 5) K.v.p.emit(V3(-46 + (Math.random() - 0.5) * 5, K.gy(-46, -41) - 0.3, -41 + (Math.random() - 0.5) * 4), V3(0, 0.6, 0), hdr('#8a9aff', 2), { life: 2.4, size: 0.07, drag: 0 }); });
     K.seals(); K.rubbles();
+    // 坑道の古い坑木：大空洞の北と南、西の長い坑道
+    for (const [x, z, w] of [[2, -17.5, 8], [2, -34, 8]]) K.caveTimber(x, z, w);
+    K.caveBridge({ lamp: 4 }); K.caveDressing({ keep: K.caveBeamKeep() }); K.caveFinish();
     K.light(-46, 3, -41, '#6a8aff', 7, 16); K.light(2, 4, -20, '#a07bff', 7, 18); K.light(0, 4, 39, '#a07bff', 7, 20); K.light(45, 4, -36, '#b89aff', 6, 18);
   },
   // 黒影洞窟 B2：地底湖。湖面の光、岸のゴロウの盾とリンのリボン、橋のたもとの影の壁
@@ -11730,13 +11737,16 @@ const ZONE_BUILD = {
     }
     K.v.emitters.push(dt => { if (Math.random() < dt * 14) K.v.p.emit(V3((Math.random() - 0.5) * 80, -0.3, -11 + (Math.random() - 0.5) * 34), V3(0, 0.7, 0), hdr('#8a6aff', 2.2), { life: 2.5, size: 0.08, drag: 0 }); });
     K.seals(); K.rubbles();
+    K.caveBridge({ lamp: 4 }); K.caveLakeCrystals([[-31, -4, 2.6], [-20, -17, 1.9], [-14, 0, 1.5], [20, -6, 2.4], [32, -20, 2.0], [14, -22, 1.4], [30, 3, 1.7], [-34, -20, 1.8]]);
+    K.caveDressing(); K.caveFinish();
     K.light(0, 6, -10, '#8a6aff', 10, 40); K.light(0, 5, 43, '#a07bff', 6, 16); K.light(-45, 4, -35, '#6a8aff', 6, 16); K.light(51, 5, -20, '#b89aff', 6, 16);
   },
   // 黒影洞窟 B3：闇の淵（底から立ちのぼる闇のもや）、記憶のかけら、闇の扉、三本の剣の大広間と岩の列柱
   caveDeep(K) {
     for (const [x, z, n] of [[-43, -15, 4], [-43, 25, 3], [-9, -15, 3], [43, -15, 4], [43, 29, 3], [45, 39, 3], [-25, -39, 5], [25, -39, 5], [-25, -27, 3], [25, -27, 3], [-35, 39, 3], [15, 39, 3]]) K.ore(x, z, n, '#a07bff', 1);
     for (const [x, z] of [[-40, 21], [-40, -9], [-24, -13], [30, -13], [41, 1], [41, 21], [-20, 37]]) K.stalag(x, z, 1.8 + K.r() * 1.6);
-    for (const sd of [-1, 1]) for (const z of [-38, -32, -27]) K.column(sd * 15, z, 7, 0.6, 'darkStone');
+    // 岩の列柱：床から天井までつながった、太い流れ石（当たり判定は、もとの柱と同じ）
+    for (const sd of [-1, 1]) for (const z of [-38, -32, -27]) { K.colBox(sd * 15, z, 0.78, 0.78, 0.5); K.col(sd * 15, z, 0.78, 7); K.cavePillar(sd * 15, z, 0.8); }
     // 三本の剣（左からリン・ハヤテ・ゴロウ。c4_05 の三匹の立ち位置と同じ並び）。c4_05 のあとは、クロたちが谷の墓へ連れて帰り、がれきの塚だけが残る
     const swordsHome = K.seenAt('c4_05');
     [[-1.2, -39.2, 0.25, 0.06, 0.12], [0, -39.6, 0, -0.05, 0.02], [1.2, -39.2, -0.3, 0.04, -0.14]].forEach(([x, z, ry, rx, rz], i) => K.shadowSword(i, x, z, { ry, rx, rz, mound: true, blade: !swordsHome }));
@@ -11759,6 +11769,10 @@ const ZONE_BUILD = {
       if (Math.random() < dt * 22) K.v.p.emit(V3((Math.random() - 0.5) * 50, -6 - Math.random() * 6, 12 + (Math.random() - 0.5) * 34), V3(0, 2.2 + Math.random(), 0), hdr(Math.random() < 0.7 ? '#3a1a6a' : '#b89aff', 1.6), { life: 4, size: 0.18, drag: 0.1 });
     });
     K.seals();
+    // 剣の大広間の奥の壁：剣を照らす、大きな水晶の群れ
+    for (const [x, y, s, up] of [[-5.4, 0.4, 2.6, [0.35, 1, 0.5]], [5.2, 0.2, 3.0, [-0.3, 1, 0.45]], [-8.6, 0.2, 1.6, [0.3, 1, 0.6]], [8.8, 0.2, 1.5, [-0.3, 1, 0.6]]]) { K.caveCluster(x, y, -41.9, s, '#a07bff', { n: 7, up }); K.caveGlow(x, y + s * 0.7, -40.9, '#a07bff', 1.35, 9); }
+    K.caveAbyss([[-15, 20, -2.2, 2.6], [-20, -1, -3.4, 2.0], [13, 23, -1.8, 2.3], [16, -3, -3, 1.9], [-10, 27, -4, 1.7], [-3, -4, -4.6, 1.8], [20, 14, -4.4, 1.6]]);
+    K.caveDressing(); K.caveFinish();
     K.light(0, 5, 30, '#8a6aff', 7, 22); K.light(1, 3, 6, '#ffe2a8', 5, 12); K.light(0, 4, -34, '#a07bff', 8, 20); K.light(2, 3, -17, '#6a8aff', 5, 12);
   },
 

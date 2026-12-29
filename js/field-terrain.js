@@ -423,14 +423,16 @@ class Terrain {
     return true;
   }
   // カメラがその点に入れないか
+  // 見た目の天井の高さ。洞窟（js/cave.js）は、場所ごとに高さのちがう丸天井
+  roofAt(i, x, z) { return this.vault ? this.vault(x, z) : this.ceilOf(i); }
   blocksView(x, y, z) {
     const i = this.at(x, z);
     if (i < 0) return true;
     const k = this.kind[i];
-    if (this.water[i]) return y < this.cap[i] + 0.15 || y > this.ceilOf(i) - 0.35;
+    if (this.water[i]) return y < this.cap[i] + 0.15 || y > this.roofAt(i, x, z) - 0.35;
     if (this.pond && y < this.pond.y + 0.15 && this.inPond(x, z)) return true;
     if (k <= TK.WINDOW) return !this.open || y < (this.viewTop || this.top)[i] + 0.3;
-    if (y > this.ceilOf(i) - 0.35) return true;
+    if (y > this.roofAt(i, x, z) - 0.35) return true;
     if (k === TK.DOOR) return y > this.h[i] + 3.7;
     if (k === TK.VOID) return false;
     return y < this.groundOf(i, x, z) + 0.25;
@@ -925,7 +927,8 @@ const ARCH_STYLES = {
   fort: { look: 'town', facade: 'stone', roof: false, wallH: 11, wall: '#c4c8d2', wall2: '#a4aab8', trim: '#5c5660', cliff: '#9aa0ae', step: '#aab0bc', glass: '#bfe8ff', glow: '#ffd27a', rail: 'iron', door: 'swing', lift: 'cage', exit: 'gate' },
   // にゃんこファンタジー：笑顔の塔（ピンクの大理石と金の灯り）・黒影洞窟（紫の水晶）・魔王城（暗い紫の石）
   tower: { look: 'palace', roof: true, wallH: 7, wall: '#f6d6e8', wall2: '#eab8d6', trim: '#8a4a7a', cliff: '#e8c0da', ceil: '#6a3a6a', step: '#f4d8e6', glass: '#ffd8f0', glow: '#ffd27a', light: '#fff0f8', rail: 'ice', door: 'circus', lift: 'cage', exit: 'gate' },
-  cave: { look: 'mine', roof: true, wallH: 7, rock: '#6a5a7e', trim: '#3a2a4a', cliff: '#6a5a7e', ceil: '#3a3048', step: '#5a4a6a', glass: '#bfe8ff', glow: '#a07bff', light: '#b89aff', rail: 'wood', door: 'swing', lift: 'cage', exit: 'tunnel' },
+  //   cavern：岩の壁・床・丸天井・水面を js/cave.js（buildCavern）で作る。坑木・手すり・四角い灯りは置かない（ふちの岩・水晶は ZoneKit の caveDressing）
+  cave: { look: 'mine', roof: true, cavern: true, wallH: 7, rock: '#6a5a7e', trim: '#3a2a4a', cliff: '#6a5a7e', ceil: '#3a3048', step: '#a294c0', glass: '#bfe8ff', glow: '#a07bff', light: '#b89aff', rail: 'none', door: 'swing', lift: 'cage', exit: 'tunnel' },
   castle: { look: 'palace', heavy: true, roof: true, wallH: 9, wall: '#6a5a80', wall2: '#54466a', trim: '#2a1a3a', cliff: '#5a4a70', ceil: '#2e2240', step: '#7a6a90', glass: '#d8b0ff', glow: '#ff8ad8', light: '#ffd8f8', rail: 'ice', door: 'swing', lift: 'cage', exit: 'gate' },
   court: { look: 'palace', roof: false, skyline: 'town', wallH: 10, wall: '#dfe8f4', wall2: '#c4d2e4', trim: '#6c84a8', cliff: '#b4c4d8', step: '#d8e2ee', glass: '#bfeaff', glow: '#9fd8ff', light: '#dff4ff', rail: 'ice', door: 'swing', lift: 'cage', exit: 'gate' },
   // にゃんこファンタジーの野外：木立（# は木の茂る地面。ZoneKit の flora で木を植える）と、岩の崖（# は切り立った岩）
@@ -1374,6 +1377,7 @@ function buildArchitecture(view, T) {
   if (carveHit) { CARVE_CACHE.delete(carveKey); CARVE_CACHE.set(carveKey, carveHit); }   // 最近使ったものを、うしろへ
   const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, metalness: 0.15, roughness: 0.75, ...o });
   const rockM = S.strata ? std(S.rock, { map: strataTex(), vertexColors: true, roughness: 0.95, metalness: 0, flatShading: true })
+    : S.cavern ? std('#ffffff', { map: cavernTex('rock'), vertexColors: true, roughness: 0.9, metalness: 0, flatShading: true })
     : std(S.rock || '#8a8e9a', { map: rockTex(), roughness: 0.95, metalness: 0.03, flatShading: true });
   const [fac, facE] = style === 'town' && !S.facade ? facadeTex() : [null, null];
   const mats = {
@@ -1390,7 +1394,7 @@ function buildArchitecture(view, T) {
     stone: std('#a4a8b4', { map: stoneTex(), roughness: 0.9, metalness: 0.02 }),
     ceil: style === 'mine' ? std(S.ceil, { map: rockTex(), roughness: 0.95, metalness: 0, flatShading: true })
       : style === 'palace' ? std(S.ceil, { map: marbleTex(), roughness: 0.4, metalness: 0.1 }) : std(S.ceil || '#23283e', { map: ceilTex(), metalness: 0.3, roughness: 0.7 }),
-    step: style === 'station' ? std(S.step, { metalness: 0.35, roughness: 0.45 }) : style === 'mine' ? std(S.step, { map: woodTex(), roughness: 0.9, metalness: 0 })
+    step: style === 'station' ? std(S.step, { metalness: 0.35, roughness: 0.45 }) : S.cavern ? std(S.step, { map: cavernTex('rock'), roughness: 0.92, metalness: 0 }) : style === 'mine' ? std(S.step, { map: woodTex(), roughness: 0.9, metalness: 0 })
       : style === 'palace' ? std(S.step, { map: marbleTex(), roughness: 0.35, metalness: 0.12 }) : std(S.step, { map: stoneTex(), roughness: 0.9, metalness: 0.02 }),
     cap: std(S.cap || '#f2f6ff', { roughness: 0.95, metalness: 0 }),
     wood: std('#8a6040', { map: woodTex(), roughness: 0.9, metalness: 0 }),
@@ -1406,9 +1410,9 @@ function buildArchitecture(view, T) {
     bed: std(th.waterBed || S.waterBed || '#23404a', { roughness: 1, metalness: 0 }),
   };
   // 床：区画のテーマの模様（1マス = 1タイル）
-  const [fmap, femap] = floorTextures(th, view.ch.bg);
-  for (const t of [fmap, femap]) t.repeat.set(1, 1);
-  mats.floor = new THREE.MeshStandardMaterial({ map: fmap, emissiveMap: femap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: th.floorGlow ?? 0.9, metalness: style === 'station' ? 0.3 : 0.05, roughness: style === 'station' ? 0.5 : 0.85 });
+  const [fmap, femap] = S.cavern ? [] : floorTextures(th, view.ch.bg);
+  if (fmap) for (const t of [fmap, femap]) t.repeat.set(1, 1);
+  mats.floor = S.cavern ? cavernFloorMat() : new THREE.MeshStandardMaterial({ map: fmap, emissiveMap: femap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: th.floorGlow ?? 0.9, metalness: style === 'station' ? 0.3 : 0.05, roughness: style === 'station' ? 0.5 : 0.85 });
   // 豊かな森（テーマの lush）：地面に色むら・木立のきわの影だまり・こもれび。木立の濃さの地図は、草むら（ZoneKit.lushGrass）でも使う
   // 地層の岩山の、塊の上面：床と同じ土の模様に、頂点の色で、崖のふちから離れるほど草の色をかける（carveRock）
   if (S.strata) mats.top = new THREE.MeshStandardMaterial({ map: fmap, vertexColors: true, metalness: 0, roughness: 0.95, flatShading: true });
@@ -1490,7 +1494,7 @@ function buildArchitecture(view, T) {
     const i = r * cols + c, k = kind[i];
     const x0 = X(c), x1 = X(c + 1), z0 = Zc(r), z1 = Zc(r + 1), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
     // 床（橋は板張り。下に川が流れる）
-    if (T.bridge[i]) {
+    if (T.bridge[i] && S.cavern) { /* 洞窟の橋は ZoneKit.caveBridge */ } else if (T.bridge[i]) {
       const y = T.h[i];
       acc('wood', 4).box(x0, y - 0.22, z0, x1, y, z1, 'b');
       // 川（zone.river）の橋：下は、くぼんだ地面（水面は川の水面）
@@ -1570,7 +1574,7 @@ function buildArchitecture(view, T) {
       if (style === 'station') {
         if (c % 3 === 1 && r % 3 === 1) acc('lamp').quad([cx - 0.7, y - 0.05, cz - 0.7], [cx + 0.7, y - 0.05, cz - 0.7], [cx + 0.7, y - 0.05, cz + 0.7], [cx - 0.7, y - 0.05, cz + 0.7]);
         if (r % 4 === 0) acc('trim').box(x0, y - 0.45, z0 - 0.15, x1, y, z0 + 0.15, 't');
-      } else if (style === 'mine' && !cabinRoom(i)) {
+      } else if (style === 'mine' && !cabinRoom(i) && !S.cavern) {
         if (r % 3 === 0) acc('wood').box(x0, y - 0.55, z0 - 0.22, x1, y, z0 + 0.22, 't');   // 坑木の梁
         if (c % 4 === 2 && r % 4 === 2) { acc('iron').box(cx - 0.02, y - 1.1, cz - 0.02, cx + 0.02, y, cz + 0.02, 't'); acc('lamp').box(cx - 0.16, y - 1.5, cz - 0.16, cx + 0.16, y - 1.1, cz + 0.16, ''); }
       } else if (style === 'palace' && !cabinRoom(i)) {
@@ -1670,7 +1674,7 @@ function buildArchitecture(view, T) {
     } else if (style === 'palace') {
       if (flat) { acc('wall2', 4).slab(ex, ez, -nx, -nz, CELL, yA - 0.5, yA, 0.12); acc('glow').slab(ex, ez, -nx, -nz, CELL, yA - 0.62, yA - 0.56, 0.06); }
     } else if (style === 'mine') {
-      if (flat) acc('wood').slab(ex, ez, -nx, -nz, CELL, yA - 0.35, yA, 0.12);
+      if (flat && !S.cavern) acc('wood').slab(ex, ez, -nx, -nz, CELL, yA - 0.35, yA, 0.12);
     } else if (flat && !S.capFloor) snowLip(ex, ez, -nx, -nz, CELL, top);   // 崖の上が床の模様の区画（capFloor）は、緑の縁をつけない
   }
   // 壁の面
@@ -1687,7 +1691,7 @@ function buildArchitecture(view, T) {
       rockFace('rock', ex, ez, nx, nz, CELL, [lo - 0.3, top], [lo - 0.3, top], style === 'mine' ? 0.45 : 0.55);
       if (S.carve && !slope && top > Math.max(yA, yB) + 0.3) skirt(ex, ez, nx, nz, yA, yB);   // 床より低い岩（見晴らし台のふちなど）にはのばさない（浮いた板になる）
       if (style === 'cliff' && !S.capFloor) snowLip(ex, ez, nx, nz, CELL, top);
-      if (style === 'mine' && straight && along % 3 === 0) {      // 坑木の柱と、壁のランタン
+      if (style === 'mine' && straight && along % 3 === 0 && !S.cavern) {      // 坑木の柱と、壁のランタン
         acc('wood').slab(px, pz, nx, nz, 0.4, y0, top, 0.42);
         if (along % 6 === 0) { acc('iron').slab(ex, ez, nx, nz, 0.06, y0 + 2.6, y0 + 2.7, 0.45); acc('lamp').slab(ex, ez, nx, nz, 0.26, y0 + 2.15, y0 + 2.55, 0.5, 0.2); }
       }
@@ -1760,7 +1764,7 @@ function buildArchitecture(view, T) {
   }
   // 手すり：ガラス（ステーション）／氷の欄干（宮殿）／鉄柵（町）／木の柵（崖・坑道）
   function railing(pa, pb, ya, yb, nx, nz, kindOf = S.rail) {
-    if (kindOf === 'none') return;
+    if (kindOf === 'none' || S.cavern) return;
     const ins = 0.12, a = [pa[0] + nx * ins, pa[1] + nz * ins], b = [pb[0] + nx * ins, pb[1] + nz * ins];
     const mx = (a[0] + b[0]) / 2, mz = (a[1] + b[1]) / 2;
     const bar = (key, h0, h1) => { acc(key, 4).wall(mx, mz, nx, nz, CELL, 0, 0, 0.03, [ya + h0, ya + h1], [yb + h0, yb + h1]); acc(key, 4).wall(mx, mz, -nx, -nz, CELL, 0, 0, 0.03, [yb + h0, yb + h1], [ya + h0, ya + h1]); };
@@ -1947,6 +1951,8 @@ function buildArchitecture(view, T) {
     const pmesh = G.mesh(pm); if (pmesh) { pmesh.renderOrder = 1; scene.add(pmesh); }
   }
   if (T.pond) buildPond(view, T);
+  // 洞窟：岩・床・天井・水は、ここまでの角ばった面のかわりに、なめらかに続く岩肌で作る
+  if (S.cavern) { for (const k of ['rock', 'floor', 'ceil', 'water', 'bed']) delete A[k]; buildCavern(view, T, mats); }
   // 水面のきらめき
   if (A.water && view.zoneTicks) view.zoneTicks.push((dt, t) => { mats.water.emissiveIntensity = 0.26 + Math.sin(t * 1.3) * 0.06; });
 
