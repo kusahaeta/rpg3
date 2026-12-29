@@ -838,7 +838,7 @@ const MOVES = {
         m.group.position.lerpVectors(a, b, k);
         cp.lerpVectors(p0, p1, k);
         this.setCam(cp, look(cp, cl), { snap: true });
-        if (n < ghosts && p >= n / ghosts) { n++; this.afterimage(e, { life: 0.4, op: 0.5, depth: true }); }
+        if (n < ghosts && p >= n / ghosts) { n++; this.afterimage(e, { life: 0.4, op: 0.5, depth: true, back: 0.5 }); }   // 光の線より奥へ（手前だと、残像の刀や手の形に線が欠ける）
         if (dust < 14 && p >= dust / 14) {   // 足もとから、うしろへ舞う土けむり
           dust++;
           const g = m.group.position;
@@ -1245,7 +1245,7 @@ const MOVES = {
         }
         if (back && !backDone) { const k = Math.min(1, runK / kd / 0.92); back.sweep(smooth(k)); if (k >= 1) { backDone = true; GFX.delay(0.07).then(() => back.out(0.28)); } }
         if (ring && t <= T.stop) ring.sweep(clamp((runK - kd) / (1 - kd), 0, 1));
-        if (!low && t > T.run && t < T.stop - 0.1 && (ghost -= dt) <= 0) { ghost = 0.045; this.afterimage(e, { life: 0.2, op: 0.4, depth: true }); }
+        if (!low && t > T.run && t < T.stop - 0.1 && (ghost -= dt) <= 0) { ghost = 0.045; this.afterimage(e, { life: 0.2, op: 0.4, depth: true, order: 10 }); }   // 地面の輪（9）よりあとに描く（先だと、残像の形に輪が抜ける）
         while (ei < events.length && t >= events[ei][0]) events[ei++][1]();
         if (t <= T.end) camAt(t);
       };
@@ -3927,9 +3927,16 @@ Object.assign(BattleView.prototype, {
   },
   // 残像：いまの姿のまま、その場に影を残す（v：流れていく速さ）。
   //   depth：奥行きを書く（体の中の目・腕が透けて見えない、一枚の影絵のような残像。寄りの画で大きく映るとき）
-  afterimage(e, { life = 0.45, op = 0.6, v = null, depth = false } = {}) {
+  //   奥行きを書く残像は、うすれて見えなくなっても、あとから描く光をその形に切りぬいてしまう。光とかさなる技では、次のどちらかを使う
+  //   back：カメラから見た位置と大きさはそのままに、この長さ（m）だけ奥へさげる（光が残像の手前に出る）。order：描く順（光より大きくすると、光の上に残像がうすく重なる）
+  afterimage(e, { life = 0.45, op = 0.6, v = null, depth = false, back = 0, order = 0 } = {}) {
     const m = e.model, cl = this.shadowBody(e.u.key, { depth });
     cl.group.position.copy(m.group.position); cl.group.rotation.copy(m.group.rotation);
+    if (back) {
+      const d = cl.group.position.distanceTo(this.camPos), s = (d + back) / Math.max(d, 0.5);
+      cl.group.position.sub(this.camPos).multiplyScalar(s).add(this.camPos); cl.group.scale.multiplyScalar(s);
+    }
+    if (order) cl.group.traverse(o => { if (o.isMesh) o.renderOrder = order; });
     cl.setPose(m.pose); cl.update(0, GFX.time);
     if (m.extras && m.extras.hold && cl.extras && cl.extras.hold) cl.extras.hold.quaternion.copy(m.extras.hold.quaternion);   // swordAim で向けた刀も、そのまま
     return this.fx.add(cl.group, life, (k, o, dt) => {
