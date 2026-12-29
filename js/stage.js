@@ -1530,8 +1530,8 @@ const STAGE_ITEMS = {
 
 // ---------- 物語の出来事の演出（台本の fx: '名前:引数' で呼ぶ。this は StageView） ----------
 const STAGE_FX = {
-  // おなかが鳴る：'growl:クロ'。体がふるえて、低い音
-  growl(arg) { const a = this.actors[arg]; if (!a) return; a.growlT = 1.5; Sfx.growl(); },
+  // おなかが鳴る：'growl:クロ'。体がふるえる（音は鳴らさない）
+  growl(arg) { const a = this.actors[arg]; if (!a) return; a.growlT = 1.5; },
   // 左手の食べ物を、がつがつ食べる：'munch:クロ'（1.3 秒。食べおわった姿は、行の later の hold で）
   munch(arg) { const a = this.actors[arg]; if (!a) return; a.gesture('munch'); for (let i = 0; i < 5; i++) Sfx.munch(i * 0.26); },
   // 足音：'step'（一歩ずつ間をおいて歩く場面。土をふむ、小さな音）
