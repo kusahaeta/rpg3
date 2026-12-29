@@ -419,14 +419,23 @@ const FOE_MOVES = {
     await GFX.delay(0.15 + ts.length * 0.06);
   },
   // 孤独の月蝕（ラスボスのコドク）：思い出のかけらが空へ集まって黒い月になる。月から鎖が降ってみんなをしばり、月がはじけて大爆発
+  //   第二形態（月蝕の王）は、手の上の小さな黒い月にかけらを吸わせ、空へ放つ。それが大きな月になり、手を振りおろすとはじける
   async eclipse(e, ts, c) {
     const U = GFX.grade.uniforms, core = this.hitPoint(e.u), purple = '#8a5aff', pale = '#e8dcff';
     const xs = ts.map(t => t.home.x), cen = V3((Math.min(...xs) + Math.max(...xs)) / 2, 0, ts[0].home.z);
-    const moonAt = V3(cen.x, 5.2, (cen.z + e.home.z) / 2), R = 1.6;
+    const moonAt = V3(cen.x, 5.2, (cen.z + e.home.z) / 2), R = 1.6, D = e.model.group.userData, held = !!D.orbPos, toAt = held ? D.orbPos() : moonAt;   // toAt：かけらの集まる所
+    if (held) { D.charge = 1; D.raise = 0.75; }
     // みんなのうしろの低いところから、空を見上げる（月と、奥のコドクが入る）
-    this.unfocus(); this.sway = 0.15;
-    this.cut(V3(cen.x + 1.2, 0.7, cen.z + 4.6), V3(cen.x, 3.0, moonAt.z - 1), { fov: 50 });
-    this.setCam(V3(cen.x + 0.6, 0.9, cen.z + 5.2), V3(cen.x, 3.2, moonAt.z - 1), { speed: 0.8 });
+    const wideCam = () => {
+      this.unfocus(); this.sway = 0.15;
+      this.cut(V3(cen.x + 1.2, 0.7, cen.z + 4.6), V3(cen.x, 3.0, moonAt.z - 1), { fov: 50 });
+      this.setCam(V3(cen.x + 0.6, 0.9, cen.z + 5.2), V3(cen.x, 3.2, moonAt.z - 1), { speed: 0.8 });
+    };
+    if (held) {   // 月をかかげた手のほうへ寄って、放つところまで見せる
+      const h = e.home; this.focus(e); this.sway = 0.05;
+      this.cut(V3(h.x + 3.3, 2.0, h.z + 7.6), V3(h.x + 1.1, 4.0, h.z), { fov: 44 });
+      this.setCam(V3(h.x + 3.1, 1.8, h.z + 6.9), V3(h.x + 1.2, 4.25, h.z), { speed: 0.9 });
+    } else wideCam();
     // ① 世界の光は、ためているあいだに消えている（lightsOut）。まだなら、ここで画面ごと沈める
     const T = this.drain ? [0.12, 0.16, 0.04] : [0.55, 0.62, 0.4], gray = this.drain ? 0 : 0.25;
     GFX.tween(0.6, k => { U.tint.value.setRGB(1 - T[0] * k, 1 - T[1] * k, 1 - T[2] * k); U.desat.value = gray * k; }, Ease.out, true);
@@ -438,8 +447,9 @@ const FOE_MOVES = {
       const a0 = i / 14 * Math.PI * 2, y0 = 1 + (i % 3) * 1.1, dl = i * 0.03;
       this.fx.add(m, 1.1 + dl, (k, o) => {
         const f = Math.max(0, (k * (1.1 + dl) - dl) / 1.1), a = a0 + f * 5, r = 2.6 * (1 - Ease.in(f));
-        o.position.set(lerp(e.home.x, moonAt.x, Ease.in(f)) + Math.cos(a) * r, lerp(y0, moonAt.y, Ease.inOut(f)), lerp(e.home.z, moonAt.z, Ease.in(f)) + Math.sin(a) * r * 0.7);
-        o.rotation.set(f * 6, a, 0); o.visible = f < 0.98;
+        if (held && D.orb) toAt.copy(D.orbPos());
+        o.position.set(lerp(e.home.x, toAt.x, Ease.in(f)) + Math.cos(a) * r, lerp(y0, toAt.y, Ease.inOut(f)), lerp(e.home.z, toAt.z, Ease.in(f)) + Math.sin(a) * r * 0.7);
+        o.rotation.set(f * 6, a, 0); o.visible = f < 0.98; if (held) o.scale.setScalar(1 - 0.75 * Ease.in(f));   // 小さな月へ、ちぢみながら吸いこまれる
         if (Math.random() < 0.3) this.p.emit(o.position, V3(0, 0, 0), hdr(purple, 2), { life: 0.4, size: 0.12 });
       });
       plates.push(m);
@@ -449,11 +459,28 @@ const FOE_MOVES = {
     await GFX.delay(1.1);
     // ③ 黒い月があらわれる（まわりに光の冠）
     const moon = this.eclipseObj(R, purple, pale);
-    moon.position.copy(moonAt); moon.scale.setScalar(0.01);
-    this.fx.add(moon, 3.2, (k, o) => { o.userData.spin(k); });
+    let s0 = 0.01;
+    moon.position.copy(moonAt); moon.scale.setScalar(s0);
+    this.fx.add(moon, held ? 4.1 : 3.2, (k, o) => { o.userData.spin(k); });
+    if (held) {   // 手の月を放つ：いちど手がしずみ、突きあげた手から、弧をえがいて空へのぼりながら育つ
+      moon.visible = false; D.raise = 0.35; await GFX.delay(0.16);
+      D.raise = 1; Sfx.noise(0.6, 0.09, 700); Sfx.tone(150, 0.6, 'sine', 0.12, 170); await GFX.delay(0.12);
+      const from = D.orbPos(), P = V3(); D.orb = 0; s0 = 0.24; moon.position.copy(from); moon.scale.setScalar(s0); moon.userData.lit = 0.58; moon.visible = true;
+      this.fx.sprite(from, purple, 1.0, 0.2, { k: 1.2 });
+      // 手から上へ飛びだして画の外へぬけ、みんなのうしろから見上げた空で、大きくなりながらまん中へ
+      await GFX.tween(0.3, k => { moon.position.copy(from).add(V3(-0.3 * k, Ease.in(k) * 4.2, 0.3 * k)); this.p.emit(moon.position.clone(), V3(0, -0.4, 0), hdr(k < 0.5 ? pale : purple, 2), { life: 0.45, size: 0.12 }); });
+      wideCam();
+      const up = V3((from.x * 2 + moonAt.x) / 3, moonAt.y + 1.5, lerp(from.z, moonAt.z, 0.3));
+      await GFX.tween(0.45, k => {
+        const q = Ease.inOut(k); P.lerpVectors(up, moonAt, q); moon.position.copy(P); moon.scale.setScalar(lerp(s0, 0.42, k)); moon.userData.lit = 0.58 + 0.12 * k;
+        for (let i = 0; i < 2; i++) this.p.emit(P.clone().add(V3((Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.4, 0)), V3(0, -0.3, 0), hdr(i ? purple : pale, 2), { life: 0.5, size: 0.1 });
+      });
+      s0 = 0.42;
+    }
     GFX.flash(purple, 0.25, 0.4); Sfx.slam();
     this.fx.ring(moonAt, pale, { r: R * 3, life: 0.6, face: this.camera.position, width: 0.12, k: 2 });
-    await GFX.tween(0.35, k => { moon.scale.setScalar(Math.max(0.01, Ease.back(k))); });
+    const lit0 = moon.userData.lit;
+    await GFX.tween(0.35, k => { moon.scale.setScalar(Math.max(0.01, lerp(s0, 1, Ease.back(k)))); moon.userData.lit = lerp(lit0, 1, k); });
     // 月から、黒い稲妻があたりへ落ちる
     for (let i = 0; i < 7; i++) GFX.delay(i * 0.07).then(() => this.fx.bolt(moonAt, V3(cen.x + (Math.random() - 0.5) * 9, 0, cen.z - Math.random() * 5), i % 2 ? purple : pale, { life: 0.25, r: 0.035, jag: 0.4, segs: 12, k: 3 }));
     await GFX.delay(0.3);
@@ -463,6 +490,7 @@ const FOE_MOVES = {
     await GFX.delay(0.35);
     // ⑤ 月が光を吸いこんで、しぼむ
     await this.every(0.4, 16, () => { const a = Math.random() * Math.PI * 2, p = moonAt.clone().add(V3(Math.cos(a) * 4, Math.sin(a) * 3, 0)); this.p.emit(p, moonAt.clone().sub(p).multiplyScalar(2.6), hdr(pale, 2.4), { life: 0.38, size: 0.12, drag: 0 }); });
+    if (held) D.raise = -1;   // かかげた手を振りおろす
     await GFX.tween(0.18, k => { moon.scale.setScalar(Math.max(0.01, 1 - Ease.in(k) * 0.85)); });
     // ⑥ はじける：衝撃波・光の柱・砕ける鎖
     moon.visible = false;
@@ -476,6 +504,7 @@ const FOE_MOVES = {
     for (const ls of links) for (const l of ls) { const p = l.getWorldPosition(V3()); l.visible = false; if (Math.random() < 0.35) this.fx.shards(p, '#5a5070', 2, 4); }
     for (const t of ts) this.foeKnock(t, V3(0, 0, 1), 0.45);
     await GFX.delay(0.5);
+    if (held) { D.raise = 0; D.charge = 0; D.orb = 1; }   // 手の上に、小さな月がまた生まれる
     // 空がもどる
     GFX.tween(0.6, k => { U.tint.value.setRGB(1 - T[0] * (1 - k), 1 - T[1] * (1 - k), 1 - T[2] * (1 - k)); U.desat.value = gray * (1 - k); }, Ease.out, true);
     this.setFov(38); this.sway = 0.2;
@@ -595,7 +624,8 @@ const FOE_MOVES = {
   // ---------- コドクの技（技の中身が見た目でわかるように） ----------
   // 孤独：ねらった子を、黒い丸がすっぽり包んで、仲間から閉ざす
   async sever(e, ts, c) {
-    const t = ts[0], h = t.home, r = Math.max(0.75, t.model.height * 0.62);
+    const t = ts[0], h = t.home, r = Math.max(0.75, t.model.height * 0.62), D = e.model.group.userData, king = !!D.king;
+    if (king) { D.aim = h.x - e.home.x; this.foeGest(e, 'point'); await GFX.delay(0.22); }
     this.foeFlash(e, c.col);
     this.darkFlow(e, t, c.col, 0.35, 12);
     await GFX.delay(0.3);
@@ -605,10 +635,15 @@ const FOE_MOVES = {
     // まわりの闇が集まって、丸くなる
     await GFX.tween(0.3, k => { ball.scale.setScalar(Math.max(0.01, Ease.back(k))); });
     t.model.flash('#2a2238', 1.5);
-    this.glyphPop('…', V3(h.x, r * 1.8 + 0.3, h.z), '#b8a8e8');   // lang:keep（記号の絵）
+    // 月蝕の王は、手をあげて、闇の玉ごとつまみあげる。ひとりだけ、みんなの手のとどかない高さへ
+    const g = t.model.group, y0 = g.position.y, up = k => { g.position.y = y0 + 1.05 * k; ball.position.y = r * 0.8 + 1.05 * k; };
+    if (king) { this.foeGest(e, 'lift'); Sfx.tone(120, 0.6, 'sine', 0.09, 90); GFX.tween(0.45, up, Ease.inOut); }
+    this.glyphPop('…', V3(h.x, r * 1.8 + 0.3 + (king ? 1.05 : 0), h.z), '#b8a8e8');   // lang:keep（記号の絵）
     await this.every(0.5, 10, () => { const a = Math.random() * Math.PI * 2; this.p.emit(ball.position.clone().add(V3(Math.cos(a) * r, (Math.random() - 0.5) * r, Math.sin(a) * r * 0.5)), V3(0, 0.8, 0), hdr('#8a6aff', 2), { life: 0.6, size: 0.12 }); });
+    if (king) { this.foeGest(e, 'grip', 0.5); await GFX.delay(0.14); }
     await GFX.tween(0.3, k => { ball.scale.setScalar(Math.max(0.01, 1 - Ease.in(k))); });
     ball.visible = false;
+    if (king) { await GFX.tween(0.16, k => up(1 - k), Ease.in); g.position.y = y0; this.squash(t, 0.25); D.aim = 0; }
   },
   // 思い出消去：ねらった子の頭の上に、仲間みんなで写った写真があらわれる。闇が流れこむと、仲間が一匹ずつ写真から消えて、
   //   ねらわれた子だけがひとり残る。写真は色を失い、コドクがわのふちから灰になって、コドクへ吸いこまれる
@@ -632,6 +667,7 @@ const FOE_MOVES = {
     await GFX.tween(0.3, k => { mem.scale.setScalar(Math.max(0.01, Ease.back(k))); });
     await GFX.delay(0.3);
     // ② 闇が流れこみ、仲間が一匹ずつ写真から消える（遠い子から）。写真の色も抜けていく
+    if (e.model.group.userData.king) { this.foeGest(e, 'over'); }
     e.model.flash(purple, 1.4);
     this.darkFlow(e, t, c.col, 1.1, 34, above);
     Sfx.tone(220, 1.2, 'sawtooth', 0.035, -90); Sfx.noise(1.1, 0.05, 420);
@@ -660,6 +696,7 @@ const FOE_MOVES = {
     // ④ コドクがわのふちから灰になって、コドクへ吸いこまれる。光（必殺技ゲージ）も吸いとられる
     const side = Math.sign(core.clone().sub(above).dot(V3(1, 0, 0).applyQuaternion(this.camera.quaternion))) || 1;
     ph.burnFrom(side);
+    if (e.model.group.userData.king) { this.foeGest(e, 'grip', 1.1); }   // にぎりつぶすと、灰になる
     Sfx.noise(0.9, 0.08, 2600); Sfx.tone(660, 0.9, 'sine', 0.03, -440);
     t.model.flash('#2a2238', 1.5);
     const from = this.hitPoint(t.u);
@@ -692,6 +729,7 @@ const FOE_MOVES = {
     Sfx.tone(988, 0.3, 'sine', 0.03); Sfx.tone(1319, 0.4, 'sine', 0.025, 0, 0.06);
     await GFX.tween(0.3, k => arcs.forEach(a => { a.st.grow = Ease.out(k); }));
     // ② コドクのささやきが、一匹ずつの耳へ飛ぶ
+    if (e.model.group.userData.king) { this.foeGest(e, 'whisper', 1.6); await GFX.delay(0.18); }
     this.foeFlash(e, c.col);
     Sfx.noise(0.9, 0.05, 5200); Sfx.tone(180, 0.9, 'sawtooth', 0.025, -40);
     const from = this.foeMouth(e);
@@ -738,6 +776,7 @@ const FOE_MOVES = {
     await GFX.tween(0.55, k => arcs.forEach(a => { a.st.snap = k; a.st.wob = 0.05 * (1 - k); }));
     await GFX.delay(0.2);
     // ⑤ うしろから：こぼれた光（友情ゲージ）が、コドクへ吸いこまれる
+    if (e.model.group.userData.king) { this.foeGest(e, 'receive', 1.3); core.copy(this.foeMouth(e)).add(V3(0, 0, 0.2)); }
     this.cut(backPos, backLook, { fov: 46 });
     this.setCam(backPos.clone().add(V3(0, 0.2, 0.4)), backLook, { speed: 0.8 });
     Sfx.tone(660, 0.7, 'sine', 0.03, -330);
@@ -807,6 +846,7 @@ const FOE_MOVES = {
   //   暗い戦場では床に黒を敷いても見えないので、立ちのぼる黒い煙にする。煙のうしろにだけ紫の光を置いて、黒をふちどる
   async tide(e, ts, c) {
     const h = e.home, U = GFX.grade.uniforms, glow = '#a07bff';
+    if (e.model.group.userData.king) { this.foeGest(e, 'raise'); Sfx.noise(0.4, 0.05, 500); await GFX.delay(0.34); this.foeGest(e, 'press', 1.3); await GFX.delay(0.1); }   // 両手をふりあげて、闇を押しだす
     this.foeFlash(e, c.col);
     if (e.model.critter) this.foePose(e, POSES.open, 0.2);
     const far = Math.max(...ts.map(t => h.distanceTo(t.home))) + 1.0;
@@ -1090,7 +1130,8 @@ Object.assign(BattleView.prototype, {
 
   // ためた大技を撃つ前：味方を隠して、ボスを足もとからあおる。まわりの光がボスへ吸いこまれる
   async bigWindup(e, col) {
-    const h = e.home, core = this.hitPoint(e.u), U = GFX.grade.uniforms, big = Math.max(e.model.height, 1.2), d = 2.6 + big * 1.3;
+    const h = e.home, core = this.hitPoint(e.u), U = GFX.grade.uniforms, big = Math.max(e.model.height, 1.2), d = 2.6 + big * 1.3, D = e.model.group.userData, at = () => D.orbPos ? D.orbPos() : core;   // 手に月をもつ敵（月蝕の王）は、光が月へ集まる
+    if (D.orbPos) { D.charge = 1; D.raise = 0.4; }
     this.focus(e); this.sway = 0;
     this.cut(V3(h.x + 1.3, 0.35, h.z + d), V3(h.x, core.y + big * 0.15, h.z), { fov: 40 });
     this.setCam(V3(h.x + 0.8, 0.45, h.z + d - 0.8), V3(h.x, core.y + big * 0.2, h.z), { speed: 1.5 });
@@ -1099,22 +1140,25 @@ Object.assign(BattleView.prototype, {
     this.foePose(e, POSES.ult, 0.3);
     Sfx.tone(110, 0.8, 'sawtooth', 0.07, 60); Sfx.noise(0.7, 0.08, 500);
     await this.every(0.7, 28, () => {
-      const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 2.5, p = core.clone().add(V3(Math.cos(a) * r, (Math.random() - 0.3) * 3, Math.sin(a) * r * 0.6));
-      this.p.emit(p, core.clone().sub(p).multiplyScalar(2.6), hdr(Math.random() < 0.3 ? '#ffffff' : col, 3), { life: 0.38, size: 0.1, drag: 0 });
+      const a = Math.random() * Math.PI * 2, r = 2.5 + Math.random() * 2.5, c = at(), p = c.clone().add(V3(Math.cos(a) * r, (Math.random() - 0.3) * 3, Math.sin(a) * r * 0.6));
+      this.p.emit(p, c.clone().sub(p).multiplyScalar(2.6), hdr(Math.random() < 0.3 ? '#ffffff' : col, 3), { life: 0.38, size: 0.1, drag: 0 });
     });
-    this.fx.sprite(core, col, 3 + big, 0.35, { k: 3 });
+    this.fx.sprite(at(), col, D.orbPos ? 2.4 : 3 + big, 0.35, { k: 3 });
     GFX.tween(0.2, k => { U.desat.value = 0.35 * (1 - k); }, Ease.out, true);
     this.setFov(38); this.unfocus(); this.sway = 0.2;
   },
 
   // 口もと（体の前のほう）
   foeMouth(e) {
+    const D = e.model.group.userData; if (D.palm && D.gest) return D.palm();   // 両手でしぐさをする敵（月蝕の王）は、手のひらから
     const g = e.model.group, f = V3(Math.sin(g.rotation.y), 0, Math.cos(g.rotation.y));
     return this.hitPoint(e.u).addScaledVector(f, e.model.radius * 0.8).add(V3(0, e.model.height * 0.1, 0));
   },
   // 第二形態のコドク：技を撃つあいだ、目と背中の月が強く光る
   foeFlare(e, dur) { const U = e.model.group.userData; if (U.jaw == null) return; U.jaw = 0.85; GFX.delay(dur).then(() => { U.jaw = 0; }); },
   foeFlash(e, col) { this.foeFlare(e, 0.7); e.model.flash(col, 1.2); this.fx.sprite(this.hitPoint(e.u), col, 2.0, 0.4, { k: 2 }); },
+  // 月蝕の王の、両手のしぐさ（monsters.js の GEST）。dur 秒たつと、いつもの手にもどる
+  foeGest(e, name, dur = 0) { const D = e.model.group.userData; if (!D.king) return; D.gest = name; if (dur) GFX.delay(dur).then(() => { if (D.gest === name) D.gest = null; }); },
   // 骨組みの敵だけ、ポーズを動かす（ほかの敵は、そのまま待つ）
   foePose(e, pose, dur) { const m = e.model.critter; return m ? this.tweenPose(m, pose, dur) : GFX.delay(dur); },
   foeLean(e, a, dur) { const g = e.model.group, a0 = g.rotation.x; return GFX.tween(dur, k => { g.rotation.x = lerp(a0, a, k); }); },
@@ -1456,11 +1500,13 @@ Object.assign(BattleView.prototype, {
     const corona = add(new THREE.Mesh(new THREE.RingGeometry(R * 0.98, R * 1.22, 64), new THREE.MeshBasicMaterial({ color: hdr(pale, 2.4), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })));
     const halo = add(new THREE.Mesh(new THREE.RingGeometry(R * 1.5, R * 1.58, 64), new THREE.MeshBasicMaterial({ color: hdr(col, 2), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide })));
     const ball = add(new THREE.Mesh(new THREE.SphereGeometry(R, 32, 24), new THREE.MeshBasicMaterial({ color: '#050208', fog: false })), 2);   // 霧がかかると、紫に透けて見える
+    g.userData.lit = 1;   // 光の強さ（手から放たれた小さな月は弱く、空で育つと 1）
     g.userData.spin = k => {
+      const lit = g.userData.lit; corona.material.opacity = lit; halo.material.opacity = lit * lit;
       corona.quaternion.copy(this.camera.quaternion); halo.quaternion.copy(this.camera.quaternion);
       halo.rotateX(1.1); halo.rotateZ(k * 4);
       corona.scale.setScalar(1 + Math.sin(k * 40) * 0.03);
-      glow.material.opacity = 0.8 + Math.sin(k * 25) * 0.2;
+      glow.material.opacity = (0.8 + Math.sin(k * 25) * 0.2) * lit;
     };
     return g;
   },

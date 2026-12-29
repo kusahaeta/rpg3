@@ -1871,7 +1871,7 @@ function buildEnemy(key, look = {}) {
     }
     case 'kodokuKing': {   // コドクの第二形態「月蝕の王」：丸い殻からほどけ出た、細身の影の猫。欠けた月を背負い、マントの中はからっぽの夜空で、小さな灯りがひとつだけ残っている
       const BU = THREEX.BufferGeometryUtils;
-      const U0 = { time: { value: 0 }, fc: { value: new THREE.Color(0) }, fa: { value: 0 }, sway: { value: 1 }, spread: { value: 0 } };
+      const U0 = { time: { value: 0 }, fc: { value: new THREE.Color(0) }, fa: { value: 0 }, sway: { value: 1 }, spread: { value: 0 }, tot: { value: 0 }, dis: { value: 0 }, glow: { value: 0.34 } };   // tot（0〜1）：背負った月が皆既になる（第三形態）。dis（0〜1）：すそから光にほどけていく（最期）
       // 影の布と体：まっ黒に、上うしろからの細い光だけでふちを見せる。すそへいくほど、ゆっくり波うつ
       const WAVE = `uniform float time; uniform float sway; uniform float hem;
         vec3 wave(vec3 p){ float k = hem * sway * pow(clamp(1.0 - p.y / 2.6, 0.0, 1.0), 1.5); float a = atan(p.x, p.z);
@@ -1883,21 +1883,42 @@ function buildEnemy(key, look = {}) {
           vec3 at(){ return wave(position); }
         #endif
 `;
+      // ほどける：すそから上へ、むらに消えていき、消えぎわがあたたかく光る（vQ はワールドの場所）
+      const UNRAVEL = `uniform float dis; varying vec3 vQ;
+        float uh(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }
+        float un(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); vec2 o = vec2(0.0, 1.0);
+          return mix(mix(mix(uh(i), uh(i + o.yxx), f.x), mix(uh(i + o.xyx), uh(i + o.yyx), f.x), f.y), mix(mix(uh(i + o.xxy), uh(i + o.yxy), f.x), mix(uh(i + o.xyy), uh(i + o.yyy), f.x), f.y), f.z); }
+        varying vec3 vL;
+        void tatter(){   // すそ（HEM）・手首の先（WRIST）が、影のちりになって消えていく
+          #ifdef HEM
+            if (un(vL * vec3(5.0, 2.2, 5.0)) * 0.62 + un(vL * vec3(17.0, 9.0, 17.0)) * 0.38 > 0.24 + smoothstep(-0.05, 0.5, vL.y)) discard;
+          #endif
+        }
+        float mist(){   // 手首の先は、けむりのようにうすれる
+          #ifdef WRIST
+            return smoothstep(-1.12, -0.48, vL.y + (un(vL * vec3(8.0, 5.0, 8.0)) - 0.5) * 0.3);
+          #else
+            return 1.0;
+          #endif
+        }
+        vec3 unravel(vec3 c){ if (dis <= 0.0) return c; float e = un(vQ * vec3(19.0, 11.0, 19.0)) * 0.4 + clamp(vQ.y / 5.6, 0.0, 1.0) * 0.6 - dis * 1.1 + 0.05; if (e < 0.0) discard;
+          return c + vec3(1.35, 0.85, 0.42) * smoothstep(0.05, 0.0, e) * min(1.0, dis * 8.0); }
+`;
       const live = m => { m.onBeforeRender = (r, s, c, g, mt) => { if (mt.uniforms && mt.uniforms.op) { mt.uniforms.op.value = mt.opacity; mt.uniformsNeedUpdate = true; } }; return m; };   // 倒れるときのうすれ（deathFx）
-      const shade = (o = {}) => new THREE.ShaderMaterial({
-        uniforms: { ...U0, hem: { value: o.hem ? 1 : 0 }, base: { value: new THREE.Color(o.base || '#05030b') }, rim: { value: hdr(o.rim || '#9a7cff', o.k || 1.5) }, pw: { value: o.pw || 3.2 }, op: { value: 1 } }, side: o.side || THREE.FrontSide, defines: o.open ? { OPEN: 1 } : {},
-        vertexShader: WAVE + `varying vec3 vN; varying vec3 vV; varying vec3 vW; void main(){ vec3 p = at(), nn = normal;
+      const shade = (o = {}) => new THREE.ShaderMaterial({ transparent: o.tat === 'WRIST',
+        uniforms: { ...U0, hem: { value: o.hem ? 1 : 0 }, base: { value: new THREE.Color(o.base || '#05030b') }, rim: { value: hdr(o.rim || '#9a7cff', o.k || 1.5) }, pw: { value: o.pw || 3.2 }, op: { value: 1 } }, side: o.side || THREE.FrontSide, defines: { ...(o.open ? { OPEN: 1 } : {}), ...(o.tat ? { [o.tat]: 1 } : {}) },
+        vertexShader: WAVE + `varying vec3 vN; varying vec3 vV; varying vec3 vW; varying vec3 vQ; varying vec3 vL; void main(){ vec3 p = at(), nn = normal; vL = p;
           #ifdef USE_INSTANCING
             p = (instanceMatrix * vec4(p, 1.0)).xyz; nn = mat3(instanceMatrix) * nn;
           #endif
-          vN = normalize(normalMatrix * nn); vW = normalize(mat3(modelMatrix) * nn); vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `uniform vec3 base, rim, fc; uniform float fa, pw, op; varying vec3 vN; varying vec3 vV; varying vec3 vW;
-          void main(){ vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); float f = pow(1.0 - clamp(dot(n, normalize(vV)), 0.0, 1.0), pw); float up = 0.35 + 0.65 * smoothstep(-0.5, 0.8, vW.y);
-            gl_FragColor = vec4(base * (1.0 + 2.0 * max(0.0, vW.y)) + rim * f * up + fc * fa * (0.12 + f * 0.8), op); }`,
+          vN = normalize(normalMatrix * nn); vW = normalize(mat3(modelMatrix) * nn); vQ = (modelMatrix * vec4(p, 1.0)).xyz; vec4 mv = modelViewMatrix * vec4(p, 1.0); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: UNRAVEL + `uniform vec3 base, rim, fc; uniform float fa, pw, op; varying vec3 vN; varying vec3 vV; varying vec3 vW;
+          void main(){ tatter(); vec3 n = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0); float f = pow(1.0 - clamp(dot(n, normalize(vV)), 0.0, 1.0), pw); vec3 w = normalize(vW); float up = 0.3 + 0.5 * smoothstep(-0.5, 0.8, w.y) + 0.95 * pow(max(0.0, dot(w, vec3(0.74, -0.1, -0.66))), 1.5);   // 背中の月は、右がわが明るい
+            gl_FragColor = vec4(unravel(base * (1.0 + 2.0 * max(0.0, vW.y)) + rim * f * up + fc * fa * (0.12 + f * 0.8)), op * mist()); }`,
       });
       const L = (geo, mat, x = 0, y = 0, z = 0, parent = body) => add(live(new THREE.Mesh(geo, mat)), x, y, z, parent);
       const furM = shade(), clothM = shade({ hem: 1, side: THREE.DoubleSide, pw: 2.6, rim: '#7a5cf0', k: 1.2 }), trimM = shade({ hem: 1, base: '#cdb8ff', rim: '#ffffff', k: 0.6 });
-      const mantleM = shade({ hem: 1, side: THREE.DoubleSide, pw: 2.6, rim: '#7a5cf0', k: 1.2, open: true }), edgeM = shade({ hem: 1, base: '#cdb8ff', rim: '#ffffff', k: 0.6, open: true });
+      const mantleM = shade({ hem: 1, side: THREE.DoubleSide, pw: 2.6, rim: '#7a5cf0', k: 1.2, open: true, tat: 'HEM' }), edgeM = shade({ hem: 1, base: '#cdb8ff', rim: '#ffffff', k: 0.6, open: true, tat: 'HEM' });
       const horn = (pts, rs, seg = 10, sides = 8) => {   // 先の細い管
         const c = new THREE.CatmullRomCurve3(pts.map(q => V3(...q))), F = c.computeFrenetFrames(seg, false), pos = [], idx = [], n = V3();
         for (let i = 0; i <= seg; i++) {
@@ -1916,60 +1937,119 @@ function buildEnemy(key, look = {}) {
       const body = new THREE.Group(); inner.add(body);
       const sm = (x, a, b) => { const k = clamp((x - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
       // マント：なで肩から、床へ長く流れる。前はひらいて、すそは切れ切れ
-      const MP = [[3.12, 0.34], [3.03, 0.5], [2.88, 0.8], [2.68, 1.0], [2.3, 0.9], [1.8, 0.82], [1.2, 1.02], [0.6, 1.5], [0.0, 2.25]];
-      const mr = y => { let i = 0; while (i < MP.length - 2 && MP[i + 1][0] > y) i++; const [y0, r0] = MP[i], [y1, r1] = MP[i + 1]; return lerp(r0, r1, clamp((y0 - y) / (y0 - y1), 0, 1)); };
+      const MP = [[3.14, 0.34], [3.06, 0.46], [2.96, 0.64], [2.82, 0.82], [2.62, 0.95], [2.35, 0.98], [2.0, 0.93], [1.6, 0.93], [1.15, 1.1], [0.6, 1.52], [0.0, 2.3]];
+      const mr0 = y => { let i = 0; while (i < MP.length - 2 && MP[i + 1][0] > y) i++; const [y0, r0] = MP[i], [y1, r1] = MP[i + 1]; return lerp(r0, r1, clamp((y0 - y) / (y0 - y1), 0, 1)); };
+      const mr = y => (mr0(y - 0.13) + mr0(y - 0.065) * 2 + mr0(y) * 2 + mr0(y + 0.065) * 2 + mr0(y + 0.13)) / 8;   // 角を立てない
       const open = v => 0.16 + 0.5 * Math.pow(v, 0.8);   // 前のひらき（上は首もとで閉じ、下ほどひろい）
       const rag = a => 0.1 + 0.32 * Math.pow(Math.abs(Math.sin(a * 5.5 + Math.sin(a * 3) * 0.8)), 1.6);
       //   w（0〜1）：両手でマントを左右へひらいた形（root.userData.open。技「星のない夜」）
       const mantle = (u, v, w = 0) => {
-        const eg = w * Math.pow(Math.abs(u * 2 - 1), 2.5), o = open(v) + w * (0.95 + v * 0.1), a = o + u * (Math.PI * 2 - o * 2), y0 = 3.12 * (1 - v), sh = Math.exp(-(((y0 - 2.8) / 0.2) ** 2)) * Math.pow(Math.abs(Math.sin(a)), 6), y = y0 + rag(a) * v * v * v + sh * 0.1, fold = sm(v, 0.15, 0.9) * 0.085;
-        const r = mr(y0) * (1 + fold * Math.cos(a * 11) + fold * 0.5 * Math.cos(a * 5 + 1) + sh * 0.24) * (1 + eg * (1.15 - v * 0.45)), back = Math.max(0, -Math.cos(a));
+        const eg = w * Math.pow(Math.abs(u * 2 - 1), 2.5), o = open(v) + w * (0.95 + v * 0.1), a = o + u * (Math.PI * 2 - o * 2), y0 = 3.12 * (1 - v), sh = Math.exp(-(((y0 - 2.8) / 0.2) ** 2)) * Math.pow(Math.abs(Math.sin(a)), 6), y = y0 + rag(a) * v * v * v + sh * 0.03, fold = sm(v, 0.1, 0.9) * 0.1;
+        const r = mr(y0) * (1 + fold * Math.cos(a * 11) + fold * 0.5 * Math.cos(a * 5 + 1) + fold * 0.22 * Math.cos(a * 23 + 2) + sh * 0.07) * (1 + eg * (1.15 - v * 0.45)), back = Math.max(0, -Math.cos(a));
         return [Math.sin(a) * r, y, Math.cos(a) * r * 0.8 - back * v * v * 0.7];
       };
       const opened = (g, h) => { g.setAttribute('pO', h.attributes.position); return g; }, lined = (u, v, w) => { const q = mantle(u, v, w), k = 0.94; return [q[0] * k, q[1] - 0.03 * (1 - v), q[2] * k]; };
-      L(opened(sheet(120, 26, (u, v) => mantle(u, v)), sheet(120, 26, (u, v) => mantle(u, v, 1))), mantleM);
-      for (const u of [0, 1]) { const p = []; for (let i = 0; i <= 14; i++) p.push(mantle(u, i / 14)); const q = p.map((_, i) => mantle(u, i / 14, 1)); L(opened(horn(p, [0.012, 0.018, 0.008], 60, 5), horn(q, [0.012, 0.022, 0.008], 60, 5)), edgeM); }
+      L(opened(sheet(132, 26, (u, v) => mantle(u, v)), sheet(132, 26, (u, v) => mantle(u, v, 1))), mantleM);
+      for (const u of [0, 1]) { const p = []; const at = i => 0.12 + 0.88 * i / 14; for (let i = 0; i <= 14; i++) p.push(mantle(u, at(i))); const q = p.map((_, i) => mantle(u, at(i), 1)); L(opened(horn(p, [0.001, 0.016, 0.016, 0.008], 60, 5), horn(q, [0.001, 0.02, 0.02, 0.008], 60, 5)), edgeM); }
+      // 肩のケープ：マントの上に、もう一枚。すその細い光の線に、満ち欠けする月をならべる
+      const CV = 0.4, cape = (u, v, w = 0, out = 0) => {
+        const q = mantle(u, v * CV * (1 - 0.3 * Math.pow(Math.abs(u * 2 - 1), 6)), w), a = u * Math.PI * 2, k = 1.03 + 0.13 * v * v + 0.022 * v * Math.cos(a * 9) + out;
+        return [q[0] * k, q[1] + 0.02, q[2] * k + 0.02];
+      };
+      const twin = (N, M, fn) => opened(sheet(N, M, (u, v) => fn(u, v, 0)), sheet(N, M, (u, v) => fn(u, v, 1)));
+      const line = (n, r, fn) => opened(...[0, 1].map(w => { const p = []; for (let i = 0; i <= n; i++) p.push(fn(i / n, w)); return horn(p, [r * 0.5, r, r, r * 0.5], n * 3, 5); }));
+      const capeM = shade({ side: THREE.DoubleSide, pw: 2.3, rim: '#8468f4', k: 1.25, open: true }), capeE = shade({ base: '#cdb8ff', rim: '#ffffff', k: 0.6, open: true });
+      L(twin(84, 16, cape), capeM); L(line(40, 0.013, (i, w) => cape(i, 1, w, 0.004)), capeE);
+      for (const u of [0, 1]) L(line(12, 0.014, (i, w) => cape(u, i, w, 0.004)), capeE);
+      {   // 月の満ち欠け：前から肩へ、三日月→半月→満月。[場所 u, 欠け具合]
+        const phase = (u, c, w) => sheet(12, 1, (i, j) => { const th = (i - 0.5) * Math.PI, x = j ? Math.cos(th) : Math.cos(th) * c, o = cape(u, 0.76, w, 0.012), e = cape(u + 0.004, 0.76, w, 0.012), d = V3(e[0] - o[0], 0, e[2] - o[2]).normalize().multiplyScalar(0.068 * x * (u < 0.5 ? 1 : -1)); return [o[0] + d.x, o[1] + Math.sin(th) * 0.068, o[2] + d.z]; });
+        const all = w => BU.mergeGeometries([[0.035, 0.66], [0.078, 0.1], [0.123, -0.5], [0.17, -1]].flatMap(([u, c]) => [phase(u, c, w), phase(1 - u, c, w)]));
+        const m = L(opened(all(0), all(1)), shade({ base: '#b9a4f4', rim: '#ffffff', k: 0.3, open: true, side: THREE.DoubleSide })); m.castShadow = false;
+      }
       // マントの中：からっぽの夜空。奥行きのない窓のように、星が見る向きで動く
       const nightOf = open => new THREE.ShaderMaterial({
-        side: open ? THREE.BackSide : THREE.FrontSide, defines: open ? { OPEN: 1 } : {}, uniforms: { ...U0, hem: { value: 1 }, op: { value: 1 } },
-        vertexShader: WAVE + `varying vec3 vP; varying vec3 vD; void main(){ vec3 p = at(); vP = position; vec4 mv = modelViewMatrix * vec4(p, 1.0); vD = mv.xyz; gl_Position = projectionMatrix * mv; }`,
-        fragmentShader: `uniform float time, fa, op; uniform vec3 fc; varying vec3 vP; varying vec3 vD;
+        side: open ? THREE.BackSide : THREE.FrontSide, defines: { HEM: 1, ...(open ? { OPEN: 1 } : {}) }, uniforms: { ...U0, hem: { value: 1 }, op: { value: 1 } },
+        vertexShader: WAVE + `varying vec3 vP; varying vec3 vD; varying vec3 vQ; varying vec3 vL; void main(){ vec3 p = at(); vP = position; vL = p; vQ = (modelMatrix * vec4(p, 1.0)).xyz; vec4 mv = modelViewMatrix * vec4(p, 1.0); vD = mv.xyz; gl_Position = projectionMatrix * mv; }`,
+        fragmentShader: UNRAVEL + `uniform float time, fa, op, tot, glow; uniform vec3 fc; varying vec3 vP; varying vec3 vD;
           float h(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
           float nz(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(h(i), h(i + vec2(1, 0)), f.x), mix(h(i + vec2(0, 1)), h(i + vec2(1, 1)), f.x), f.y); }
           float star(vec2 p, float s){ vec2 i = floor(p), f = fract(p) - 0.5; float r = h(i); vec2 o = (vec2(h(i + 3.1), h(i + 7.7)) - 0.5) * 0.7; return step(s, r) * smoothstep(0.16, 0.0, length(f - o)) * (0.6 + 0.4 * sin(time * 2.0 + r * 60.0)); }
-          void main(){ vec2 q = vD.xy / -vD.z; float n = nz(q * 14.0 + time * 0.03) * 0.6 + nz(q * 34.0) * 0.4; float y = clamp(vP.y / 3.0, 0.0, 1.0);
-            vec3 c = mix(vec3(0.045, 0.035, 0.21), vec3(0.006, 0.004, 0.02), smoothstep(0.0, 0.8, y)); c += vec3(0.13, 0.13, 0.52) * pow(n, 3.0) * (1.15 - y);
-            c += vec3(0.9, 0.85, 1.4) * (star(q * 60.0, 0.84) * 2.0 + star(q * 120.0, 0.82) * 0.9);
-            gl_FragColor = vec4(c + fc * fa * 0.25, op); }`,
+          void main(){ tatter(); vec2 q = vD.xy / -vD.z; float n = nz(q * 14.0 + time * 0.03) * 0.6 + nz(q * 34.0) * 0.4; float y = clamp(vP.y / 3.0, 0.0, 1.0);
+            vec3 c = mix(vec3(0.045, 0.035, 0.21), vec3(0.006, 0.004, 0.02), smoothstep(0.0, 0.8, y)); c = mix(c, c * 0.3, tot); c += vec3(0.13, 0.13, 0.52) * pow(n, 3.0) * (1.15 - y) * (1.0 - 0.7 * tot);
+            c += vec3(0.9, 0.85, 1.4) * (star(q * 60.0, 0.84) * 2.0 + star(q * 120.0, 0.82) * 0.9) * (1.0 - 0.94 * tot);   // 皆既では、マントの中の星も消える
+            vec3 ld = vP - vec3(0.0, 2.05, 0.62); c += vec3(0.62, 0.36, 0.2) * exp(-dot(ld, ld) * 5.0) * min(glow, 1.4);
+            gl_FragColor = vec4(unravel(c + fc * fa * 0.25), op); }`,
       });
       const nightM = nightOf(false);
       { const g = opened(sheet(80, 20, (u, v) => lined(u, v, 0)), sheet(80, 20, (u, v) => lined(u, v, 1))), m = L(g, nightOf(true)); m.castShadow = false; m.material.side = THREE.DoubleSide; }   // 裏地も夜空
       L(sheet(40, 16, (u, v) => { const a = u * Math.PI * 2, y = 3.05 * (1 - v) + 0.12 * v, r = mr(y) * 0.84; return [Math.sin(a) * r, y, Math.cos(a) * r * 0.72]; }), nightM);
       const lamp = add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#ffe2b0', 2), blending: THREE.AdditiveBlending, depthWrite: false })), 0, 2.05, 0.72, body);
-      // 低い立て襟
-      const collar = (u, v) => { const a = 0.62 + u * (Math.PI * 2 - 1.24), pk = Math.exp(-(((Math.abs(a - Math.PI) - 1.75) / 0.42) ** 2)), t = 0.34 + pk * 0.2, r = 0.36 + v * (0.34 + pk * 0.12); return [Math.sin(a) * r, 2.95 + v * t, Math.cos(a) * r * 0.8 - v * 0.12]; };
-      L(sheet(64, 8, collar), clothM);
-      // 頭：あごの細い猫。耳は長く、まっすぐ立つ
-      const head = new THREE.Group(); head.name = 'kingHead'; head.position.set(0, 3.74, 0.24); head.scale.setScalar(1.1); body.add(head);
-      const hg = new THREE.SphereGeometry(1, 36, 26), hp = hg.attributes.position;
-      const HX = 0.72, HY = 0.54, HZ = 0.58, faceX = y => y < 0 ? 1 - 0.26 * Math.pow(-y, 1.6) : 1 - 0.1 * y * y;
-      for (let i = 0; i < hp.count; i++) { const x = hp.getX(i), y = hp.getY(i), z = hp.getZ(i); hp.setXYZ(i, x * HX * faceX(y), y * HY, z * HZ * (1 - 0.12 * Math.max(0, y)) + (z > 0 ? 0.07 * Math.exp(-((y + 0.35) ** 2) * 9 - x * x * 9) : 0)); }
-      hg.computeVertexNormals(); bare(hg);
-      const hs = [hg];
-      for (const s of [-1, 1]) {
-        const eg = horn([[0, 0, 0], [s * 0.05, 0.3, 0], [s * 0.1, 0.6, -0.02], [s * 0.17, 0.88, -0.05]], [0.3, 0.22, 0.115, 0.003], 12, 10); eg.scale(1, 1, 0.5); eg.rotateZ(-s * 0.2); eg.translate(s * 0.4, 0.28, -0.02); eg.computeVertexNormals(); hs.push(eg);
-      }
-      L(BU.mergeGeometries(hs), furM, 0, 0, 0, head);
-      const wh = []; for (const s of [-1, 1]) for (const [y, dy, l] of [[-0.16, 0.1, 0.62], [-0.23, -0.06, 0.58]]) wh.push(horn([[s * 0.3, y, 0.46], [s * (0.34 + l * 0.55), y + dy * 0.7, 0.36], [s * (0.34 + l), y + dy - 0.06, 0.1]], [0.009, 0.007, 0.001], 10, 4));
+      add(new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#fff4dc', 2.6), blending: THREE.AdditiveBlending, depthWrite: false })), 0, 0, 0.01, lamp).scale.setScalar(0.34);   // 灯りの芯
+      // 立て襟：うなじから頬の下まで、頭をつつむように立つ。先はまるい。内がわも夜空
+      const collar = (u, v, k = 1) => { const a = 1.15 + u * (Math.PI * 2 - 2.3), x = Math.abs(u * 2 - 1), t = (0.42 + 0.26 * Math.exp(-(((x - 0.62) / 0.26) ** 2))) * Math.pow(Math.max(0, 1 - Math.pow(x, 5)), 0.6), r = (0.4 + 0.46 * Math.pow(v, 1.25) * (0.75 + 0.25 * Math.sin(x * Math.PI))) * k; return [Math.sin(a) * r, 2.98 + v * t, Math.cos(a) * r * 0.84 - v * 0.14]; };
+      L(sheet(72, 10, (u, v) => collar(u, v)), shade({ pw: 2.4, rim: '#8468f4', k: 1.25, side: THREE.DoubleSide }));
+      { const m = L(sheet(72, 10, (u, v) => collar(u, v, 0.96)), nightOf(false)); m.material.side = THREE.DoubleSide; m.castShadow = false; }
+      { const p = []; for (let i = 0; i <= 44; i++) p.push(collar(i / 44, 1)); L(horn(p, [0.001, 0.006, 0.01, 0.01, 0.01, 0.006, 0.001], 90, 5), trimM); }
+      // のど元の留め具：小さな蝕の輪
+      { const p = []; for (let i = 0; i <= 20; i++) { const a = -0.7 + 2.2 + i / 20 * 5.6; p.push([Math.cos(a) * 0.1, 3.0 + Math.sin(a) * 0.1, 0.44]); } L(horn(p, [0.002, 0.012, 0.022, 0.012, 0.002], 44, 7), trimM); }
+      // なめらかな一つながりの形（丸い棒と玉を、とけあわせて面にする）。p：{ a, b, r0, r1, z }＝棒（z：うすさ）、{ c, r }＝だ円の玉。k：とけあう幅。cut：くりぬく
+      const field = ps => {
+        const Q = ps.map(q => q.c ? { ...q, m: Math.min(...q.r) } : { ...q, dx: q.b[0] - q.a[0], dy: q.b[1] - q.a[1], dz: (q.b[2] - q.a[2]) * (q.z || 1), f: q.z || 1 }); Q.forEach(q => { if (!q.c) q.l = q.dx * q.dx + q.dy * q.dy + q.dz * q.dz || 1e-6; });
+        return (x, y, z) => { let d = 9;
+          for (const q of Q) { let e;
+            if (q.c) { const X = (x - q.c[0]) / q.r[0], Y = (y - q.c[1]) / q.r[1], Z = (z - q.c[2]) / q.r[2]; e = (Math.sqrt(X * X + Y * Y + Z * Z) - 1) * q.m; }
+            else { const X = x - q.a[0], Y = y - q.a[1], Z = (z - q.a[2]) * q.f; let t = (X * q.dx + Y * q.dy + Z * q.dz) / q.l; t = t < 0 ? 0 : t > 1 ? 1 : t; const A = X - q.dx * t, B = Y - q.dy * t, C = Z - q.dz * t; e = Math.sqrt(A * A + B * B + C * C) - (q.r0 + (q.r1 - q.r0) * t); }
+            const k = q.k; if (q.cut) { const h = Math.max(0, k - Math.abs(d + e)) / k; d = Math.max(d, -e) + h * h * k * 0.25; } else { const h = Math.max(0, k - Math.abs(d - e)) / k; d = Math.min(d, e) - h * h * k * 0.25; } }
+          return d; };
+      };
+      const skin = (f, lo, hi, c) => {   // 場の 0 の面を、格子から面にする（surface nets）
+        const [nx, ny, nz] = lo.map((l, i) => Math.ceil((hi[i] - l) / c) + 1), sy = nx, sz = nx * ny, F = new Float32Array(nx * ny * nz), id = new Int32Array(nx * ny * nz).fill(-1), pos = [], nor = [], idx = [];
+        for (let bz = 0; bz < nz; bz += 4) for (let by = 0; by < ny; by += 4) for (let bx = 0; bx < nx; bx += 4) {   // 4 マスずつ見て、面から遠いかたまりは細かく測らない
+          const m = f(lo[0] + (bx + 1.5) * c, lo[1] + (by + 1.5) * c, lo[2] + (bz + 1.5) * c), far = Math.abs(m) > c * 5;
+          for (let z = bz; z < Math.min(nz, bz + 4); z++) for (let y = by; y < Math.min(ny, by + 4); y++) for (let x = bx; x < Math.min(nx, bx + 4); x++) F[x + y * sy + z * sz] = far ? m : f(lo[0] + x * c, lo[1] + y * c, lo[2] + z * c);
+        }
+        const E = []; for (let a = 0; a < 8; a++) for (const b of [1, 2, 4]) if (!(a & b)) E.push([a, a | b]);
+        const off = a => (a & 1) + (a & 2 ? sy : 0) + (a & 4 ? sz : 0);
+        for (let z = 0; z < nz - 1; z++) for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
+          const i = x + y * sy + z * sz; let n = 0, X = 0, Y = 0, Z = 0;
+          for (const [a, b] of E) { const u = F[i + off(a)], v = F[i + off(b)]; if (u < 0 === v < 0) continue; const t = u / (u - v), L = m => lerp(a & m ? 1 : 0, b & m ? 1 : 0, t); X += L(1); Y += L(2); Z += L(4); n++; }
+          if (!n) continue;
+          const p = [lo[0] + (x + X / n) * c, lo[1] + (y + Y / n) * c, lo[2] + (z + Z / n) * c], h = c * 0.4;
+          let g; for (let s = 0; s < 2; s++) { g = V3(f(p[0] + h, p[1], p[2]) - f(p[0] - h, p[1], p[2]), f(p[0], p[1] + h, p[2]) - f(p[0], p[1] - h, p[2]), f(p[0], p[1], p[2] + h) - f(p[0], p[1], p[2] - h)).normalize(); const d = clamp(f(...p), -c * 0.5, c * 0.5); p[0] -= g.x * d; p[1] -= g.y * d; p[2] -= g.z * d; }
+          id[i] = pos.length / 3; pos.push(...p); nor.push(g.x, g.y, g.z);
+        }
+        for (let z = 1; z < nz - 1; z++) for (let y = 1; y < ny - 1; y++) for (let x = 1; x < nx - 1; x++) {
+          const i = x + y * sy + z * sz;
+          for (const [d, u, v] of [[1, sy, sz], [sy, sz, 1], [sz, 1, sy]]) { if (F[i] < 0 === F[i + d] < 0) continue; const a = id[i - u - v], b = id[i - v], e = id[i], g = id[i - u]; if (F[i] < 0) idx.push(a, b, e, a, e, g); else idx.push(a, e, b, a, g, e); }
+        }
+        const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(idx); return g;
+      };
+      // 頭：ほおからあごへ細くなる猫。鼻先が少し出て、耳は長く、内がわがくぼむ
+      const head = new THREE.Group(); head.name = 'kingHead'; head.position.set(0, 3.8, 0.24); head.scale.setScalar(1.1); body.add(head);
+      const two = f => [-1, 1].flatMap(f);
+      const headF = field([
+        { c: [0, 0.06, -0.02], r: [0.64, 0.47, 0.54], k: 0.1 },
+        ...two(s => [{ c: [s * 0.33, -0.1, 0.1], r: [0.36, 0.27, 0.36], k: 0.22 }]),                                  // ほお
+        { c: [0, -0.2, 0.36], r: [0.23, 0.16, 0.22], k: 0.2 }, { c: [0, -0.34, 0.22], r: [0.2, 0.12, 0.2], k: 0.16 },   // 鼻先・あご
+        ...two(s => [{ a: [s * 0.1, 0.1, 0.45], b: [s * 0.46, 0.27, 0.3], r0: 0.03, r1: 0.02, k: 0.2 }]),             // まゆの骨
+        ...two(s => [{ a: [s * 0.36, 0.26, -0.04], b: [s * 0.5, 0.78, -0.07], r0: 0.27, r1: 0.125, z: 1.7, k: 0.16 }, { a: [s * 0.5, 0.78, -0.07], b: [s * 0.57, 1.2, -0.1], r0: 0.125, r1: 0.016, z: 1.7, k: 0.05 }]),
+        ...two(s => [{ a: [s * 0.42, 0.6, 0.15], b: [s * 0.525, 0.98, 0.0], r0: 0.115, r1: 0.025, z: 1.3, k: 0.07, cut: true }]),   // 耳の内がわ
+      ]);
+      const headZ = (x, y) => { let z = 0.9; for (let i = 0; i < 40; i++) { const d = headF(x, y, z); if (d < 0.002) break; z -= d * 0.8; } return z; };
+      L(skin(headF, [-0.9, -0.62, -0.72], [0.9, 1.3, 0.76], 0.048), furM, 0, 0, 0, head);
+      const wh = two(s => [[-0.2, 0.05, 0.6], [-0.27, -0.07, 0.54]].map(([y, dy, l]) => horn([[s * 0.36, y, headZ(s * 0.36, y) - 0.01], [s * 0.52, y + dy * 0.45 + 0.01, headZ(s * 0.52, y + dy * 0.45) + 0.05], [s * (0.36 + l * 0.6), y + dy * 0.85, 0.44], [s * (0.36 + l), y + dy - 0.04, 0.32]], [0.007, 0.006, 0.004, 0.001], 14, 4)));
       L(BU.mergeGeometries(wh), trimM, 0, 0, 0, head);
-      // 目：細く切れた、冷たい光
-      const eyeM = glowMat('#efe6ff', 1.75), eyesK = [-1, 1].map(s => {
-        const X = 0.3, Y = 0.02, g = new THREE.Group(); head.add(g); g.position.set(s * X, Y, 0);
-        // 上のふちはまっすぐ、下はふくらむ、つり上がった形。頭の丸みの上に一点ずつ置く
-        const e = sheet(24, 5, (u, v) => {
-          const x = u * 2 - 1, w = Math.pow(Math.max(0, 1 - x * x), 0.7), lx = x * 0.21, ly = 0.03 * w - v * 0.115 * w, c = Math.cos(s * 0.36), n = Math.sin(s * 0.36), px = lx * c - ly * n, py = lx * n + ly * c, hx = (s * X + px) / HX, hy = (Y + py) / HY;
-          return [px, py, HZ * Math.sqrt(Math.max(0, 1 - hx * hx - hy * hy)) + 0.035];
-        }); eyeM.side = THREE.DoubleSide;
+      // 目：細く切れた、冷たい光。まん中が白く、目じりへ紫にさめる。たての細いひとみ
+      const eyeM = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...U0, op: { value: 1 } }, vertexShader: 'attribute vec2 eu; varying vec2 vE; void main(){ vE = eu; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+        fragmentShader: `uniform float fa; uniform vec3 fc; varying vec2 vE; void main(){ float x = vE.x, v = vE.y; vec3 c = mix(vec3(1.72, 1.6, 2.0), vec3(0.62, 0.36, 1.7), clamp(pow(abs(x + 0.12), 2.2) * 0.9 + v * v * 0.55, 0.0, 1.0));
+          c *= 1.0 - 0.82 * smoothstep(0.075, 0.03, abs(x + 0.04) / (0.35 + 0.65 * sin(clamp(v, 0.0, 1.0) * 3.1416))); gl_FragColor = vec4(c + fc * fa * 0.2, 1.0); }` });
+      const eyesK = [-1, 1].map(s => {
+        const X = 0.29, Y = 0.03, g = new THREE.Group(); head.add(g); g.position.set(s * X, Y, 0);
+        // 上のふちはまっすぐ、下はふくらむ、つり上がった形。頭の面の上に一点ずつ置く（x：-1 が目がしら）
+        const eu = [], e = sheet(28, 6, (u, v) => {
+          const x = u * 2 - 1, w = Math.pow(Math.max(0, 1 - x * x), 0.7), lx = x * 0.215, ly = 0.03 * w - v * 0.12 * w, c = Math.cos(s * 0.36), n = Math.sin(s * 0.36), px = lx * c - ly * n, py = lx * n + ly * c;
+          eu.push(x * s, v); return [px, py, headZ(s * X + px, Y + py) + 0.018];
+        }); e.setAttribute('eu', new THREE.Float32BufferAttribute(eu, 2));
         add(new THREE.Mesh(e, eyeM), 0, 0, 0, g); return g;
       });
       const gazeM = new THREE.SpriteMaterial({ map: glowTex(), color: hdr('#8a5aff', 0.55), blending: THREE.AdditiveBlending, depthWrite: false });
@@ -1978,24 +2058,34 @@ function buildEnemy(key, look = {}) {
       const moonM = new THREE.ShaderMaterial({
         transparent: true, depthWrite: false, uniforms: { ...U0, op: { value: 1 }, pow_: { value: 1 } },
         vertexShader: 'varying vec2 vU; void main(){ vU = (uv - 0.5) * 2.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
-        fragmentShader: `uniform float time, op, pow_, fa; uniform vec3 fc; varying vec2 vU; void main(){ float r = length(vU), a = atan(vU.y, vU.x), R = 0.62;
-          float side = 0.45 + 0.55 * pow(0.5 + 0.5 * cos(a + 0.7), 1.5); float line = smoothstep(0.022 * (0.35 + side), 0.0, abs(r - R)) * side;
-          float ray = 0.75 + 0.25 * sin(a * 9.0 + time * 0.25) * sin(a * 23.0 - time * 0.4); float cor = r > R ? exp(-(r - R) * 11.0) * ray * side : 0.0; cor *= smoothstep(1.0, 0.85, r);
+        fragmentShader: `uniform float time, op, pow_, fa, tot; uniform vec3 fc; varying vec2 vU; void main(){ float r = length(vU), a = atan(vU.y, vU.x), R = 0.62;
+          float side = 0.45 + 0.55 * pow(0.5 + 0.5 * cos(a + 0.7), 1.5), far = acos(clamp(cos(a + 0.7), -1.0, 1.0)) / 3.14159;
+          side = max(side * (1.0 - 0.25 * tot), 0.72 * smoothstep(far - 0.12, far + 0.04, tot * 1.15) * step(0.001, tot)); float line = smoothstep(0.022 * (0.35 + side), 0.0, abs(r - R)) * side;
+          float ray = 0.75 + 0.25 * sin(a * 9.0 + time * 0.25) * sin(a * 23.0 - time * 0.4); ray = mix(ray, 0.55 + 0.45 * sin(a * 7.0 + 1.0) * sin(a * 17.0 + time * 0.2) + 0.25 * sin(a * 3.0), tot); float cor = r > R ? exp(-(r - R) * mix(11.0, 9.0, tot)) * ray * side * (1.0 - 0.45 * tot) : 0.0; cor *= smoothstep(1.0, 0.85, r);
           float in_ = r < R ? 1.0 : 0.0; vec3 c = vec3(1.0, 0.95, 1.25) * line * 2.6 + vec3(0.52, 0.32, 1.25) * cor * 1.1;
-          vec3 fill = mix(vec3(0.05, 0.02, 0.14), vec3(0.30, 0.17, 0.72), pow(r / R, 2.5)); float al = clamp(in_ * 0.86 + line + cor * 0.8, 0.0, 1.0);
+          vec3 fill = mix(vec3(0.05, 0.02, 0.14), vec3(0.30, 0.17, 0.72), pow(r / R, 2.5)); fill *= 1.0 - 0.45 * tot; float al = clamp(in_ * (0.86 + 0.12 * tot) + line + cor * 0.8, 0.0, 1.0);
           gl_FragColor = vec4((c + fill * in_) * pow_ + fc * fa * 0.3 * al, al * op); }`,
       });
       const moon = L(new THREE.PlaneGeometry(4.5, 4.5), moonM, 0, 3.72, -0.95); moon.castShadow = false;
       // 宙にうく両手：細長い指。手首には、ちぎれた鎖の輪
       const chainM = shade({ base: '#1c1a2a', rim: '#d8d0f4', k: 0.9, pw: 1.7 });
       const link = new THREE.TorusGeometry(0.075, 0.02, 6, 12).scale(1, 1.45, 1);
+      const palmM = shade({ tat: 'WRIST' }), palmRim = palmM.uniforms.rim.value.clone(), palmLit = hdr('#d8ccff', 2.6);   // 黒い月をかかげる手：月に光がたまると、ふちが照らされる
+      //   骨ばった細長い指。関節と、手の甲のすじ。手首の先は、影のちりになって消える（とがらせない）
+      const J = [[-0.17, 0.74, 0.3], [-0.06, 0.88, 0.1], [0.06, 0.83, -0.1], [0.165, 0.66, -0.32]].map(([x, l, sp]) => [[x, 0.17, -0.01], [x - sp * 0.3, 0.17 + l * 0.42, -0.05], [x - sp * 0.56, 0.17 + l * 0.74, 0.06], [x - sp * 0.68, 0.17 + l, 0.25]]);
+      const rod = (a, b, r0, r1, k) => ({ a, b, r0, r1, k });
+      const handG = skin(field([
+        { c: [0, 0, 0], r: [0.21, 0.25, 0.1], k: 0.08 }, ...J.map(j => rod([j[0][0] * 0.35, -0.24, -0.02], j[0], 0.07, 0.066, 0.05)),
+        ...J.flatMap(j => { const c = new THREE.CatmullRomCurve3(j.map(q => V3(...q))), R = i => lerp(0.068, 0.036, Math.pow(i / 6, 0.9)), at = i => c.getPoint(i / 6).toArray(); return [0, 1, 2, 3, 4, 5].map(i => rod(at(i), at(i + 1), R(i), R(i + 1), i ? 0.006 : 0.05)); }),
+        rod([-0.08, -0.14, 0.02], [-0.3, 0.02, 0.09], 0.085, 0.06, 0.09), rod([-0.3, 0.02, 0.09], [-0.44, 0.28, 0.2], 0.062, 0.03, 0.05),
+        rod([0, -0.18, -0.01], [0, -0.44, -0.04], 0.125, 0.1, 0.1), rod([0, -0.44, -0.04], [-0.04, -0.78, -0.13], 0.105, 0.135, 0.06), rod([-0.04, -0.78, -0.13], [-0.12, -1.16, -0.28], 0.135, 0.17, 0.08),
+      ]), [-0.64, -1.38, -0.52], [0.5, 1.14, 0.38], 0.036);
+      const handM = shade({ tat: 'WRIST' });
       const hands = [-1, 1].map(s => {
         const g = new THREE.Group(); body.add(g);
-        const list = [bare(new THREE.SphereGeometry(1, 18, 14).scale(0.25, 0.3, 0.13)), horn([[0, -0.15, 0], [0, -0.42, -0.04], [-s * 0.05, -0.66, -0.12], [-s * 0.16, -0.92, -0.26]], [0.19, 0.15, 0.11, 0.003], 14, 9)];
-        [[-0.17, 0.72, 0.3], [-0.06, 0.84, 0.1], [0.06, 0.8, -0.1], [0.17, 0.66, -0.32]].forEach(([x, l, sp]) => { const q = x * 1.1; list.push(horn([[q, 0.12, 0], [q - sp * 0.28, 0.12 + l * 0.38, -0.03], [q - sp * 0.62, 0.12 + l * 0.72, 0.09], [q - sp * 0.72, 0.12 + l, 0.32]], [0.1, 0.088, 0.066, 0.002], 14, 8)); });
-        list.push(horn([[-s * 0.17, -0.06, 0.02], [-s * 0.4, 0.06, 0.08], [-s * 0.52, 0.3, 0.24]], [0.09, 0.066, 0.002], 10, 7));
-        L(BU.mergeGeometries(list), furM, 0, 0, 0, g);
-        const cuff = add(live(new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 8, 24), chainM)), 0, -0.42, -0.04, g); cuff.rotation.x = Math.PI / 2 - 0.1;
+        const hg = handG.clone(); if (s < 0) { hg.scale(-1, 1, 1); const I = hg.index.array; for (let i = 0; i < I.length; i += 3) { const q = I[i]; I[i] = I[i + 1]; I[i + 1] = q; } }
+        L(hg, s > 0 ? palmM : handM, 0, 0, 0, g);
+        const cuff = add(live(new THREE.Mesh(new THREE.TorusGeometry(0.165, 0.032, 8, 24), chainM)), 0, -0.42, -0.04, g); cuff.rotation.x = Math.PI / 2 - 0.1;
         const ch = new THREE.Group(); ch.position.set(s * 0.2, -0.44, 0); g.add(ch);
         const ls = []; for (let i = 0; i < 4; i++) ls.push(link.clone().rotateY(i % 2 ? Math.PI / 2 : 0).translate(0, -0.09 - i * 0.155, 0)); add(live(new THREE.Mesh(BU.mergeGeometries(ls), chainM)), 0, 0, 0, ch);
         return { g, ch, s };
@@ -2003,38 +2093,76 @@ function buildEnemy(key, look = {}) {
       // かかげた手の上の、小さな黒い月
       const orb = new THREE.Group(); body.add(orb);
       add(new THREE.Mesh(new THREE.SphereGeometry(0.23, 24, 18), new THREE.MeshBasicMaterial({ color: '#030108' })), 0, 0, 0, orb);
-      const orbR = L(new THREE.PlaneGeometry(0.82, 0.82), moonM, 0, 0, -0.02, orb); orbR.castShadow = false;
+      const orbM = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { ...U0, op: { value: 1 }, pow_: { value: 1 } }, fragmentShader: moonM.fragmentShader,
+        vertexShader: 'varying vec2 vU; void main(){ vU = (uv - 0.5) * 2.0; vec4 c = modelViewMatrix * vec4(0.0, 0.0, 0.0, 1.0); c.xy += position.xy * length(modelMatrix[0].xyz); gl_Position = projectionMatrix * c; }' });   // いつもこちらを向く
+      const orbR = L(new THREE.PlaneGeometry(0.82, 0.82), orbM, 0, 0, -0.02, orb); orbR.castShadow = false;
       // ちぎれた鎖が、とぎれた輪になってまわりをめぐる
       const N = 64, orbit = new THREE.Group(); orbit.position.y = 1.35; orbit.rotation.set(0.12, 0, -0.16); inner.add(orbit);
       const ring = live(new THREE.InstancedMesh(link, chainM, N)), O = new THREE.Object3D(); ring.frustumCulled = false; orbit.add(ring);
       for (let i = 0; i < N; i++) { const seg = i >> 4, a = (seg * 0.25 + (i % 16) / 16 * 0.19) * Math.PI * 2; O.position.set(Math.cos(a) * 2.75, Math.sin(i * 0.4) * 0.05, Math.sin(a) * 2.2); O.rotation.set(0, 0, 0); O.up.set(0, 1, 0); O.lookAt(O.position.x - Math.sin(a), O.position.y, O.position.z + Math.cos(a)); O.rotateX(Math.PI / 2); if (i % 2) O.rotateY(Math.PI / 2); O.updateMatrix(); ring.setMatrixAt(i, O.matrix); }
       // root.userData.fold（1〜0）：うつむいて手をしまった姿から、顔を上げて両手をひらく。lids（0〜1）：目をとじる。halo（0〜1）：背負った月（形態変化の演出）。jaw（0〜1）：技を撃つとき、目と月が強く光って、両手をかかげる
-      Object.assign(root.userData, { fold: 0, lids: 0, halo: 1, jaw: 0, open: 0 });
-      let jw = 0, ow = 0;
+      //   手の上の黒い月（技「孤独の月蝕」）：raise（−1〜1）：月の手を高くかかげる（1）・振りおろす（−1）。charge（0〜1）：奪った光をためて、月のふちが強く光る。
+      //   orb（1・0）：月が手にある・空へ放った。orbPos()：月のいまの場所
+      Object.assign(root.userData, { fold: 0, lids: 0, halo: 1, jaw: 0, open: 0, raise: 0, charge: 0, orb: 1, orbPos: () => orb.getWorldPosition(V3()) });
+      //   gest：両手のしぐさの名前（GEST）。aim：指さす先の左右。hit（1〜0）：ひるみ。bow（0〜1）：うつむく。total（0〜1）：皆既（第三形態）。dark（0〜1）：背中の月の光が消える。
+      //   hide（0〜1）：胸の灯りをかくす。lampLv：灯りが強まる。dis（0〜1）：光にほどける。palm()：しぐさをする手のひらの場所
+      const pv = V3();
+      Object.assign(root.userData, { king: true, gest: null, aim: 0, hit: 0, bow: 0, total: 0, dark: 0, hide: 0, lampLv: 0, dis: 0, palm: () => hands[0].g.localToWorld(V3(0, 0.55, 0.2)) });
+      // 手ごとの [x, y, z, 回転 x, y, z, aim で回す強さ]。[0] は画面の左の手、[1] は月をもつ手（null は、いつもの位置のまま）
+      const GEST = {
+        point: [[-1.5, 2.9, 2.2, -0.75, 0.1, Math.PI, 0.27]],                                          // ねらいを指さす
+        lift: [[-1.3, 3.7, 1.9, 0.7, 0.2, 0.2]],                                            // つまみあげる
+        over: [[-1.9, 3.65, 2.0, 1.1, 0, 0.3]],                                             // 上から、手をかざす
+        raise: [[-2.0, 3.9, 0.9, -0.2, 0.2, 0.35], [2.0, 3.9, 0.9, -0.2, -0.2, -0.35]],     // 両手をふりあげる
+        press: [[-2.0, 1.7, 2.1, 1.4, 0, 0.25], [2.0, 1.7, 2.1, 1.4, 0, -0.25]],            // 両手で押しだす
+        whisper: [[-1.02, 2.62, 1.3, 0.1, 1.0, -0.42]],                                     // 口もとに手をそえる
+        receive: [[-1.1, 2.7, 2.2, 1.05, 2.7, 0.1]],                                        // 手のひらを上に、受けとる
+        grip: [[-1.0, 3.0, 1.7, 0.45, 0.3, 0.3]],                                           // にぎりつぶす
+        call: [[-1.7, 2.9, 1.6, 0.9, 2.7, 0.3], [1.9, 2.7, 1.3, 0.4, -0.5, -0.4]],          // すくいあげて、呼びだす
+        hide: [[-0.34, 1.75, 1.35, 0.15, 0.3, -0.75], [0.36, 1.7, 1.5, 0.15, -0.3, 0.75]],  // 胸の灯りを、両手でかくす
+        droop: [[-1.5, 1.15, 0.95, 0.5, 0.1, 2.85], [1.65, 1.1, 0.95, 0.75, -0.2, -2.5]],   // だらりと下がる
+      };
+      let jw = 0, ow = 0, rw = 0, cw = 0, ok = 1, sq = 0, bo = 0, lv = 0;
       update = (dt, t, model) => {
         const U = root.userData, w = 1 - U.fold, b = Math.sin(t * 0.9), sp = sm(w, 0, 0.85);
         jw += (U.jaw - jw) * (1 - Math.exp(-9 * dt));
-        ow += (U.open - ow) * (1 - Math.exp(-5 * dt)); if (ow < 0.001) ow = 0; U0.spread.value = ow;
+        ow += (U.open - ow) * (1 - Math.exp(-5 * dt)); if (ow < 0.001) ow = 0;
+        const bk = model.brokenAmt; U.hit = U.hit > 0.01 ? U.hit * Math.exp(-6.5 * dt) : 0; bo += (U.bow - bo) * (1 - Math.exp(-6 * dt)); lv += (U.lampLv - lv) * (1 - Math.exp(-5 * dt));
+        U0.spread.value = Math.max(ow, bk * 0.2); U0.tot.value = U.total; U0.dis.value = U.dis;
+        rw += (U.raise - rw) * (1 - Math.exp(-(U.raise < rw ? 14 : 6) * dt)); cw += (U.charge - cw) * (1 - Math.exp(-3 * dt)); ok = Math.min(U.orb, ok + dt * 1.4);
         U0.time.value = t; U0.fc.value.copy(model.flashCol); U0.fa.value = Math.min(1.2, model.flashAmt);
-        body.position.y = b * 0.05 * w;
-        head.rotation.set((1 - sp) * 0.7 - jw * 0.12 + 0.04 + b * 0.02, Math.sin(t * 0.4) * 0.08 * w, Math.sin(t * 0.55) * 0.04 * w);
-        hands.forEach(({ g, ch, s }) => {
+        // 弱点を破られると、前へうなだれて沈む（土台のゆれは打ち消す）。ひるむと、のけぞる
+        body.position.y = b * 0.05 * w - bk * 0.3; body.position.z = -U.hit * 0.14; body.rotation.set(bk * 0.34 - U.hit * 0.09, 0, -bk * 0.085 * Math.sin(t * 7) + bk * 0.03 * Math.sin(t * 1.6));
+        head.rotation.set((1 - sp) * 0.7 - jw * 0.12 + 0.04 + b * 0.02 + bk * 0.42 + bo * 0.5 - U.hit * 0.3, Math.sin(t * 0.4) * 0.08 * w, Math.sin(t * 0.55) * 0.04 * w);
+        const gName = U.gest || (bk > 0.05 ? 'droop' : null), gv = gName && GEST[gName]; sq += ((U.gest === 'grip' ? 1 : 0) - sq) * (1 - Math.exp(-16 * dt));
+        hands.forEach((H, hi_) => {
+          const { g, ch, s } = H;
           // 左（画面の右）は黒い月をかかげ、右（画面の左）は下へひらいて、こちらへのばす。技のときは、下の手も上がる
           const k = Math.sin(t * 0.9 + s * 0.8), up = s > 0;
           g.position.set(s * (0.7 + (up ? 1.2 : 1.05) * sp + jw * 0.1), 0.7 + ((up ? 1.5 : 1.25) + k * 0.07) * sp + jw * 0.25, 0.75 + sp * (up ? 0.1 : 0.4) + jw * 0.35); g.scale.setScalar(Math.max(0.01, sp) * 1.15);
-          if (up) g.rotation.set(0.5, -0.5, -0.32 + k * 0.05); else g.rotation.set(-0.35 - jw * 0.4, 0.2, 2.55 - jw * 0.7 + k * 0.06);
+          if (up) {
+            const hi = Math.max(0, rw), lo = Math.max(0, -rw);
+            g.position.x -= hi * 0.15 + lo * 0.35; g.position.y += hi * 1.0 - lo * 0.75; g.position.z += hi * 0.1 + lo * 0.8;
+            g.rotation.set(0.5 - hi * 0.35 + lo * 0.9, -0.5 + hi * 0.25, -0.32 + hi * 0.2 + lo * 0.25 + k * 0.05);
+          } else g.rotation.set(-0.35 - jw * 0.4, 0.2, 2.55 - jw * 0.7 + k * 0.06);
           if (ow) {   // マントのふちを持って、左右へひらく
             g.position.lerp(V3(s * 2.0, 2.45, 0.95), ow);
             g.rotation.set(lerp(g.rotation.x, 0.35, ow), lerp(g.rotation.y, -s * 0.5, ow), lerp(g.rotation.z, -s * 0.7, ow));
           }
+          const to = gv && gv[hi_], q = H.q || (H.q = [0, 0, 0, 0, 0, 0]); H.w = H.w || 0;
+          if (to) { const f = H.w < 0.02 ? 1 : 1 - Math.exp(-11 * dt); for (let i = 0; i < 6; i++) q[i] += (to[i] + (i === 5 && to[6] ? U.aim * to[6] : 0) - q[i]) * f; }
+          H.w += ((to ? (U.gest ? 1 : bk) : 0) - H.w) * (1 - Math.exp(-(to ? 11 : 6) * dt)); if (H.w < 0.002) H.w = 0;
+          if (H.w) { g.position.lerp(pv.set(q[0], q[1] + k * 0.04, q[2]), H.w); g.rotation.set(lerp(g.rotation.x, q[3], H.w), lerp(g.rotation.y, q[4], H.w), lerp(g.rotation.z, q[5], H.w)); }
+          if (!up && sq > 0.01) { g.scale.x *= 1 - 0.34 * sq; g.scale.y *= 1 - 0.2 * sq; }
+          if (U.hit) g.position.z -= U.hit * 0.2;
           ch.rotation.set(Math.sin(t * 1.4 + s) * 0.15, 0, -g.rotation.z + Math.sin(t * 1.1 + s) * 0.12);
         });
-        { const g = hands[1].g; orb.position.set(g.position.x + 0.2, g.position.y + 1.02 + Math.sin(t * 1.6) * 0.03, g.position.z + 0.28); orb.scale.setScalar(Math.max(0.01, sm(w, 0.7, 1)) * (1 + jw * 0.35) * (1 - ow * 0.98)); }
+        { const g = hands[1].g; const hi = Math.max(0, rw); orb.position.set(g.position.x + 0.2 - hi * 0.1, g.position.y + 1.02 + hi * 0.62 + Math.sin(t * 1.6) * 0.03, g.position.z + 0.28 + hi * 0.12); orb.scale.setScalar(Math.max(0.01, sm(w, 0.7, 1) * (1 + jw * 0.35 + cw * 0.5) * (1 - ow * 0.98) * Ease.out(ok))); orb.visible = ok > 0 && U.dis < 0.08; orbM.uniforms.pow_.value = 1 + jw * 0.3 + cw * (0.6 + Math.sin(t * 2.4) * 0.15) - bk * 0.7; palmM.uniforms.rim.value.lerpColors(palmRim, palmLit, cw); palmM.uniforms.pw.value = 3.2 - cw * 1.2; }
         orbit.rotation.y = t * 0.16; orbit.scale.setScalar(Math.max(0.01, sp));
-        moon.visible = U.halo > 0; moon.scale.setScalar(Math.max(0.01, U.halo * (1 + jw * 0.05))); moonM.uniforms.pow_.value = 1 + jw * 0.6 + b * 0.05; moon.position.y = 3.72;
-        const bl = Math.sin(t * 0.5) > 0.993 ? 0.1 : 1, op = Math.max(0.02, (U.lids ? 1 : bl) * (1 - U.lids)) * (1 + jw * 0.45);
+        moon.visible = U.halo > 0; moon.scale.setScalar(Math.max(0.01, U.halo * (1 + jw * 0.05 + U.total * 0.12))); moonM.uniforms.pow_.value = (1 + jw * 0.6 + b * 0.05 - U.total * 0.1) * (1 - bk * (0.62 + 0.12 * Math.sin(t * 9) * Math.sin(t * 3.1))) * (1 - U.dark); moonM.opacity = (1 - U.dark * 0.9) * (1 - sm(U.dis, 0, 0.45)); moon.position.y = 3.72;
+        const bl = Math.sin(t * 0.5) > 0.993 ? 0.1 : 1, op = Math.max(0.02, (U.lids ? 1 : bl) * (1 - U.lids)) * (1 + jw * 0.45) * (1 - bk * 0.5);
         eyesK.forEach(e => { e.scale.y = op; e.visible = U.lids < 1; }); gaze.forEach(g => g.scale.set(0.75 + jw * 0.8, 0.3 * op / 1 + jw * 0.25, 1));
-        lamp.scale.setScalar((0.34 + Math.sin(t * 2.1) * 0.04) * Math.max(0.01, sp));
+        lamp.scale.setScalar(Math.max(0.01, (0.34 + Math.sin(t * 2.1) * 0.04 + bk * (0.3 + Math.sin(t * 5.3) * 0.05)) * Math.max(0.01, sp) * (1 - U.hide) + lv * 0.42)); U0.glow.value = lamp.scale.x; lamp.position.z = 0.72 + (bk + Math.min(1, lv)) * 0.12;
       };
       emitFn = (p, pos) => { for (let i = 0; i < 2; i++) { const a = Math.random() * Math.PI * 2; p.emit(V3(pos.x + Math.cos(a) * 2, pos.y + 0.1 + Math.random() * 0.4, pos.z + Math.sin(a) * 1.6), V3(Math.cos(a) * 0.25, 0.35 + Math.random() * 0.5, Math.sin(a) * 0.2), hdr(Math.random() < 0.25 ? '#a98aff' : '#1c1036', 1.4), { life: 1.8, size: 0.24, drag: 0.4 }); } };
       height = 5.0; radius = 1.9; scale = 0.96; break;

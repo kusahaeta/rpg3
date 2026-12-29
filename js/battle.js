@@ -1392,7 +1392,7 @@ class Battle {
       if (e.def.phases && e.phase < e.def.phases.length) { await this.phaseShift(e); continue; }
       e.alive = false; changed = true;
       e.el.classList.add('dying'); Sfx.kill();
-      if (this.v) this.v.deathFx(e);
+      if (this.v) await this.v.deathFx(e);   // 月蝕の王だけは、ほどけきるまで待つ（ほかの敵は、すぐ返る）
       if (src && src.side === 'ally' && src.alive) {
         this.gainEnergy(src, 10);
         src.def.talent.onKill && src.def.talent.onKill(this, src, e, kind);
@@ -1497,10 +1497,12 @@ class Battle {
     e.opener = ph.opener || null;
     // 姿ごと変わるボス（コドク）は、新しい姿が目をあけたところで、セリフと、もどった HP を見せる（formFx が呼ぶ）
     const form = !!(this.v && this.v.hasForm(e)), say = () => { this.announce(`PHASE ${e.phase + 1}`, ph.cry || Tx('{0}が力を解放した！', e.name), '#ff4d6d', true); this.updateUnit(e); };
-    if (this.opts.final && e.def.final && e.phase >= e.def.phases.length) setTimeout(() => this.finale(), 1600 / Game.speed);
+    const last = this.opts.final && e.def.final && e.phase >= e.def.phases.length;
+    if (last && !form) setTimeout(() => this.finale(), 1600 / Game.speed);
     if (!form) { say(); this.pulse(e, 'phase', 1200); this.shake(true); Sfx.brk(); }
     if (this.v) { await this.v.phaseFx(e, say); await wait(300); }
     else await wait(1200);
+    if (last && form) setTimeout(() => this.finale(), 500 / Game.speed);   // 変わりきってから、みんなの声がとどきはじめる
   }
 
   // ---------------- 敵ターン ----------------
@@ -1536,7 +1538,7 @@ class Battle {
       this.updateUnit(e); await wait(1100); return;
     }
     let mv;
-    if (e.charging) { mv = ENEMY_MOVES[e.charging]; e.charging = null; }
+    if (e.charging) { mv = ENEMY_MOVES[e.charging]; e.charging = null; this.updateUnit(e); }   // 撃ちはじめたら「強攻撃準備中」の札を消す
     else mv = this.pickMove(e);
     await this.execEnemyMove(e, mv);
   }
@@ -1586,6 +1588,7 @@ class Battle {
       return;
     }
     if (mv.type === 'summon') {
+      if (this.v && this.v.foeGest) { const x = this.v.ent(e); if (x && x.model.group.userData.king) { this.v.foeGest(x, 'call', 1.1); await wait(260); } }
       this.summonFoes(e.def.summon || 'scout', 2, e.level);
       await wait(800); return;
     }

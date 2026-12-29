@@ -822,6 +822,7 @@ class BattleView extends BaseView {
     e.model.flash(e.ally ? '#ff3040' : '#ffffff', e.ally ? 1.2 : 1.6 * Math.max(0.4, k));
     const g = e.model.group, home = e.home.clone();
     const dir = e.ally ? 1 : -1;
+    if (g.userData.king) g.userData.hit = Math.max(g.userData.hit, big ? 1 : 0.55);   // ひるみ（モデルのほうで、のけぞる）
     if (!this.lastAttack || this.lastAttack.src !== t) {
       GFX.tween(0.22, k => { g.position.z = home.z + dir * Math.sin(k * Math.PI) * (big ? 0.35 : 0.18); });
     }
@@ -1019,6 +1020,7 @@ class BattleView extends BaseView {
   }
   deathFx(t) {
     const e = this.ent(t); if (!e) return;
+    if (e.model.group.userData.king) return this.kingEnd(e);
     e.dying = true;
     const g = e.model.group, col = e.model.color;
     g.traverse(o => { if (o.userData.outline) o.visible = false; if (o.material && !o.userData.outline) { o.material = o.material.clone(); o.material.transparent = true; } });
@@ -1057,12 +1059,14 @@ class BattleView extends BaseView {
     await GFX.delay(0.9);
   }
   // 形態変化：番人に寄り、力を吸い込んでから解放する
-  hasForm(t) { const e = this.ent(t); return !!(e && e.next); }
+  //   姿ごと変わる（next）か、皆既になる（月蝕の王）ボスは、セリフと HP を演出の中で出す
+  hasForm(t) { const e = this.ent(t); return !!(e && (e.next || e.model.group.userData.king)); }
   async phaseFx(t, say) {
     const e = this.ent(t); if (!e) return;
     const col = e.model.color, h = e.home, U = GFX.grade.uniforms, core = this.hitPoint(t), S = P2_STYLES[t.key];
     if (!S) return this.turnFx(t);
     if (e.next) return this.formFx(e, S, say);
+    if (e.model.group.userData.king) return this.totalFx(e, S, say);
     this.sway = 0;
     for (const x of this.ents.values()) if (x.ally) x.model.group.visible = false;   // 寄りの画面に味方が入らないように
     // ① 画面が沈み、周囲の光が番人の核へ吸い込まれる
@@ -1222,6 +1226,95 @@ class BattleView extends BaseView {
     m.userData.half = half; m.renderOrder = OVER_PAINT - 0.45; return m;
   }
   // 次の姿のモデル（syncEnemies で先に作っておいたもの）に入れかえる
+  // 月蝕の王の第三形態（皆既）：胸の灯りがゆれる。両手でそれをかくすと、背中の月も星も消えて、まっ暗。
+  //   細い光が輪をぐるりと閉じて、皆既の月になり、目をあける。マントの中は、もう星のない闇
+  async totalFx(e, S, say) {
+    const h = e.home, D = e.model.group.userData, U = GFX.grade.uniforms, col = '#8a5aff', pale = '#e8dcff', t0 = [U.tint.value.r, U.tint.value.g, U.tint.value.b, U.desat.value];
+    const tint = (b, dur) => { const a = [U.tint.value.r, U.tint.value.g, U.tint.value.b, U.desat.value]; return GFX.tween(dur, k => { U.tint.value.setRGB(lerp(a[0], b[0], k), lerp(a[1], b[1], k), lerp(a[2], b[2], k)); U.desat.value = lerp(a[3], b[3], k); }, Ease.inOut); };
+    const al = [...this.ents.values()].filter(x => x.ally && x.u.alive), hud = on => ['cine', 'formfx'].forEach(c => this.b.root.classList.toggle(c, !on));
+    this.sway = 0; this.fit = null; hud(false); e.p2calm = true;
+    for (const x of al) x.model.group.visible = false;
+    try {
+      // ① 灯りが、とくん、とくんと強まる。王は自分の胸を見おろす
+      this.cut(V3(h.x + 1.7, 1.9, h.z + 8.8), V3(h.x, 2.6, h.z), { fov: 40 });
+      this.setCam(V3(h.x + 0.6, 2.1, h.z + 7.2), V3(h.x, 2.65, h.z), { speed: 0.9 });
+      tint([0.7, 0.66, 0.86, 0.1], 0.5); D.hit = 1; D.hide = 0;
+      for (const [f, l] of [[659, 1.6], [784, 2.2]]) { Sfx.tone(f, 0.5, 'sine', 0.035); D.lampLv = l; D.bow = 0.7; await GFX.delay(0.2); D.lampLv = 0.4; await GFX.delay(0.22); }
+      // ② 両手でかくす。月も星も消えて、音がやむ
+      D.gest = 'hide'; D.orb = 0; D.bow = 1; await GFX.delay(0.3);
+      Sfx.tone(196, 0.9, 'sine', 0.1, -140); Sfx.noise(0.7, 0.05, 220);
+      D.lampLv = 0;
+      GFX.tween(0.45, k => { D.hide = k; D.dark = k; }, Ease.inOut);
+      await tint([0.2, 0.18, 0.3, 0.35], 0.5);
+      D.lids = 1;
+      await GFX.delay(0.55);
+      // ③ 細い光が、右下から左右へまわって、輪を閉じる
+      this.cut(V3(h.x - 0.5, 1.1, h.z + 9.2), V3(h.x, 3.1, h.z), { fov: 42 });
+      this.setCam(V3(h.x - 0.1, 1.3, h.z + 8.2), V3(h.x, 3.2, h.z), { speed: 0.6 });
+      Sfx.tone(98, 1.4, 'sine', 0.14, 60); Sfx.tone(1175, 1.3, 'sine', 0.022, 390);
+      GFX.tween(0.2, k => { D.dark = 1 - k; }, Ease.out);
+      await GFX.tween(1.1, k => { D.total = k; }, Ease.inOut);
+      // ④ 目をあけ、マントを闇ごとひらく
+      Sfx.slam(); Sfx.tone(41, 1.5, 'sine', 0.24, -6); Sfx.tone(1568, 1.2, 'sine', 0.03);
+      D.gest = null; D.orb = 1; D.bow = 0; D.open = 1; e.p2calm = false; D.jaw = 1; GFX.shake(0.4);
+      GFX.tween(0.12, k => { D.lids = 1 - k; }, Ease.out);
+      const at = h.clone().add(V3(0, 3.72 * e.model.group.scale.y, -0.9));
+      for (let i = 0; i < 2; i++) GFX.delay(i * 0.2).then(() => this.fx.ring(at, i ? col : pale, { r: 10 + i * 3, life: 1.2, width: 0.03, k: 1.4, face: this.camera.position }));
+      hud(true); if (say) say();
+      tint(t0, 1.2);
+      await GFX.delay(1.5);
+      D.open = 0; D.jaw = 0;
+      await GFX.delay(0.25);
+    } finally {
+      e.p2calm = false;
+      Object.assign(D, { gest: null, orb: 1, bow: 0, open: 0, jaw: 0, dark: 0, lids: 0, total: 1, lampLv: 0, hide: 0.45 });
+      U.tint.value.setRGB(t0[0], t0[1], t0[2]); U.desat.value = t0[3]; hud(true);
+      for (const x of al) x.model.group.visible = true;
+    }
+    this.cut(V3(h.x, 2.3, h.z + 12.6), V3(h.x, 2.3, h.z));
+    this.wide();
+  }
+  // 月蝕の王の最期：月が手から落ちて消え、かくしていた灯りが胸からひろがる。目をとじて、すそから光にほどけていき、灯りだけがしばらくのこる
+  async kingEnd(e) {
+    e.dying = true;
+    const h = e.home, D = e.model.group.userData, m = e.model, U = GFX.grade.uniforms, warm = '#ffe2b0', al = [...this.ents.values()].filter(x => x.ally && x.u.alive);
+    const hud = on => ['cine', 'formfx'].forEach(c => this.b.root.classList.toggle(c, !on)), t0 = D.total;
+    m.flash('#ffffff', 0); this.unfocus(); this.sway = 0; this.fit = null; hud(false);
+    for (const x of al) x.model.group.visible = false;
+    try {
+      Object.assign(D, { gest: 'droop', raise: 0, charge: 0, open: 0, jaw: 0, hit: 1, bow: 0.8 });
+      this.cut(V3(h.x + 1.4, 1.7, h.z + 8.6), V3(h.x, 2.5, h.z), { fov: 42 });
+      this.setCam(V3(h.x + 0.3, 2.0, h.z + 7.6), V3(h.x, 2.6, h.z), { speed: 0.5 });
+      Sfx.tone(130, 1.4, 'sine', 0.14, -80);
+      const o = D.orbPos(); D.orb = 0; this.fx.shards(o, '#2a1a4a', 8, 3); this.p.burst(o, hdr('#e8dcff', 1.6), 16, { speed: 1.6, life: 0.8, size: 0.07 });
+      GFX.tween(1.0, k => { D.total = t0 * (1 - k); D.hide = D.hide * (1 - k); U.tint.value.setRGB(1 - 0.22 * k, 1 - 0.26 * k, 1 - 0.14 * k); }, Ease.inOut);
+      await GFX.delay(0.75);
+      // 灯りがひろがる。顔を上げて、目をとじる
+      D.gest = 'receive'; D.bow = 0;
+      [523, 659, 784, 988].forEach((f, i) => Sfx.tone(f, 1.6, 'sine', 0.03, 0, i * 0.16));
+      GFX.tween(1.2, k => { D.lampLv = 3.2 * k; }, Ease.inOut);
+      GFX.tween(0.5, k => { D.lids = k; }, Ease.inOut);
+      await GFX.delay(0.6);
+      this.setCam(V3(h.x, 1.7, h.z + 8.6), V3(h.x, 2.75, h.z), { speed: 0.5 });
+      this.every(1.7, 60, i => { const y = 0.3 + (i / 60) * 4.2; this.p.emit(V3(h.x + (Math.random() - 0.5) * 2.4 * (1.25 - y / 5), y, h.z + (Math.random() - 0.5) * 1.4), V3((Math.random() - 0.5) * 0.5, 0.5 + Math.random() * 0.6, (Math.random() - 0.5) * 0.4), hdr(i % 4 ? warm : '#c8a8ff', 1.8), { life: 1.5, size: 0.08, drag: 0.5 }); });
+      GFX.tween(1.9, k => { U.tint.value.setRGB(0.78 + 0.22 * k, 0.74 + 0.26 * k, 0.86 + 0.14 * k); }, Ease.inOut);
+      await GFX.tween(1.9, k => { D.dis = k; }, Ease.linear);
+      // 灯りだけがのこり、すっと小さくなる
+      // 仲間のうしろから。すきまの先に、小さな灯りだけがうかんでいる
+      for (const x of al) x.model.group.visible = true;
+      const z = al.length ? al[0].home.z : 2.6, xs = al.map(t => t.home.x).sort((a, b) => a - b), n = xs.length, q = Math.floor(n / 2), gap = n > 1 ? (xs[q - 1] + xs[q]) / 2 : n ? xs[0] + 1.1 : h.x;
+      const cx = (gap - h.x * 0.36) / 0.64;
+      D.lampLv = 1.6;
+      this.cut(V3(cx, 1.7, z + 4.6), V3(lerp(cx, h.x, 0.9), 2.0, h.z), { fov: 42 });
+      this.setCam(V3(cx, 1.6, z + 4.1), V3(lerp(cx, h.x, 0.9), 2.05, h.z), { speed: 0.5 });
+      await GFX.delay(0.9);
+      Sfx.tone(1047, 1.4, 'sine', 0.03); D.lampLv = 0; D.hide = 1; await GFX.delay(0.8);
+    } finally {
+      m.group.visible = false; U.tint.value.setRGB(1, 1, 1); hud(true);
+      for (const x of al) x.model.group.visible = true;
+    }
+    this.wide();
+  }
   swapForm(e) {
     const o = e.model, m = e.next; e.next = null;
     m.group.position.copy(e.home); m.group.rotation.copy(o.group.rotation); m.group.visible = true;
@@ -1252,7 +1345,8 @@ class BattleView extends BaseView {
       if (u.key === 'boss_core' && this.set && this.set.hooks.coreSurge) this.set.hooks.coreSurge();
     }
     const P = e.p2;
-    if (!u.alive || e.dying) {
+    if (e.p2calm) P.k = Math.max(0, P.k - dt * 1.5);   // 皆既の演出のあいだは、渦も脈もしずまる
+    else if (!u.alive || e.dying) {
       P.k = Math.max(0, P.k - dt * 1.5);
       if (P.k <= 0) { this.scene.remove(P.g); disposeTree(P.g); if (P.fog0) this.scene.fog.color.copy(P.fog0); e.p2 = { dead: true }; return; }
     } else P.k = Math.min(1, P.k + dt * 1.2);
@@ -1270,7 +1364,7 @@ class BattleView extends BaseView {
     // 装甲の継ぎ目が赤黒く脈打つ
     if (u.alive && !u.charging) m.flash(S.pulse, (0.08 + Math.max(0, Math.sin(t * 4.8)) * 0.22) * gl);
     if (this.scene.fog && P.fog0) this.scene.fog.color.lerpColors(P.fog0, new THREE.Color(S.fog), 0.7 * k);
-    if (!u.alive || e.p2hold) return;
+    if (!u.alive || e.p2hold || e.p2calm) return;
     // 赤黒い渦（らせんに昇る）
     for (let i = 0; i < 6; i++) {
       const a = Math.random() * Math.PI * 2, r = 2.6 + Math.random() * 1.4, y = Math.random() * 1.2;
@@ -1285,8 +1379,8 @@ class BattleView extends BaseView {
       this.p.emit(V3((Math.random() - 0.5) * 16, 0.1, (Math.random() - 0.5) * 12 - 1), V3((Math.random() - 0.5) * 0.4, 0.8 + Math.random(), 0), hdr(col, 1.8), { life: 2.6, size: 0.06, drag: 0 });
     }
     // 稲妻
-    //   姿の変わるボス（コドク）は、第二形態は静かに、最後の姿になってから稲妻が走る
-    if (S.bolts && (!u.def.form2 || u.phase >= 2) && (P.bolt -= dt) <= 0) {
+    //   姿の変わるボス（コドク）は、静かなまま。最後の姿は、皆既の月で見せる
+    if (S.bolts && !u.def.form2 && (P.bolt -= dt) <= 0) {
       P.bolt = 0.12 + Math.random() * 0.3;
       const to = Math.random() < 0.6 ? V3(core.x + (Math.random() - 0.5) * 9, 0.05, core.z + (Math.random() - 0.5) * 6) : core.clone().add(V3((Math.random() - 0.5) * 6, 2 + Math.random() * 3, (Math.random() - 0.5) * 4));
       this.fx.bolt(core, to, Math.random() < 0.3 ? '#ffffff' : col, { life: 0.18, r: 0.025 });
@@ -1332,12 +1426,12 @@ class BattleView extends BaseView {
     await GFX.tween(1.7, k => { W.gone.value = Math.min(1, k * 6); W.reach.value = 150 * Math.pow(5.2 / 150, k); this.drainLights(1 - (1 - low) * k); }, Ease.inOut, true);
     Sfx.tone(46, 1.1, 'sine', 0.16, -8);
     await GFX.delay(0.55);
-    G.open = 0; D.hold = false; this.sway = 0.2;
+    G.open = 0; D.hold = false; this.sway = 0.2; if (G.orbPos) G.charge = 1;   // 奪った光は、手の上の小さな月のふちにともる
   }
   // 光と色がもどる
   lightsBack(dur = 0.9) {
     const D = this.drain, W = WORLD_DRAIN; if (!D || D.back) return;
-    D.back = true;
+    D.back = true; for (const e of this.ents.values()) if (e.model.group.userData.charge) e.model.group.userData.charge = 0;
     const g0 = W.gray.value, s0 = W.sky.value, r0 = W.reach.value, k0 = D.lights.length ? D.lights[0][0].intensity / (D.lights[0][1] || 1) : 1;
     [523, 784, 1047].forEach((f, i) => Sfx.tone(f, 0.5, 'sine', 0.03, 0, i * 0.08));
     GFX.tween(dur, k => {
@@ -1656,6 +1750,9 @@ class BattleView extends BaseView {
     const cols = ['#ffe08a', '#ff9ab8', '#8ad8ff', '#b8ff8a'];
     for (let i = 0; i < 30; i++) this.p.emit(V3((Math.random() - 0.5) * 16, 8 + Math.random() * 4, (Math.random() - 0.5) * 8 + 1), V3(0, -3 - Math.random() * 2, 0), hdr(pick(cols), 2.4), { life: 2.2, size: 0.14, drag: 0.4 });
     for (const e of this.ents.values()) if (e.ally && e.u.alive) e.model.flash('#fff4c8', 0.6);
+    // 声がとどくたびに、月蝕の王がかくした灯りがゆれる。村で重ねた声（strong）では、ともったまま強くなる
+    for (const e of this.ents.values()) { const D = e.model.group.userData; if (e.ally || !D.king || !e.u.alive) continue;
+      D.hit = strong ? 0.8 : 0.4; if (strong) { D.hide = 0; D.lampLv = Math.min(1.6, D.lampLv + 0.4); D.lampOn = true; } else { D.lampLv = 0.7; GFX.delay(0.7).then(() => { if (!D.lampOn) D.lampLv = 0; }); } }
   }
 
   // ---------- 敵の攻撃 ----------
@@ -1674,7 +1771,7 @@ class BattleView extends BaseView {
     if (fm) {
       const c = { col: mv.elem ? ELEMENTS[mv.elem].color : col, mv };
       if (BIG_FOE_MOVES.has(mv)) { await this.bigWindup(e, c.col); this.setCam(camPos, camLook, { snap: true }); }   // ためて撃つ大技
-      this.attackerCam(e, tEnts, mv.anim);
+      this.attackerCam(e, e.model.group.userData.king ? [...this.ents.values()].filter(x => x.ally && x.u.alive) : tEnts, mv.anim);   // 背の高い王は、一匹をねらう技でも引いて、手と顔を入れる
       await fm.call(this, e, tEnts, c); if (this.drain) this.drain.hold = false; return;
     }
     e.model.flash(col, 1.2);
