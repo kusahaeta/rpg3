@@ -123,17 +123,17 @@ const Save = {
       delete d.tp;
       d.ver = 12;
     }
-    // ver 13：第二章の宿場の前に、風車の「おりられない猫」（c2_01c〜c2_01e）の 3 段階が入った。
+    // ver 13：第二章の宿場の前に、風車の「おりられない猫」（c2_01c）の 1 段階が入った。
     //   宿場へ向かう途中（段階 2）のセーブは、風車へ寄る（村や森へ引き返していても）。もう風車の北か宿場にいるか、先の段階なら、終わったことにする
     if (ver < 13) {
       const s = d.story, r = d.fieldResume;
       const past = r && (r.zone === 'road_rest' || (r.zone === 'road1_hill' && r.z <= -10));
-      if (s && s.ch === 1 && (s.step > 2 || (s.step === 2 && past))) s.step += 3;
+      if (s && s.ch === 1 && (s.step > 2 || (s.step === 2 && past))) s.step += 1;
       d.ver = 13;
     }
     // ver 14：シロが仲間になったあとに、茶屋でひと休みする会話（c2_02c）の 1 段階が入った。もう林へ向かっているセーブは、終わったことにする
     if (ver < 14) {
-      if (d.story && d.story.ch === 1 && d.story.step >= 6) d.story.step += 1;
+      if (d.story && d.story.ch === 1 && d.story.step >= 4) d.story.step += 1;
       d.ver = 14;
     }
   },

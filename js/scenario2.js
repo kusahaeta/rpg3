@@ -1449,10 +1449,8 @@ const STORY = [
   { title: '第二章　にゃんこ大集合', clearBgm: 'fort', clearSet: { zone: 'road2_gate', at: [-22, -26.5], face: 0, full: true, fog: 0.3, cam: { pos: [6, 5, -4], look: [46, -36, 314], fov: 30 } }, steps: [
     { t: 'scene', id: 'c2_01', g: 'ミャオ街道へ' },
     { t: 'field', zone: 'road1', at: [9, 17], start: ['road1', -1, 68], near: ['road1', 'road1_hill', 'road_rest'], yaw: Math.PI, scene: 'c2_01b', g: '街道を北へ進む' },
-    // おりられない猫：風車の屋根の粉ひき猫を、ミケが上って助けに行き、クロが下で綱を持っておろす（3 つの会話が続く。演出は js/mill.js）
+    // おりられない猫：風車の屋根の粉ひき猫を、ミケが上って助けに行き、クロが下で綱を持っておろす（演出は js/mill.js）
     { t: 'field', zone: 'road1_hill', at: [2.9, -16.2], scene: 'c2_01c', g: '街道を北へ進み、丘の上の風車のそばへ' },
-    { t: 'scene', id: 'c2_01d', g: '風車の屋根の上' },
-    { t: 'scene', id: 'c2_01e', g: '風車の下' },
     { t: 'field', zone: 'road_rest', at: [0, -1.5], scene: 'c2_02', battle: '2-1', after: 'c2_02b', g: '街道の宿場へ' },
     { t: 'scene', id: 'c2_02c', g: '宿場の茶屋でひと休み' },
     { t: 'field', zone: 'woods', at: [5, 6], scene: 'c2_03', g: '宿場の東、まどろみの林で眠っている子をさがす' },

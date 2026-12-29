@@ -1053,8 +1053,6 @@ Object.assign(EN, {
   'ミャオ街道へ': 'To the Meow Road',
   '街道を北へ進む': 'Head north along the road',
   '街道を北へ進み、丘の上の風車のそばへ': 'Head north along the road to the windmill on top of the hill',
-  '風車の屋根の上': 'On the windmill roof',
-  '風車の下': 'Below the windmill',
   '街道の宿場へ': 'To the Roadside Inn Town',
   '宿場の茶屋でひと休み': 'A rest at the inn town\'s teahouse',
   '宿場の東、まどろみの林で眠っている子をさがす': 'Look for the sleeping kid in the Drowsy Woods, east of the inn town',

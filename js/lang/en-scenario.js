@@ -264,8 +264,6 @@ Object.assign(EN, {
   'クロー！　ぼく、ちょっと行ってくる！': 'Kurooo! I\'m just gonna go up for a second!',
   '……おい。どうやっておりるか、考えて……。': '...Hey. Did you think about how you\'ll get dow...',
   '……聞いてないな。': '...Not listening.',
-  // ── scenario.js SCENES.c2_01d
-  'おりられない猫、二匹': 'Two Cats Who Couldn\'t Get Down',
   '助けにきたよ！': 'I came to rescue you!',
   'おお……おお！　ありがたい！　……で、どうやっておりるんだ？': 'Oh... ohh! Bless you! ...So, how do we get down?',
   '……あれ？　どうやっておりるの？': '...Huh? How DO we get down?',
@@ -282,8 +280,6 @@ Object.assign(EN, {
   'クロが綱を少しずつゆるめると、羽根は、ぎい……と鳴って、ゆっくり回りはじめた。': 'As Kuro let the rope out little by little, the sails gave a long creak and slowly began to turn.',
   'ゆ、ゆっくり……ゆっくり頼むよ……！': 'S-slowly... nice and slowly, please...!',
   'クロ、すごーい！　ふわふわする！': 'Kuro, you\'re amazing! It\'s like floating!',
-  // ── scenario.js SCENES.c2_01e
-  '下にいる猫': 'The Cat Down Below',
   '地面だ……。地面は、いいなあ……。': 'The ground... Oh, I do love the ground...',
   'ありがとう、クロ！　ぜんぜん、こわくなかったよ！': 'Thanks, Kuro! I wasn\'t scared one bit!',
   '……屋根の上で、ふるえていただろう。': '...You were shaking, up on that roof.',
@@ -1338,9 +1334,7 @@ Object.assign(EN, {
   '世界中で笑いや友情が失われつつあると知り、「ひとりぼっちは、さみしいよ」とつぶやいたミケは、クロと旅立つ。北の魔王は「世界を滅ぼす」と言っているが、実際に何かされたという話はないらしい。魚屋のおばちゃんは、焼き魚のお弁当を持たせてくれた。「星をひろった者は、友を得る」。ミケがひろったのは、はらぺこの猫だった。': 'Learning that laughter and friendship are disappearing all over the world, Mike murmurs, "Being all alone is lonely," and sets out on a journey with Kuro. The Demon King up north says he\'ll "destroy the world," but apparently no one has ever heard of him actually doing anything. Fishmonger Auntie sends him off with a grilled fish lunch. "Who finds a star, finds a friend." What Mike found was a hungry cat.',
   'ミャオ街道を北へ。ミケの質問攻めに、クロは「しつこい」とあきれる。': 'North along the Meow Road. Kuro grows exasperated with Mike\'s barrage of questions: "You\'re relentless."',
   '道しるべの手前で、けんか別れしかけた旅芸人のハチとブチに出会う。十年いっしょに旅してきたのに、けんかの理由も、楽しかった思い出も覚えていない。はじめて会った日のことを思い出して一曲合わせると、二匹はもう少しいっしょに行くことにした。世界では、つながりや思い出まで薄れはじめていた。': 'Just before the signpost, they meet the traveling performers Hachi and Patches, who are about to part ways after a fight. Even after traveling together for ten years, they can\'t remember why they fought, or any of the good times. Remembering the day they first met, they play a song together and decide to travel together a little longer. In the world, even bonds and memories were beginning to fade.',
-  'ミャオ街道の丘の上。止まった風車の屋根で、羽根を直しに上った粉ひき猫が、ゆうべからおりられなくなっていた。通りかかった猫たちは、みんな下を向いて歩いていて、だれも気づかなかったという。止める間もなく、ミケは風車を上りはじめる。': 'On the hill along the Meow Road, a miller cat had been stuck on the roof of a stopped windmill since last night, after climbing up to fix its sails. The cats who passed by had all been walking with their eyes on the ground, and none of them noticed. Before anyone could stop him, Mike started climbing the windmill.',
-  '羽根に飛びついて屋根に着いたミケは、「どうやっておりるの？」。おりられない猫が、二匹にふえた。羽根は、直すあいだ回らないように、綱で杭にしばってあった。つかまっておりるには、だれかが下で、綱を少しずつゆるめないといけない。クロは、ため息をついて綱を手にとった。': 'Mike leaped onto a sail and made it to the roof, then asked, "How do we get down?" Now there were two cats who couldn\'t get down. The sails had been tied to a stake so they would not turn during the repairs. To ride one down, someone below had to let the rope out little by little. With a sigh, Kuro picked up the rope.',
-  'クロが下で綱をささえて、二匹はゆっくりと地面へ。「上るのは、ひとりでもできる。おりるには、下にだれかいてくれんとなあ」。粉ひき猫の言葉に、クロはだまって自分の手を見つめた。風車は、また回りはじめた。': 'With Kuro holding the rope below, the two came slowly down to the ground. "You can climb up all on your own. But to get down, you need someone there below you." At the miller\'s words, Kuro silently looked at his own paw. The windmill began to turn once more.',
+  'ミャオ街道の丘の上。止まった風車の屋根で、羽根を直しに上った粉ひき猫が、ゆうべからおりられなくなっていた。通りかかった猫たちは、みんな下を向いて歩いていて、だれも気づかなかったという。助けに上ったミケも、おりかたがわからない。クロはため息をつきながら、羽根をしばっていた綱を下で少しずつゆるめ、二匹をゆっくりと地面へおろした。「上るのは、ひとりでもできる。おりるには、下にだれかいてくれんとなあ」。粉ひき猫の言葉に、クロはだまって自分の手を見つめた。風車は、また回りはじめた。': 'On the hill along the Meow Road, a miller cat had been stuck on the roof of a stopped windmill since last night, after climbing up to fix its sails. The cats who passed by had all been walking with their eyes on the ground, and none of them noticed. Mike climbed up to help, only to find he didn\'t know how to get down either. With a sigh, Kuro let out the rope that had held the sails, little by little, and brought the two slowly down to the ground. "You can climb up all on your own. But to get down, you need someone there below you." At the miller\'s words, Kuro silently looked at his own paw. The windmill began to turn once more.',
   '街道の宿場で、自称・天才魔法使いのシロと出会う。ファイアを唱えたはずが、空から魚が降ってきた。「わたしは天才だから失敗しない」と言い張るシロと一緒に、カラスとのら犬を追い払う。': 'At the Roadside Inn Town, they meet Shiro, a self-proclaimed genius mage. She casts Fire, but fish rain down from the sky instead. Together with Shiro, who insists "I\'m a genius, so I never fail," they drive off crows and stray dogs.',
   '戦いのあと、広場に残っていたやせたのら犬に、ミケは降ってきた魚を手から食べさせた。シロが仲間になった。茶屋のおやじは、お礼にだんごをごちそうしてくれるという。': 'After the battle, Mike hand-fed one of the fallen fish to a skinny stray dog that had stayed behind in the square. Shiro joined the party. As thanks, the Teahouse Owner offered to treat them to dango.',
   '茶屋でひと休み。おやじは、だれもいない席に、だんごを一皿置いた。東の林で、もう何日も眠ったままの子のぶんだという。クロは、樹が弱っていることと関わりがあるかもしれないと言う。大図書館へ急いでいたシロが、いちばんに立ち上がった。': 'A short rest at the teahouse. The Teahouse Owner set a plate of dango at an empty seat. It was for a kid in the woods to the east who had been asleep for days. Kuro said it might have something to do with the tree growing weak. Shiro, who had been in such a hurry to reach the Great Library, was the first on her feet.',

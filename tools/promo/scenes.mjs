@@ -421,7 +421,7 @@ Object.assign(SCENES, {
   }),
   // シロ：第二章「自称・天才魔法使い」の「ファイア！」で、空から魚が降ってくる
   w_shiro: wide(async (api, out) => {
-    await api.ev(`Debug.jump(1, 5); true`);
+    await api.ev(`Debug.jump(1, 3); true`);
     await scene(api, 'c2_02');
     await api.run(2);
     await talkTo(api, 'さあさあ、よってらっしゃい！　世界一の天才魔法使い、シロさまの魔法をお見せするわ！');
@@ -432,7 +432,7 @@ Object.assign(SCENES, {
   }),
   // タマ：第二章「綿毛の上の子猫」で、大きなたんぽぽの綿毛のてっぺんで眠っている（「……すぴー……。」）
   w_tama: wide(async (api, out) => {
-    await api.ev(`Debug.jump(1, 7); true`);
+    await api.ev(`Debug.jump(1, 5); true`);
     await scene(api, 'c2_03');
     await api.run(2);
     await talkTo(api, '……すぴー……。');
