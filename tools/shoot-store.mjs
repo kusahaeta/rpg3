@@ -96,7 +96,7 @@ const SHOTS = {
   // 02：冒険。ミャオ街道の丘で、頂上の風車（羽まで）と小麦畑を背に、4 匹がこちらへ歩いてくるところ（顔を見せる）。
   // カメラはふだんより低く
   async field(api) {
-    await api.ev(`P.prep(1, 14, 17); P.field('road1_hill', -2, 6, 0); true`);
+    await api.ev(`P.prep(1, 15, 17); P.field('road1_hill', -2, 6, 0); true`);
     await api.run(1.5);
     await hideFieldUi(api);
     await api.ev(`P.noFoes(); Game.activeField.camPitch = 0.12; Game.activeField.camDist = 5.5; true`);
@@ -120,7 +120,7 @@ const SHOTS = {
   async woods(api) {
     const E = process.env, n = (k, d) => +(E[k] ?? d);   // 構図を試すときは環境変数で上書きできる（WX・WZ 猫の出だし、CX・CY・CZ カメラ、LX・LY・LZ 見る点、FOV 画角、WN 歩くコマ数、DK 並びの広がり）
     const x = n('WX', 19.7), z = n('WZ', -6.1), cx = n('CX', 20.4), cz = n('CZ', -1.5), cy = n('CY', 0.45), lx = n('LX', 21.2), lz = n('LZ', -12), ly = n('LY', 2.8), fov = n('FOV', 66);
-    await api.ev(`P.prep(1, 8); P.field('woods_deep', ${x}, ${z}, 0); true`);
+    await api.ev(`P.prep(1, 9); P.field('woods_deep', ${x}, ${z}, 0); true`);
     await api.run(1.5);
     await hideFieldUi(api);
     await api.ev(`document.querySelector('.fd-prompt').style.visibility = 'hidden'; true`);   // 綿毛のそばを通ると「綿毛につかまる」が出る
@@ -139,7 +139,7 @@ const SHOTS = {
 
   // 05：会話（4 匹を 2×2 で 1 枚に並べる）。第二章「綿毛の上の子猫」で、大きなたんぽぽの綿毛のてっぺんで、タマが丸くなって眠っているところ（「……すぴー……。」）
   async tama(api) {
-    await api.ev(`Debug.jump(1, 6); true`);
+    await api.ev(`Debug.jump(1, 7); true`);
     await scene(api, 'c2_03');
     await api.run(2);
     await talkTo(api, '……すぴー……。', false);

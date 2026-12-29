@@ -1454,6 +1454,7 @@ const STORY = [
     { t: 'scene', id: 'c2_01d', g: '風車の屋根の上' },
     { t: 'scene', id: 'c2_01e', g: '風車の下' },
     { t: 'field', zone: 'road_rest', at: [0, -1.5], scene: 'c2_02', battle: '2-1', after: 'c2_02b', g: '街道の宿場へ' },
+    { t: 'scene', id: 'c2_02c', g: '宿場の茶屋でひと休み' },
     { t: 'field', zone: 'woods', at: [5, 6], scene: 'c2_03', g: '宿場の東、まどろみの林で眠っている子をさがす' },
     { t: 'field', zone: 'woods_valley', at: [9, 14], scene: 'c2_03g', g: '西の丘の綿毛につかまって川を越え、飛んでいった子を追って、ねむり花の谷へ' },
     { t: 'field', zone: 'woods_deep', at: [1, -19], scene: 'c2_03h', g: 'ねむり花の粉をよけながら、ねぼけ歩きの子を追って、林のいちばん奥へ' },

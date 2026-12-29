@@ -22,7 +22,7 @@ const Save = {
       equip: {},          // にゃんこごとに装備している武器
       wardrobe: {},       // 買ったおしゃれ（js/outfits.js。一度買えば、だれでも着られる）
       outfit: {},         // にゃんこごとに着ているおしゃれ（枠ごと。'none' は何もつけない）
-      auto: false, speed: 1, ver: 13,
+      auto: false, speed: 1, ver: 14,
       eco: null,          // 画質（false なめらか・true 省エネ・'low' 軽量）。null はおまかせ（スマホなら省エネ）
       gfxAuto: null,      // おまかせのとき、コマ数が足りなくて落とした画質の段階（GFX.watchFps）
       bgm: true, bgmVol: 1, seVol: 1,   // オプション：BGM を鳴らすか・BGM と効果音の音量（0〜1）
@@ -130,6 +130,11 @@ const Save = {
       const past = r && (r.zone === 'road_rest' || (r.zone === 'road1_hill' && r.z <= -10));
       if (s && s.ch === 1 && (s.step > 2 || (s.step === 2 && past))) s.step += 3;
       d.ver = 13;
+    }
+    // ver 14：シロが仲間になったあとに、茶屋でひと休みする会話（c2_02c）の 1 段階が入った。もう林へ向かっているセーブは、終わったことにする
+    if (ver < 14) {
+      if (d.story && d.story.ch === 1 && d.story.step >= 6) d.story.step += 1;
+      d.ver = 14;
     }
   },
   load() {

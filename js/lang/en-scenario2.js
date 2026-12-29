@@ -1056,6 +1056,7 @@ Object.assign(EN, {
   '風車の屋根の上': 'On the windmill roof',
   '風車の下': 'Below the windmill',
   '街道の宿場へ': 'To the Roadside Inn Town',
+  '宿場の茶屋でひと休み': 'A rest at the inn town\'s teahouse',
   '宿場の東、まどろみの林で眠っている子をさがす': 'Look for the sleeping kid in the Drowsy Woods, east of the inn town',
   '西の丘の綿毛につかまって川を越え、飛んでいった子を追って、ねむり花の谷へ': 'Grab the fluff on the west hill to cross the river, and follow the kid who flew off to Sleepbloom Hollow',
   'ねむり花の粉をよけながら、ねぼけ歩きの子を追って、林のいちばん奥へ': 'Dodge the sleepbloom powder and follow the sleepwalker to the deepest part of the woods',
