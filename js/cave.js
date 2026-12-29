@@ -46,9 +46,41 @@ function cavernTex(kind) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
   return (TexCache[key] = t);
 }
+// 軽量の画質：影を落とさない光（点の光と、補助の平行な光）を、画素ごとでなく頂点（1m おき）で計算する。
+//   床は画面の大半をしめる。A21 の地底湖では、床の光の計算をなくすだけで 19〜25fps → 27〜30fps だった。影を落とす光は、影の形がいるので画素ごとのまま
+function caveVertexLights(sh) {
+  const src = THREE.ShaderChunk.lights_fragment_begin, info = 'getDirectionalLightInfo( directionalLight, directLight );';
+  const from = src.indexOf(info), end = src.indexOf('#pragma unroll_loop_end', from), brace = src.lastIndexOf('}', end), pt = '#if ( NUM_POINT_LIGHTS > 0 ) && defined( RE_Direct )';
+  if (from < 0 || end < 0 || !src.includes(pt)) return;   // three.js の書き方が変わったら、もとの計算のまま（二重に光らせない）
+  const begin = (src.slice(0, from) + '#if UNROLLED_LOOP_INDEX < NUM_DIR_LIGHT_SHADOWS\n' + src.slice(from, brace) + '\n#endif\n' + src.slice(brace)).replace(pt, '#if 0');
+  sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\n#include <lights_pars_begin>\nvarying vec3 vCaveL;').replace('#include <fog_vertex>', `#include <fog_vertex>
+    vCaveL = vec3(0.0);
+    { vec3 cn = normalize(transformedNormal); IncidentLight cl;
+      #if NUM_POINT_LIGHTS > 0
+      #pragma unroll_loop_start
+      for ( int i = 0; i < NUM_POINT_LIGHTS; i ++ ) {
+        getPointLightInfo( pointLights[ i ], mvPosition.xyz, cl ); vCaveL += cl.color * saturate( dot( cn, cl.direction ) );
+      }
+      #pragma unroll_loop_end
+      #endif
+      #if NUM_DIR_LIGHTS > 0
+      #pragma unroll_loop_start
+      for ( int i = 0; i < NUM_DIR_LIGHTS; i ++ ) {
+        #if UNROLLED_LOOP_INDEX >= NUM_DIR_LIGHT_SHADOWS
+        getDirectionalLightInfo( directionalLights[ i ], cl ); vCaveL += cl.color * saturate( dot( cn, cl.direction ) );
+        #endif
+      }
+      #pragma unroll_loop_end
+      #endif
+    }`);
+  sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vCaveL;')
+    .replace('#include <lights_fragment_begin>', begin + '\nreflectedLight.directDiffuse += vCaveL * BRDF_Lambert( material.diffuseColor );\n');
+}
 // 床の材質：ところどころ、しみ出した水でぬれている（暗く、つやがある）
 function cavernFloorMat() {
-  const m = new THREE.MeshStandardMaterial({ map: cavernTex('floor'), vertexColors: true, roughness: 0.92, metalness: 0 });
+  // ななめから見た絵の読み方も、軽量では粗く（A21 の地底湖の入口で 25 → 28fps。粗い画面では、ほとんど見分けがつかない）
+  const map = cavernTex('floor'), an = GFX.low ? 2 : 8; if (map.anisotropy !== an) { map.anisotropy = an; map.needsUpdate = true; }
+  const m = new THREE.MeshStandardMaterial({ map, vertexColors: true, roughness: 0.92, metalness: 0 });
   m.onBeforeCompile = sh => {
     sh.uniforms.caveNz = { value: lushNoiseTex() };
     sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vCaveW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCaveW = position;');
@@ -58,6 +90,7 @@ function cavernFloorMat() {
         float caveWet = smoothstep(0.56, 0.72, cnz.r * 0.75 + cnf * 0.3);
         diffuseColor.rgb *= mix(vec3(1.0), vec3(0.7, 0.72, 0.86), caveWet) * (0.86 + 0.3 * cnz.b);`)
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, 0.42, caveWet);');
+    if (m.userData.cheap) caveVertexLights(sh);
   };
   m.customProgramCacheKey = () => 'cavernFloor'; m.userData.caveNz = lushNoiseTex();
   return m;
