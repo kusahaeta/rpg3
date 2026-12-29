@@ -313,7 +313,7 @@ function DialogueScreen(id, done, replay) {
       const k = l.give, isNew = !Save.data.owned[k];
       applyMeta(l);
       show('n', isNew ? Tx('{0}が仲間になった！', CHARS[k].name) : Tx('{0}がいっしょに旅をすることになった。', CHARS[k].name));
-      if (v && v.give) v.give(k);
+      if (v && v.give) v.give(k, l.d);
       Sfx.win(); Sfx.meow(k);
       return;
     }

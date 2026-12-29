@@ -4,9 +4,9 @@
 //  行：[話者, 本文, 表示名(省略可), 演出(省略可)]  話者 'n' = ナレーション、'e:敵' = 敵
 //  選択肢：{ c: [[ミケの台詞, [応答の行...], 演出], ...] }（演出の miss: true ＝ すべった。応答のあと、その選択肢をのぞいて選びなおす）
 //  わらいメーター：シーンの meter: { name, max } と、行の演出の meter: n（笑わせる相手のごきげん。会話の上に出る）
-//  { give: 'キャラ' } 仲間になる ／ { flag: '名前', say: '知らせ' } 物語のフラグ ／ { bond: [a, b, 点] } 友情
+//  { give: 'キャラ', d: { 演出 } } 仲間になる（d は省略可。舞台の shots に give があれば、その画で） ／ { flag: '名前', say: '知らせ' } 物語のフラグ ／ { bond: [a, b, 点] } 友情
 //  演出（js/stage.js）：f 表情 / g 身振り / to 相手 / r 周りの反応 / look 視線 / face 体の向き / stance 立ち方 /
-//    move 歩く / put その場へ移す（画の切りかえで道のりを飛ばす） / hold 小物 / enter 登場 / exit 退場 / defeat 撃破 / fx 効果 / cam カメラ / later [秒, 演出] / bgm 曲
+//    move 歩く / put その場へ移す（画の切りかえで道のりを飛ばす） / hold 小物 / arm 歩くあいだも腕だけの姿勢（手を引くなど） / enter 登場 / exit 退場 / defeat 撃破 / fx 効果 / cam カメラ / later [秒, 演出] / bgm 曲
 //    tune 一度だけ流す曲（登場人物の演奏。js/audio.js の TRACKS。流すあいだ BGM は小さくなる）。弾き終わるまで、押しても先へ進めない
 //    lock 秒 … そのあいだ、押しても先へ進めない（演出を見せきる。▼ も出さない）
 //    ud { 敵: { 状態 } } 敵の模型へ渡す状態（リスの mood・push・bow など。stage の cast にも書ける。calm: true の敵は、しゃべっても光らない）
@@ -83,71 +83,111 @@ const SCENES = {
     ] },
   c1_03: { title: '空から来た黒猫', bgm: 'village',
     stage: { zone: 'hill', at: [0, 6], face: 0,
-      cast: { mike: { at: [0, 0] }, kuro: { at: [0.4, 9.4], stance: 'down', f: 'pained', face: 'mike' } },
+      // 流れ星のくぼ地（まん中が [0, 8]・底は 0.9m 下）。ミケは、ふちの手前からおそるおそる近づく。クロは、底で気を失って横に寝ころんでいる（faint：目を閉じている）
+      cast: { mike: { at: [0, -2.2], f: 'worry', face: 'kuro' }, kuro: { at: [0.4, 9.4], stance: 'faint', f: 'pained', face: 'mike' } },
       // rock：友情の実（区画の starRock。クロのま後ろだと体にかくれるので、クロの左うしろ）／tree：空のにゃんだーの樹（区画ごとに方角がちがうので、点の名前で）
-      points: { rock: [-1.6, 0, 10.4], tree: 'skyTree' },
+      points: { rock: [-1.6, -0.7, 10.4], tree: 'skyTree' },
       wide: { pos: [-3.2, 2.2, 0.6], look: [0.2, 0.4, 8.5] },
-      // offer：魚を差し出すミケと、起きあがったクロを横から（魚を持つ左手の側。二匹はくぼ地の底なので、見る点は舞台の床より低い）／fruit：割れた友情の実と、クロ／
-      //   fade：光が消えていく実（手前の左）と、実のほうを向いて見つめる二匹（「ミケの目の前で」なので、ミケがいちばん近い。実の下まで会話ウィンドウより上。くぼ地のふちに当たって寄らないよう free）／
-      //   treeUp：割れた実から、実の落ちてきた空の樹へ、カメラを上げる（樹の話で、樹を映す。くぼ地のふちに当たらないよう free）
-      shots: { offer: { pos: [-3.72, 0.5, 9.18], look: [0.2, -0.3, 8.4] }, fruit: { pos: [-3.0, 0.9, 8.4], look: [-0.7, -0.3, 10.2] }, fade: { pos: [-4.5, 0.9, 10.75], look: [-0.97, -0.16, 9.7], free: true },
-        treeUp: { pos: [-0.6, 0.5, 11.6], look: [-1.6, 0, 10.4], to: { pos: [-0.6, 0.3, 11.6], look: [-161.5, 88, -157.8] }, free: true } } },
+      // 画（くぼ地のふちに当たって寄らないよう、多くは free）
+      //   free は地面に当たっても止まらない。くぼ地のふち（まん中 [0, 8] から 3〜4.5）は高さ 0.25 まで盛りあがっているので、カメラは地面から 0.3 以上あげる（低いと地面にもぐって、草の帯が画面を横切る）
+      //   arrive：くぼ地のふちへ近づくミケの背中（低いので、底に倒れているクロは、まだ見えない）
+      //   fallen：寝ころんだクロ（目を閉じた顔）と割れた実を、駆けよったミケの肩ごしに（はじめは、ミケが見つけたものだけ。ミケは右から入ってくる）
+      //   check：手前に寝ころんだクロの背中、奥にのぞきこむミケの顔（寝ころんだ子は、ふつうの寄りの画だと地面すれすれで、会話ウィンドウにかくれる）
+      //   offer：魚を差し出すミケと、起きあがったクロを横から（魚を持つ左手の側）／huh：差し出された魚ごしに、きょとんとするクロ／belly：おなかの鳴ったクロの、顔からおなかまで
+      //   half：半分こした魚を両手に持つミケ／eat：魚をほおばる二匹／talk：割れた実を奥に、向きあう二匹
+      //   fruit：割れた友情の実と、クロ／peek：実に駆けよって、のぞきこむミケの顔を、実ごしに／fade：光が消えていく実と、手をのばすミケ（「ミケの目の前で」なので、ミケがいちばん近い）
+      //   treeUp：灰色になった実から、実の落ちてきた空の樹へ、カメラを上げる／treeBack：樹を見あげる二匹の背中
+      //   steps：歩いてくるクロの正面から、よろよろの三歩と、うしろで見おくるミケ／flopped：ばたっと倒れたクロと、のぞきこむミケ
+      //   grief：実を見つめるクロ／alone：背を向けて歩きだそうとするクロの正面（うしろに、ミケと灰色のから）／join：倒れたクロのそばで、いっしょに行くというミケ／rise：起きあがるクロとミケを横から／sulk：きまりの悪いクロ（sulk2 は、魚をもらったクロ）／go：村へさそうミケ
+      //   give：仲間になった二匹と、空のにゃんだーの樹／tow：クロの手を引いて歩いてくるミケ
+      shots: {
+        arrive: { pos: [1.5, 0.5, -4.6], look: [-0.35, 0.66, 4], free: true, to: { pos: [1.2, 0.5, -2.8], look: [-0.35, 0.62, 5] } },
+        fallen: { pos: [-2, 0.7, 5.75], look: [-0.25, -0.3, 9.43], free: true }, check: { pos: [-2, 1.1, 11.25], look: [-0.33, -0.34, 9.03], free: true },
+        offer: { pos: [-3.72, 0.5, 9.18], look: [0.2, -0.3, 8.4] },
+        huh: { pos: [-1.5, 0.05, 7.1], look: [0.2, -0.2, 9.4], free: true },
+        belly: { pos: [-0.95, 0.15, 6.95], look: [0.3, -0.2, 9.4], free: true },
+        half: { pos: [-1.0, 0.1, 9.3], look: [0, -0.2, 7.4], free: true },
+        eat: { pos: [-2.75, 0.2, 7.95], look: [0.2, -0.25, 8.4], free: true },
+        talk: { pos: [3.5, 0.5, 8.85], look: [0, -0.22, 8.7], free: true },
+        fruit: { pos: [-3.0, 0.9, 8.4], look: [-0.7, -0.3, 10.2] },
+        peek: { pos: [-2.45, 0.95, 12.5], look: [-1.15, -0.2, 9.7], free: true },
+        fade: { pos: [-3.7, 0.9, 11.9], look: [-1.0, -0.12, 9.8], free: true },
+        treeUp: { pos: [-0.6, 0.62, 11.6], look: [-1.6, 0, 10.4], to: { pos: [-0.6, 0.55, 11.6], look: [-161.5, 76, -157.8] }, free: true },
+        treeBack: { pos: [1.7, 0.42, 10.9], look: [-1.5, 0.3, 8.2], fov: 60, free: true },
+        steps: { pos: [2.75, 1.3, 13.6], look: [0.55, -0.18, 9.9], free: true },
+        flopped: { pos: [2.65, 1.3, 13.4], look: [1.15, 0, 10.6], free: true },
+        grief: { pos: [-0.7, 0.52, 11.6], look: [0.2, -0.12, 9.4], free: true }, alone: { pos: [1.9, 0.6, 11.3], look: [0.1, -0.14, 9.4], free: true },
+        join: { pos: [1.05, 1.05, 13.3], look: [1.0, 0, 10.4], free: true }, rise: { pos: [0.8, 0.4, 7.4], look: [1.0, 0.15, 10.6], free: true }, sulk2: { pos: [1.2, 0.5, 8.15], look: [1.6, 0.54, 10.9], free: true }, sulk: { pos: [2.45, 0.62, 11.9], look: [0.45, 0.08, 9.8], free: true }, go: { pos: [0.9, 0.95, 13.4], look: [0.25, -0.1, 10], free: true },
+        give: { pos: [2.0, 0.55, 11.6], look: [-0.3, 0.27, 9.4], fov: 64, free: true },
+        tow: { pos: [-0.9, 1.15, 15.0], look: [0.95, -0.1, 9.8], free: true, to: { pos: [-1.0, 1.2, 15.3], look: [-0.3, 0.6, 12.2] } },
+      } },
     lines: [
-      ['n', '翌朝。村はずれの丘の、流れ星の落ちたところへ行ってみると……', { cam: 'wide', dur: 7 }],
-      ['mike', '……こ、こわくないし。星を、ひろうだけだし……。', { f: 'worry', g: 'fist', look: { mike: 'rock' } }],
-      ['mike', '……あれ？　星じゃない。……だ、だれか倒れてる！？', { f: 'surprise', g: 'surprise', move: { mike: [0, 7.4] }, speed: 2.8 }],
-      ['mike', 'ねえ、だいじょうぶ？　生きてる？', { f: 'worry', g: 'offer', to: 'kuro' }],
-      ['kuro', '……………', { f: 'pained', stance: { kuro: 'weak' } }],
-      ['kuro', '……世界が滅びる。', { f: 'serious', stance: { kuro: 'idle' }, look: { kuro: 'mike' }, r: { mike: 'surprise' } }],
+      ['n', '翌朝。村はずれの丘の、流れ星の落ちたところへ行ってみると……', { cam: 'arrive', dur: 6, move: { mike: [0, 1.2] }, speed: 0.75, look: { mike: 'rock' } }],
+      ['mike', '……こ、こわくないし。星を、ひろうだけだし……。', { f: 'worry', g: 'fist', face: { mike: 'rock' }, look: { mike: 'rock' }, cam: 'mike', close: true }],
+      ['mike', '……あれ？　星じゃない。……だ、だれか倒れてる！？', { f: 'surprise', g: 'surprise', move: { mike: [0, 7.4] }, speed: 3, cam: 'fallen' }],
+      ['mike', 'ねえ、だいじょうぶ？　生きてる？', { f: 'worry', g: 'offer', to: 'kuro', cam: 'check' }],
+      // 目をあけて、ふらふらと起きあがる（寝ころんだ姿から、立ち方 weak へ）。起きあがるところを、ミケの肩ごしに。
+      //   起きあがりきる（1.6 秒。LIE_STANCES.faint の rise）まで見せる：先に進むと、次の行のカメラが引きの画になる
+      ['kuro', '……………', { f: 'pained', stance: { kuro: 'weak' }, cam: 'fallen', lock: 1.6 }],
+      ['kuro', '……世界が滅びる。', { f: 'serious', stance: { kuro: 'idle' }, look: { kuro: 'mike' }, r: { mike: 'surprise' }, cam: 'kuro', close: true }],
       // 魚は、クロが受けとるまで差し出したまま
       // 魚を持つ左手で差しだす（g: 'offer' は右手で、空の手を出していた）。stance で、そのまま差しだしておく
       ['mike', 'その前に、腹減ってない？', { f: 'smile', g: 'give', hold: { mike: 'fish' }, to: 'kuro', cam: 'offer', stance: { mike: 'offerL' } }],
-      ['kuro', '……は？', { f: 'surprise', g: 'tilt', cam: 'keep' }],
-      ['n', 'ぐうぅ〜〜〜。……黒猫のおなかが、盛大に鳴った。', { cam: 'kuro', close: true, r: { kuro: 'shy' } }],
-      ['kuro', '……面倒だ。', { f: 'shy', g: 'turnAway' }],
-      ['mike', 'へへっ、はい、半分こ！　ぼくはミケ。きみは？', { f: 'joy', g: 'give', r: { kuro: 'surprise' } }],
-      ['kuro', '……クロだ。', { f: 'serious', hold: { mike: null, kuro: 'fish' }, stance: { mike: 'idle' } }],
-      ['n', 'クロは、半分この魚を、あっというまに平らげた。', { cam: 'kuro', close: true, hold: { kuro: null }, r: { mike: 'surprise' } }],
-      ['kuro', '……悪くない。', { f: 'shy', g: 'nod', r: { mike: ['joy', 'laugh'] } }],
-      ['mike', 'ねえ、ゆうべの流れ星……もしかして、クロもいっしょに落ちてきたの？', { f: 'smile', g: 'tilt', to: 'kuro' }],
-      ['kuro', '…………。', { f: 'shy', g: 'turnAway' }],
+      ['kuro', '……は？', { f: 'surprise', g: 'tilt', cam: 'huh' }],
+      ['n', 'ぐうぅ〜〜〜。……黒猫のおなかが、盛大に鳴った。', { cam: 'belly', fx: 'growl:kuro', r: { kuro: 'surprise', mike: 'surprise' }, later: [0.9, { r: { kuro: 'shy' } }] }],
+      ['kuro', '……面倒だ。', { f: 'shy', g: 'turnAway', cam: 'keep' }],
+      // 魚を二つにわって、頭のほうをクロへ
+      ['mike', 'へへっ、はい、半分こ！　ぼくはミケ。きみは？', { f: 'joy', g: 'hop', hold: { mike: 'fishPair' }, stance: { mike: 'halves' }, r: { kuro: 'surprise' }, cam: 'half' }],
+      ['kuro', '……クロだ。', { f: 'serious', hold: { mike: 'fishTail', kuro: 'fishHead' }, stance: { mike: 'idle', kuro: 'gazeHand' }, look: { kuro: 'mike' }, cam: 'kuro', close: true }],
+      // ミケがひと口かじるあいだに、クロの手には、もう骨だけ
+      ['n', 'クロは、半分この魚を、あっというまに平らげた。', { cam: 'eat', fx: ['munch:kuro', 'munch:mike'], look: { kuro: null, mike: null }, lock: 1.8,
+        later: [1.35, { hold: { kuro: 'fishBone' }, stance: { kuro: 'gazeHand' }, look: { mike: 'kuro' }, r: { mike: ['surprise', 'surprise'], kuro: 'serious' } }] }],
+      ['kuro', '……悪くない。', { f: 'shy', g: 'nod', r: { mike: ['joy', 'laugh'] }, hold: { mike: null }, cam: 'kuro', close: true }],
+      ['mike', 'ねえ、ゆうべの流れ星……もしかして、クロもいっしょに落ちてきたの？', { f: 'smile', g: 'tilt', to: 'kuro', hold: { kuro: null }, stance: { kuro: 'idle' }, cam: 'talk', dur: 7 }],
+      ['kuro', '…………。', { f: 'shy', g: 'turnAway', cam: 'keep' }],
       ['kuro', '……星を、追っていただけだ。', { f: 'serious' }],
       ['mike', 'すっごーい！　空から来た猫だ！', { f: 'joy', g: 'cheer' }],
       ['kuro', '……追っていた、だけだ。', { f: 'angry', g: 'shake' }],
       ['kuro', '……それに、あれは星じゃない。にゃんだーの樹の、「友情の実」だ。', { f: 'serious', g: 'point', look: { kuro: 'rock', mike: 'rock' }, cam: 'fruit', dur: 6 }],
-      ['mike', '実！？　食べられる！？', { f: 'joy', g: 'hop', look: { mike: 'rock' } }],
-      ['kuro', '……落ちて、割れた。……まだ、熟してもいなかったのに。', { f: 'sad', g: 'lookDown', r: { mike: 'worry' } }],
-      // 割れた実の光が、ミケの目の前で消えて、灰色のからになる（区画の hooks.fruitFade）。「世界が滅びる」を、目の前の出来事で見せる。
+      // 実へ駆けよって、のぞきこむ（光が消えるのは、そのミケの目の前）
+      ['mike', '実！？　食べられる！？', { f: 'joy', move: { mike: [-1.15, 9.45] }, speed: 3, face: { mike: 'rock' }, look: { mike: 'rock', kuro: 'mike' }, cam: 'peek', later: [0.75, { r: { mike: ['joy', 'hop'] } }] }],
+      ['kuro', '……落ちて、割れた。……まだ、熟してもいなかったのに。', { f: 'sad', g: 'lookDown', r: { mike: 'worry' }, face: { kuro: 'rock' }, look: { kuro: 'rock', mike: 'rock' }, bgm: 'sad', cam: 'grief' }],
+      // 割れた実の光が、手をのばしたミケの目の前で消えて、灰色のからになる（区画の hooks.fruitFade）。「世界が滅びる」を、目の前の出来事で見せる。
       //   第六章の灰色の笑いの実・第七章の灰色の葉・第八章の「灰色の実が、桃色に光った」の前ぶれ。消えきる（2.4 秒）まで見せる
-      ['n', '割れた実の光が、ミケの目の前で、すうっと消えていった。……あとには、灰色のからだけが残った。', { fx: 'fruitFade', cam: 'fade', dur: 6, face: { mike: 'rock', kuro: 'rock' }, look: { mike: 'rock', kuro: 'rock' }, r: { mike: 'sad', kuro: 'sad' }, lock: 2.6 }],
-      ['mike', '……そういえば、村長さんも言ってた。今年は、樹の実りがとても悪いって。', { f: 'worry', g: 'think', look: { mike: 'tree' }, cam: 'treeUp', dur: 6 }],
+      ['n', '割れた実の光が、ミケの目の前で、すうっと消えていった。……あとには、灰色のからだけが残った。', { fx: 'fruitFade', cam: 'fade', dur: 6, face: { mike: 'rock', kuro: 'rock' }, look: { mike: 'rock', kuro: 'rock' }, r: { mike: ['worry', 'offer'], kuro: 'sad' }, lock: 3, later: [1.9, { r: { mike: 'sad' } }] }],
+      ['mike', '……そういえば、村長さんも言ってた。今年は、樹の実りがとても悪いって。', { f: 'worry', g: 'think', face: { mike: 'tree' }, look: { mike: 'tree', kuro: 'tree' }, cam: 'treeUp', dur: 6 }],
       // 樹を映したまま、クロの声。クロは樹のほうを向いたまま（次の行で、ミケが向きなおってたずねる）
       ['kuro', '……樹が、弱っているんだ。', { f: 'serious', look: { kuro: 'tree', mike: 'tree' }, face: { kuro: 'tree' }, cam: 'keep' }],
       ['mike', 'あの樹が……？　どうして？', { f: 'worry', g: 'tilt', to: 'kuro' }],
-      ['kuro', '……わからない。だから、調べている。', { f: 'serious', g: 'shake' }],
-      ['kuro', '……あの樹が枯れたら、ただじゃすまない。……このままだと、世界が滅びる。', { f: 'serious', look: { kuro: 'tree' } }],
+      ['kuro', '……わからない。だから、調べている。', { f: 'serious', g: 'shake', cam: 'ots:mike>kuro' }],
+      ['kuro', '……あの樹が枯れたら、ただじゃすまない。……このままだと、世界が滅びる。', { f: 'serious', face: { all: 'tree' }, look: { all: 'tree' }, cam: 'treeBack', dur: 9 }],
       ['mike', 'ふーん……。', { f: 'neutral', g: 'tilt', to: 'kuro' }],
       // 「世界が滅びる」ではぴんとこないミケが、収穫祭であわてる
-      ['mike', '……待って。樹が弱ってるってことは……収穫祭、ずーっと延期ってこと！？', { f: 'surprise', g: 'recoil' }],
+      ['mike', '……待って。樹が弱ってるってことは……収穫祭、ずーっと延期ってこと！？', { f: 'surprise', g: 'recoil', bgm: 'village', cam: 'mike', close: true }],
       ['kuro', '……世界が滅びる、と言った。', { f: 'serious', g: 'tilt' }],
-      ['mike', '一大事だ！！', { f: 'angry', g: 'fist' }],
-      ['kuro', '……そこで、あわてるのか。', { f: 'neutral', g: 'shake' }],
-      ['kuro', '……魚の礼に、話しただけだ。あとは、俺がなんとかする。', { f: 'serious', g: 'turnAway' }],
-      ['kuro', '……俺は、一人でいい。', { f: 'serious', cam: 'kuro', close: true }],
+      ['mike', '一大事だ！！', { f: 'angry', g: 'fist', cam: 'mike', close: true, shake: 0.12 }],
+      ['kuro', '……そこで、あわてるのか。', { f: 'neutral', g: 'shake', cam: 'ots:mike>kuro' }],
+      ['kuro', '……魚の礼に、話しただけだ。あとは、俺がなんとかする。', { f: 'serious', face: { kuro: [2.6, 13] }, look: { kuro: [2.6, 13] }, cam: 'alone', dur: 9 }],
+      ['kuro', '……俺は、一人でいい。', { f: 'serious', face: { kuro: [2.6, 13] }, look: { kuro: [2.6, 13] }, r: { mike: 'worry' }, cam: 'keep' }],
       // 落ちてきたばかりで、まだふらふら。三歩でまた倒れる
-      ['n', 'クロは背を向けて、歩きだした。……一歩。……二歩。……三歩。', { cam: 'wide', dur: 6, move: { kuro: [1.6, 11] }, speed: 0.7, look: { mike: 'kuro' } }],
-      ['n', 'ばたっ。', { cam: 'keep', stance: { kuro: 'down' }, shake: 0.15, r: { kuro: 'pained', mike: ['surprise', 'recoil'] } }],
-      ['mike', '……三歩だったね。', { f: 'neutral', g: 'tilt', to: 'kuro' }],
-      ['kuro', '……数えるな。', { f: 'shy' }],
+      //   一歩ずつ、間をおいて（文の「……一歩。……二歩。……三歩。」と同じ歩み）。歩ききるまで見せる：先に進むと、歩くとちゅうで倒れる。着いても、ミケのほうへふり返らない（背を向けたまま倒れる）
+      ['n', 'クロは背を向けて、歩きだした。……一歩。……二歩。……三歩。', { cam: 'steps', dur: 5, drift: 0.1, face: { kuro: [2.6, 13] }, look: { mike: 'kuro', kuro: null }, stance: { kuro: 'weak' }, lock: 4.4,
+        later: [1.0, { move: { kuro: [0.75, 9.95] }, speed: 1.1, fx: 'step', later: [1.0, { move: { kuro: [1.15, 10.45] }, speed: 0.9, fx: 'step', later: [1.1, { move: { kuro: [1.5, 10.95] }, speed: 0.7, fx: 'step', r: { kuro: 'pained' } }] }] }] }],
+      // 横にばたっと倒れる（flop：気は失っていないので、目は開けている）。地面につく（0.38 秒）ときに、ゆらす
+      ['n', 'ばたっ。', { cam: 'keep', stance: { kuro: 'flop' }, later: [0.36, { shake: 0.15, sfx: 'flop', r: { mike: ['surprise', 'recoil'] } }], r: { kuro: 'pained' }, lock: 0.8 }],
+      ['mike', '……三歩だったね。', { f: 'neutral', move: { mike: [0.35, 10.15] }, speed: 2.4, to: 'kuro', cam: 'flopped', later: [1.1, { r: { mike: ['neutral', 'tilt'] } }] }],
+      ['kuro', '……数えるな。', { f: 'shy', cam: 'keep' }],
       { c: [
-        ['じゃあ、ぼくもいっしょに行く！', [['kuro', '……聞いていたか。', { f: 'serious', g: 'tilt', stance: { kuro: 'idle' }, move: { kuro: [0.8, 9.2] }, speed: 1.4 }], ['mike', 'うん！　だから、ぼくが勝手についていくの！', { f: 'joy', g: 'hop' }], ['kuro', '……好きにしろ。', { f: 'shy', g: 'shrug' }]], { f: 'joy', g: 'fist', bond: ['mike', 'kuro', 6] }],
-        ['それより、魚もう一匹食べる？', [['kuro', '……話を聞け。', { f: 'angry', g: 'shake', stance: { kuro: 'idle' }, move: { kuro: [0.8, 9.2] }, speed: 1.4 }], ['kuro', '……もらう。', { f: 'shy', hold: { mike: null, kuro: 'fish' } }]], { f: 'smile', g: 'offer', hold: { mike: 'fish' }, bond: ['mike', 'kuro', 3] }],
+        ['じゃあ、ぼくもいっしょに行く！', [['kuro', '……聞いていたか。', { f: 'serious', stance: { kuro: 'idle' }, face: { kuro: 'mike' }, cam: 'rise', lock: 1.3 }], ['mike', 'うん！　だから、ぼくが勝手についていくの！', { f: 'joy', g: 'hop', cam: 'ots:kuro>mike' }], ['kuro', '……好きにしろ。', { f: 'shy', g: 'shrug' }]], { f: 'joy', g: 'fist', bond: ['mike', 'kuro', 6], cam: 'join' }],
+        ['それより、魚もう一匹食べる？', [['kuro', '……話を聞け。', { f: 'angry', stance: { kuro: 'idle' }, face: { kuro: 'mike' }, cam: 'rise', lock: 1.3 }], ['kuro', '……もらう。', { f: 'shy', hold: { mike: null, kuro: 'fish' }, stance: { mike: 'idle', kuro: 'offerL' }, look: { kuro: 'mike' }, cam: 'sulk2' }]], { f: 'smile', g: 'give', hold: { mike: 'fish' }, stance: { mike: 'offerL' }, bond: ['mike', 'kuro', 3], cam: 'join' }],
       ] },
-      { give: 'kuro' },
-      ['mike', 'あーあ。星をひろいに来たのに、落ちてたのは、はらぺこの猫かあ。', { f: 'smile', g: 'shrug', hold: { kuro: null } }],
-      ['kuro', '……悪かったな。', { f: 'shy', g: 'turnAway' }],
-      ['mike', 'まずは村長に知らせなきゃ！　村に戻ろう、クロ！', { f: 'joy', g: 'point', face: { mike: [0, -8] } }],
-      ['kuro', '……引っぱるな。', { f: 'serious', move: { kuro: [1.1, 6] } }],
+      // 二匹ならんで、こちらを向く（うしろに、空のにゃんだーの樹）
+      { give: 'kuro', d: { put: { mike: [-0.07, 10.45], kuro: [0.67, 9.8] }, face: { mike: [2.3, 12.9], kuro: [2.6, 12.4] }, look: { mike: [2.6, 0, 12.6], kuro: [2.6, -0.2, 12.6] }, hold: { all: null }, stance: { kuro: 'idle' } } },
+      ['mike', 'あーあ。星をひろいに来たのに、落ちてたのは、はらぺこの猫かあ。', { f: 'smile', g: 'shrug', hold: { kuro: null }, stance: { kuro: 'idle' } }],
+      ['kuro', '……悪かったな。', { f: 'shy', g: 'turnAway', face: { kuro: [2.4, 12.2] }, look: { kuro: [3.2, 11] }, cam: 'sulk' }],
+      // クロの手を引いて、村への石段のほうへ歩きだす（arm：歩くあいだも、腕はつないだまま）
+      ['mike', 'まずは村長に知らせなきゃ！　村に戻ろう、クロ！', { f: 'joy', g: 'point', face: { mike: [-0.5, 16] }, look: { kuro: 'mike', mike: [-0.3, 0, 14] }, cam: 'go' }],
+      ['kuro', '……引っぱるな。', { f: 'shy', cam: 'tow', dur: 4.5, face: { all: [-3, 17] }, look: { all: [-3, 0.4, 17] }, r: { mike: 'joy' }, stance: { all: 'idle' }, arm: { mike: 'leadR', kuro: 'ledL' }, put: { mike: [0.88, 9.24], kuro: [1.53, 9.17] }, move: { mike: [-0.7, 12.4], kuro: [-0.05, 12.33] }, speed: 0.95, lock: 2.2 }],
     ] },
   c1_04: { title: '村長の頼み',
     stage: { zone: 'pokapoka', at: [0, -7], face: 0, host: 'sonchou', cast: { sonchou: { at: [0, 2.6], face: 'mike' } },

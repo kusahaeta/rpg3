@@ -8,6 +8,11 @@
 // ============================================================
 
 // ---------- 会話用の姿勢（立ち方）と身振り ----------
+// 体ごと横へ倒して寝ころぶ立ち方：lie は倒す角度（度）。大きな頭で体が持ちあがるので、真横（90）より手前の、頭も足も地面につく角度。
+//   shut：目を閉じる。地面の傾きにそわせ、高さは姿勢からはかって、めりこまないように置く（Actor.layDown）。倒れるのも起きあがるのも、立ち方を変えるだけ
+//   rise：起きあがるのにかかる秒数（下の手で地面を押して体を起こし、しゃがんでから立つ。Actor.beginRise）
+const LIE_STANCES = { faint: { lie: 70, shut: true, rise: 1.6 }, flop: { lie: 70, rise: 1.3 } };
+const ease01 = x => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };   // 0〜1 のなめらかな移り（0 未満は 0、1 より上は 1）
 Object.assign(POSES, {
   // 猫じゃらしで遊ぶ：左手の猫じゃらしを頭の上にかかげ、右の前足でじゃれつく（猫じゃらしは jarashiUp で持たせる）
   jarashi:     { armLx: -2.5, armLz: 0.3, elbowL: -0.55, armRx: -1.7, armRz: -0.25, elbowR: -1.1, headX: -0.32, lean: -0.04 },
@@ -20,7 +25,19 @@ Object.assign(POSES, {
   // だんごを食べる：左手の串を口もとへ（eat は立ったまま、sitEat は縁台に腰かけて）
   eat:         { armLx: -1.5, armLz: -0.1, elbowL: -1.0, armRx: -0.1, armRz: -0.12, elbowR: -0.3 },
   sitEat:      { hipsY: -0.3, lean: 0.04, legLx: -1.45, kneeL: 1.35, legRx: -1.45, kneeR: 1.35, armLx: -1.5, armLz: -0.1, elbowL: -1.0, armRx: -0.55, armRz: -0.1, elbowR: -0.9 },
+  halves:      { armLx: -1.35, armLz: 0.35, elbowL: -0.6, armRx: -1.35, armRz: -0.35, elbowR: -0.6, headX: -0.04 },   // 半分こした魚を、両手に持って見せる
+  // 手を引いて歩く（行の arm。腕だけを使う）：leadR 前の子が右手をうしろへのばす／ledL 引かれる子が左手を前へのばす
+  leadR:       { armRx: 0.95, armRz: -0.45, elbowR: -0.05 },
+  ledL:        { armLx: -1.35, armLz: 0.1, elbowL: -0.05 },
   crouch:      { hipsY: -0.42, lean: 0.35, headX: -0.25, legLx: -1.2, kneeL: 1.9, legRx: -0.9, kneeR: 1.7, armLx: -0.9, elbowL: -1.2, armRx: -0.9, elbowR: -1.2 },
+  // 倒れて、右わきを下に寝ころぶ（気を失っている faint・ばたっと倒れた flop）。体ごと倒す角度は LIE_STANCES。
+  //   上の手足は軽く曲げて前へ、下の脚はのばしぎみに（POSES.down は戦闘の、ひざを折って丸まる姿。会話の舞台では頭が地面にめりこんだ）
+  faint:       { lean: 0.2, headX: 0.15, armRx: -1.0, armRz: 0.15, elbowR: -0.5, armLx: -0.55, armLz: 0.25, elbowL: -0.7, legLx: -0.55, kneeL: 0.7, legRx: -0.2, kneeR: 0.45 },
+  flop:        { lean: 0.2, headX: 0.15, armRx: -1.0, armRz: 0.15, elbowR: -0.5, armLx: -0.55, armLz: 0.25, elbowL: -0.7, legLx: -0.55, kneeL: 0.7, legRx: -0.2, kneeR: 0.45 },
+  //   起きあがるとちゅう：下になった右手を横へのばして地面を押し、ひざを胸へ引きよせる（risePush）→ しゃがむ（riseSquat。足の裏を地面につける）→ 立ち方へ。
+  //   猫の脚はひざの先がすぐ足なので、片ひざ立ちにすると、折った足で体が持ちあがって片足立ちに見えた。腰の高さは、脚の形から決める（Actor.risePose）
+  risePush:    { lean: 0.3, headX: 0.35, armRx: -0.45, armRz: -0.95, elbowR: -0.15, armLx: -0.7, armLz: 0.2, elbowL: -0.9, legLx: -1.55, kneeL: 2.1, legRx: -1.45, kneeR: 2.0 },
+  riseSquat:   { lean: 0.35, headX: 0.3, legLx: -1.7, kneeL: 2.25, legRx: -1.6, kneeR: 2.1, armLx: -0.85, armLz: 0.05, elbowL: -0.6, armRx: -0.75, armRz: -0.3, elbowR: -0.3 },
   guardStaff:  { hipsY: -0.02, armRx: -1.1, armRz: 0.1, elbowR: -0.9, armLx: -0.6, armLz: -0.25, elbowL: -1.1, legLx: -0.25, legRx: 0.2, kneeL: 0.2, kneeR: 0.2 },
   explain:     { armRx: -0.9, armRz: -0.35, elbowR: -0.9, armLz: 0.2, elbowL: -0.3, headY: 0.05 },
   // 空中ブランコ：両手でバーにぶらさがる（hang）。受け手は、ひざをバーにかけて、さかさまにぶらさがる（hangKnees。体ごと上下さかさまにして使う）
@@ -90,6 +107,7 @@ const GESTURES = {
   pout: [['pout', 1.8]],
   slash: [['windup', 0.16], ['strike', 0.5]],   // 刀を振りかぶって、横に斬る（演出 strike で、踏みこみながら）
   hurt: [['hurt', 0.55]],
+  munch: Array.from({ length: 5 }, () => [[{ ...POSES.eat, headX: 0.2 }, 0.13], [{ ...POSES.eat, headX: 0.02 }, 0.13]]).flat(),   // 左手の物を、がつがつ食べる（1.3 秒）
   gazeHand: [['gazeHand', 8]],   // 左手に持った物（手紙など）を、胸の前で見つめる
   // 笛と太鼓の合奏（ハチとブチ。曲 duet は 8 秒・一拍 0.5 秒）：笛は拍ごとに体をゆらし、太鼓は一拍に一度、振りあげて打つ
   playFlute: Array.from({ length: 16 }, (_, i) => [{ ...POSES.flute, lean: i % 2 ? 0.02 : -0.05, headY: i % 4 < 2 ? -0.18 : -0.06 }, 0.5]),
@@ -129,6 +147,37 @@ function inferAct(key, text) {
 // ============================================================
 //  役者：立ち位置・向き・視線・身振り・歩き・登場
 // ============================================================
+// 焼き魚：第一章の話のまん中の小物（味見・半分こ・分けてあげる）。寄りの画の外からでも魚と分かる大きさと形（尾びれ・背びれ・目）、
+//   白い毛の子が持っても毛にとけない、こんがりした濃い色。もとは高さ 0.26・幅 0.07 の薄茶の玉で、手の中で見えなかった
+//   part：all まるごと／head・tail 半分にわったもの（切り口に白い身）／bone 頭のほうの半分を食べたあと（頭と骨）。手の中に、持つ所（まん中）がくる
+const GRILLED = { fish: 'all', fishPair: 'head', fishHead: 'head', fishTail: 'tail', fishBone: 'bone' };
+function grilledFish(part) {
+  const g = new THREE.Group(), body = toon('#d98a3e'), fin = toon('#a8582a'), meat = toon('#fff0d8');
+  const add = (geo, m, x, y, z) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); g.add(o); return o; };
+  const head = part !== 'tail', tail = part === 'all' || part === 'tail', bone = part === 'bone';
+  // 胴（長さ 0.35・高さ 0.19・厚み 0.1）：頭が下。半分は、球を半分（骨は、頭の先だけ）に切ったもの
+  const [t0, t1] = { all: [0, Math.PI], head: [Math.PI * 0.5, Math.PI], tail: [0, Math.PI * 0.5], bone: [Math.PI * 0.7, Math.PI] }[part];
+  add(new THREE.SphereGeometry(0.1, 16, 10, 0, Math.PI * 2, t0, t1 - t0), body, 0, 0, 0).scale.set(0.5, 1.75, 0.95);
+  if (part !== 'all') {   // 切り口の身
+    const c = Math.cos(bone ? t0 : Math.PI / 2), r = Math.sin(bone ? t0 : Math.PI / 2);
+    add(new THREE.SphereGeometry(0.1 * r, 16, 8), meat, 0, 0.175 * c, 0).scale.set(0.5, 0.14, 0.95);
+  }
+  if (tail) {
+    const t = add(new THREE.ConeGeometry(0.09, 0.13, 4), fin, 0, 0.22, 0); t.rotation.set(Math.PI, Math.PI / 4, 0); t.scale.set(0.3, 1, 1);
+    const d = add(new THREE.ConeGeometry(0.05, 0.1, 4), fin, 0, 0.02, 0.085); d.rotation.set(-0.35, Math.PI / 4, 0); d.scale.set(0.25, 1, 1);
+  }
+  for (const sx of [-1, 1]) {   // 目（両側）と、焼き目の筋
+    if (head) { add(new THREE.SphereGeometry(0.022, 10, 8), toon('#fff8ec'), sx * 0.04, -0.12, 0.03); add(new THREE.SphereGeometry(0.012, 8, 6), toon('#2a1a14'), sx * 0.058, -0.123, 0.032); }
+    for (const [y, on] of [[-0.03, head && !bone], [0.05, tail]]) if (on) { const o = add(new THREE.SphereGeometry(0.06, 10, 6), fin, sx * 0.044, y, 0); o.scale.set(0.12, 0.12, 1); o.rotation.x = 0.5; }
+  }
+  if (bone) {   // 背骨と、小骨
+    add(new THREE.CylinderGeometry(0.009, 0.011, 0.26, 6), meat, 0, 0.01, 0);
+    [0.075, 0.06, 0.045].forEach((w, i) => { const o = add(new THREE.CylinderGeometry(0.006, 0.006, w * 2, 5), meat, 0, -0.03 + i * 0.05, 0); o.rotation.x = Math.PI / 2; });
+  }
+  g.position.y = { all: 0, head: 0.06, tail: -0.08, bone: 0 }[part];
+  return g;
+}
+
 class Actor {
   constructor(view, key, m, o = {}) {
     Object.assign(this, { v: view, key, m, foe: !!o.foe, comm: !!o.comm, base: key.replace(/#\d+$/, '') });
@@ -139,6 +188,10 @@ class Actor {
     this.gest = null; this.gi = 0; this.gt = 0; this.hopT = 1; this.hopH = 0; this.path = null; this.phase = 0; this.speed = 0;
     this.seed = Math.random() * 10; this.alpha = 1; this.lift = o.y || 0; this.dead = 0;
     this.lie = (o.lie || 0) * Math.PI / 180;   // 横になる（度）：体を前後の軸で倒す。-90 で頭が左、90 で頭が右（寝袋で眠るなど）
+    // 倒れて寝ころぶ立ち方（LIE_STANCES）：fall は 0 で立っている、1 で寝ころんでいる。はじめから寝ころんでいる役は 1 から
+    this.fallB = LIE_STANCES[this.stance] || null; this.fall = this.fallB ? 1 : 0; this.fallLift = null; this.lieNow = this.lie; this.fallUpY = 0;
+    this.riseS = null; this.gestQ = null;   // riseS：起きあがっているとちゅう（beginRise）／gestQ：起きあがってからする身振り
+    m.group.rotation.order = 'YXZ';   // 向き → 地面の傾き → 横への倒れ、の順に回す（x が 0 のあいだは、これまでの XYZ と同じ）
     // still：骨組みの敵を、動かない石像として立たせる（目を閉じ、息づかいも止める）。enter で目をさまして身構える
     this.still = !!(o.still && this.foe && m.critter); this.stillT = 0;
     if (this.still) { m.critter.setPose(POSES.idle); m.critter.face.shut = true; }
@@ -147,15 +200,19 @@ class Actor {
   }
   // ワールド座標の頭の位置
   headPos() {
-    if (!this.lie) return V3(this.pos.x, this.pos.y + this.lift + this.headH, this.pos.z);
-    const s = -Math.sin(this.lie) * this.headH, c = Math.cos(this.lie) * this.headH;   // 体の上向きを、倒した向きと体の向きで回す
-    return V3(this.pos.x + s * Math.cos(this.yaw), this.pos.y + this.lift + c, this.pos.z - s * Math.sin(this.yaw));
+    // 起きあがるとちゅうは、腰を軸に体を起こすので、模型の向きから（目の高さの点を、体といっしょに回す）
+    if (this.riseS) { const g = this.m.group; g.updateWorldMatrix(true, false); return g.localToWorld(V3(0, this.headH / g.scale.y, 0)); }
+    const L = this.lieNow;
+    if (!L) return V3(this.pos.x, this.pos.y + this.lift + this.headH, this.pos.z);
+    const s = -Math.sin(L) * this.headH, c = Math.cos(L) * this.headH;   // 体の上向きを、倒した向きと体の向きで回す
+    return V3(this.pos.x + s * Math.cos(this.yaw), this.pos.y + this.lift + this.fallUpY + c, this.pos.z - s * Math.sin(this.yaw));
   }
   place(p) { this.pos.copy(p); this.pos.y = this.v.gy(p.x, p.z); }
   setFace(f) { if (f && this.m.face) this.m.face.set(f); }
   talk(on) { if (this.m.face) this.m.face.talking = on; }
   gesture(name) {
-    const G = name && GESTURES[name]; if (!G) return;
+    const G = name && GESTURES[name]; if (!G || LIE_STANCES[this.stance]) return;   // 寝ころんでいるあいだは、身振りをしない
+    if (this.fall) { this.gestQ = G; return; }   // 起きあがるとちゅうは、立ってから（起きあがりの姿勢を身振りでくずさない）
     this.gest = G; this.gi = 0; this.gt = 0; this.applyKey();
   }
   applyKey() { const k = this.gest && this.gest[this.gi]; if (k && k[2] && k[2].hop) { this.hopT = 0; this.hopH = k[2].hop; } }
@@ -178,9 +235,24 @@ class Actor {
   visible() { return this.m.group.visible && this.alpha > 0.05; }
   update(dt, t) {
     const m = this.m, P = m.pose;
-    // 歩く
+    // 倒れる・起きあがる：倒れるのは速く（0.38 秒）。寝ころびきってから起きあがるときは、下の手で地面を押して体を起こし、しゃがんでから立つ
+    //   （beginRise。かかる秒数は LIE_STANCES の rise）。倒れきる前に起きるときは、倒れたのを戻すだけ（0.75 秒）。寝ころんでいるあいだは身振りをしない
+    const B = LIE_STANCES[this.stance];
+    if (B) {
+      if (this.riseS) { this.riseS = null; this.fallLift = null; }   // 起きあがるとちゅうで、また倒れる
+      if (this.fallB !== B) { this.fallB = B; this.fallLift = null; }
+      this.gest = null; this.gestQ = null;
+      if (this.fall < 1) { this.fall = Math.min(1, this.fall + dt / 0.38); this.fallRise = false; }
+    } else if (this.fall > 0) {
+      if (!this.riseS && this.fall >= 1 && this.fallB && this.m.hips) this.riseS = this.beginRise();
+      const R = this.riseS;
+      if (R) { R.t = Math.min(R.T, R.t + dt); this.fall = R.t < R.T ? Math.max(1e-4, this.riseTilt(R.t / R.T)) : 0; }
+      else { this.fall = Math.max(0, this.fall - dt / 0.75); this.fallRise = true; }
+      if (!this.fall) this.endRise();
+    }
+    // 歩く（寝ころんでいるときは、起きあがってから）
     let moving = 0;
-    if (this.path && this.path.length) {
+    if (this.path && this.path.length && !this.fall) {
       const tg = this.path[0], dx = tg.x - this.pos.x, dz = tg.z - this.pos.z, d = Math.hypot(dx, dz);
       const step = Math.min(d, this.speed * dt);
       if (d > 0.02) { this.pos.x += dx / d * step; this.pos.z += dz / d * step; this.yaw = lerpAngle(this.yaw, Math.atan2(dx, dz), 1 - Math.exp(-12 * dt)); moving = this.speed; }
@@ -191,7 +263,7 @@ class Actor {
       if (!this.path.length) this.path = null;
     }
     // 向き：向き先へ体を回し、見ている相手へ少しだけ体をひねる
-    if (!moving) {
+    if (!moving && !this.fall) {   // 寝ころんでいるあいだ・起きあがるあいだは、向きを変えない（地面の上で回らない）
       // faceLock：小道具が決めた向き（ふとんで眠っているあいだ）。話し相手より強く、話し手も見ない
       // bodyLock：体の向きだけを決める（しっぽをからめて、となりに並んでいるあいだ）。頭は話し手を見る
       let yaw = this.targetYaw(this.faceLock ?? this.bodyLock ?? this.faceT);
@@ -201,7 +273,7 @@ class Actor {
     }
     if (this.item && this.item.userData.swing) this.item.rotation.z = Math.sin(t * 7) * 0.45;
     if (this.foe) { this.updateFoe(dt, t); return; }
-    if (m.face) m.face.shut = this.stance === 'sleep';   // 眠っているあいだは目を閉じる
+    if (m.face) m.face.shut = this.stance === 'sleep' || !!(B && B.shut && this.fall > 0.6);   // 眠っている・気を失っているあいだは目を閉じる
     // 姿勢：立ち方 + 身振り（なめらかに移る）
     const tgt = { ...POSES.idle, ...(POSES[this.stance] || {}) };
     if (this.gest) {
@@ -209,8 +281,8 @@ class Actor {
       Object.assign(tgt, typeof k[0] === 'string' ? POSES[k[0]] : k[0]);
       if ((this.gt += dt) >= k[1]) { this.gt = 0; this.gi++; if (this.gi >= this.gest.length) this.gest = null; else this.applyKey(); }
     }
-    const r = 1 - Math.exp(-9 * dt);
-    for (const k of POSE_KEYS) this.cur[k] = lerp(this.cur[k] || 0, tgt[k] || 0, r);
+    if (this.riseS) this.risePose(this.riseS.t / this.riseS.T, tgt);   // 起きあがるとちゅうは、段取りどおりの姿勢（cur を直接決める）
+    else { const r = 1 - Math.exp(-9 * dt); for (const k of POSE_KEYS) this.cur[k] = lerp(this.cur[k] || 0, tgt[k] || 0, r); }
     for (const k of POSE_KEYS) P[k] = this.cur[k];
     // 歩きのポーズ
     //   歩きだし・立ちどまりは、歩きの姿と立ち姿をまぜて、なめらかに移る（gait：歩きの姿の割合）
@@ -224,8 +296,12 @@ class Actor {
       if (v > 4) Object.assign(Q, { armRx: 0.9, armRz: -0.4, elbowR: -0.2, armLx: -0.9, armLz: 0.3, elbowL: -1.0 });
       for (const k of POSE_KEYS) P[k] = lerp(P[k], Q[k], this.gait);
     }
+    // arm：歩いているあいだも、腕だけはその姿勢のまま（手を引く・引かれる）
+    this.armW = clamp((this.armW || 0) + (this.arm ? dt : -dt) / 0.25, 0, 1);
+    if (this.arm) this.armP = POSES[this.arm];
+    if (this.armW > 0) for (const k in this.armP) P[k] = lerp(P[k], this.armP[k], this.armW);
     // 視線：頭を見ている相手へ（体の向きとの差ぶん）
-    const lp = this.lookPoint();
+    const lp = this.fall ? null : this.lookPoint();   // 寝ころんでいるあいだは、話し手のほうへ首を回さない
     let hy = 0, hx = 0;
     if (lp) {
       const h = this.headPos(), dy = ((Math.atan2(lp.x - h.x, lp.z - h.z) - this.yaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
@@ -235,16 +311,113 @@ class Actor {
     P.headY += this.head.y; P.headX += this.head.x;
     // 息づかい・重心の揺れ
     P.twist += Math.sin(t * 0.6 + this.seed) * 0.025; P.hipsY += Math.sin(t * 0.9 + this.seed) * 0.004;
+    // おなかが鳴る（演出 growl）：おなかから体がぶるぶるふるえて、おさまる
+    if (this.growlT > 0) { this.growlT -= dt; const k = Math.min(1, this.growlT / 0.5); P.twist += Math.sin(this.growlT * 38) * 0.09 * k; P.hipsY += Math.sin(this.growlT * 29) * 0.03 * k; }
     // 跳ねる
     let hop = 0;
     if (this.hopT < 1) { this.hopT = Math.min(1, this.hopT + dt / 0.42); hop = Math.sin(this.hopT * Math.PI) * this.hopH; }
     m.group.position.set(this.pos.x, this.pos.y + this.lift + hop, this.pos.z);
     m.group.rotation.set(0, this.yaw, this.lie);
+    if (this.riseS) this.riseDraw(P); else if (this.fall) this.layDown(); else { this.lieNow = this.lie; this.fallUpY = 0; }
     // rig：ほかのしくみ（空中ブランコなど）が、体の置き場所・かたむき・姿勢を決める
     if (this.rig) this.rig(P, dt);
     m.update(dt, t);
     if (this.flute) this.holdFlute(dt);
+    if (this.riseS) this.riseGround(P);   // 姿勢をのせてから、いちばん低いところが地面にふれる高さへ
     if (this.holo) this.updateHolo(dt, t);
+  }
+  // 寝ころぶ（LIE_STANCES）：体の右わきを下にして、足もとを軸に横へ倒す。倒れるときは、だんだん速く（重さで落ちる）、起きあがるときは、なめらかに。
+  //   斜面では、足もと・頭のほう・体の前後の地面から傾きをとって体をそわせる（くぼ地のように曲がった地面でも、頭と足が地面につく）
+  layDown() {
+    const g = this.m.group, B = this.fallB, k = this.fall, e = this.fallRise ? k * k * (3 - 2 * k) : k * k, v = this.v;
+    if (this.fallLift == null) this.fallLift = this.measureLie(B.lie);
+    const x = this.pos.x, z = this.pos.z, sy = Math.sin(this.yaw), cy = Math.cos(this.yaw), L = this.m.height * 0.6;
+    const at = (px, pz) => V3(px, v.gy(px, pz), pz), mx = x - cy * L * 0.5, mz = z + sy * L * 0.5;
+    const u = at(x - cy * L, z + sy * L).sub(at(x, z)), w = at(mx + sy * 0.25, mz + cy * 0.25).sub(at(mx - sy * 0.25, mz - cy * 0.25));
+    const n = V3().crossVectors(u, w).normalize(); if (n.y < 0) n.negate();
+    const up = V3(0, 1, 0), nn = up.clone().lerp(n, e).normalize(), lie = this.lie + B.lie * Math.PI / 180 * e;
+    g.quaternion.setFromUnitVectors(up, nn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, this.yaw, lie, 'YXZ')));
+    g.position.addScaledVector(nn, this.fallLift * e);
+    this.lieNow = lie; this.fallUpY = this.fallLift * e; this.fallN = n;
+  }
+  // 起きあがる（寝ころびきった姿から）：体は腰を軸に起こす（足もとを軸に回すと、板が立ちあがるように見えた）。立つのは、寝ころんでいた腰のところ。
+  //   段取り（risePose・riseTilt）：少し間をおいて、下の右手を横について地面を押し、ひざを引きよせて体を起こす → しゃがむ → 立ち方へ。
+  //   高さは毎コマ、模型のいちばん低いところが地面にふれるように決める（riseGround。とちゅうで足が斜面にめりこんだ）
+  beginRise() {
+    const m = this.m, g = m.group, skip = new Set(); (m.tail || []).forEach(o => o.traverse(c => skip.add(c)));
+    g.updateMatrixWorld(true);
+    const hip = m.hips.getWorldPosition(V3()), A = V3(hip.x, this.v.gy(hip.x, hip.z), hip.z), n = (this.fallN || V3(0, 1, 0)).clone();
+    // 低いところを測る点：見えている部品の頂点（しっぽは除く。地面にそって垂れる）。頂点の多い部品は間引く
+    const shown = o => { for (; o && o !== g; o = o.parent) if (!o.visible) return false; return true; };
+    const hull = [];
+    g.traverse(o => {
+      const P = o.isMesh && !skip.has(o) && shown(o) && o.geometry.attributes.position; if (!P) return;
+      const st = Math.max(1, Math.floor(P.count / 400)), a = [];
+      for (let i = 0; i < P.count; i += st) a.push(P.getX(i), P.getY(i), P.getZ(i));
+      hull.push({ o, a: new Float32Array(a) });
+    });
+    const R = { t: 0, T: this.fallB.rise || 1.2, B: this.fallB, n, hull, p: V3(), h: hip.y - A.y, lo1: 0,
+      K0: { ...this.cur }, K1: { ...POSES.idle, ...POSES.risePush }, K2: { ...POSES.idle, ...POSES.riseSquat } };
+    R.lo1 = this.riseLow(R, A);   // 寝ころんだ姿の、地面とのすきま（はじめは、このすきまのまま起こしはじめる）
+    this.pos.copy(A);
+    return R;
+  }
+  // 模型のいちばん低い点の、地面（足もとの点 o を通り、傾き R.n の面）からの高さ
+  riseLow(R, o) {
+    const n = R.n, p = R.p; let lo = Infinity;
+    for (const H of R.hull) {
+      const M = H.o.matrixWorld, a = H.a;
+      for (let i = 0; i < a.length; i += 3) { p.set(a[i], a[i + 1], a[i + 2]).applyMatrix4(M); const d = (p.x - o.x) * n.x + (p.y - o.y) * n.y + (p.z - o.z) * n.z; if (d < lo) lo = d; }
+    }
+    return lo;
+  }
+  // 体のかたむき（寝ころんだ角度に対する割合。u：0〜1）：はじめに少し間をおき、手で押して起こす（しゃがんだところで少しだけ残す）→ 立つときにまっすぐ
+  riseTilt(u) { return 1 - 0.93 * ease01((u - 0.07) / 0.48) - 0.07 * ease01((u - 0.64) / 0.28); }
+  // 姿勢：寝ころんだ姿 → 地面を押す（risePush）→ しゃがむ（riseSquat。ひと息おく）→ 立ち方（tgt）。
+  //   しゃがむところは、腰の高さを脚の形から決める（足の裏が地面につく高さ。歩きの gaitPose と同じ）
+  risePose(u, tgt) {
+    const R = this.riseS, w1 = ease01(u / 0.3), w2 = ease01((u - 0.28) / 0.3), w3 = ease01((u - 0.66) / 0.3), c = this.cur;
+    for (const k of POSE_KEYS) {
+      let v = lerp(R.K0[k] || 0, R.K1[k] || 0, w1); v = lerp(v, R.K2[k] || 0, w2);
+      c[k] = lerp(v, tgt[k] || 0, w3);
+    }
+    const foot = (Math.max(catFootDrop(c.legLx, c.kneeL, c.liftL || 0, c.lean, 0, 1), catFootDrop(c.legRx, c.kneeR, c.liftR || 0, c.lean, 0, -1)) - CAT_FOOT0) / CAT.HIPK;
+    c.hipsY = lerp(c.hipsY, foot, ease01((u - 0.3) / 0.25) * (1 - ease01((u - 0.82) / 0.18)));   // 立ちきるときは、立ち方の腰の高さ
+  }
+  // 体を腰のまわりで回して置く（高さは前のコマのまま。riseGround で地面にあわせる）
+  riseDraw(P) {
+    const R = this.riseS, g = this.m.group, e = this.fall, up = V3(0, 1, 0);
+    const nn = up.clone().lerp(R.n, e).normalize(), lie = this.lie + R.B.lie * Math.PI / 180 * e;
+    g.quaternion.setFromUnitVectors(up, nn).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(0, this.yaw, lie, 'YXZ')));
+    const hl = V3(0, (CAT.HIP + P.hipsY * CAT.HIPK) * g.scale.y, 0).applyQuaternion(g.quaternion);
+    g.position.set(this.pos.x, this.pos.y + R.h, this.pos.z).sub(hl);
+    this.lieNow = lie; this.fallUpY = 0;
+  }
+  // いちばん低いところが地面にふれる高さへ（はじめは寝ころんだ姿のすきまから、立ちきるところで、ふだんの立ち姿の高さ＝足もとが pos へ）
+  riseGround(P) {
+    const R = this.riseS, g = this.m.group, u = R.t / R.T;
+    g.updateMatrixWorld(true);
+    const lo = this.riseLow(R, this.pos), c = lerp(R.lo1, 0.005, ease01(u / 0.2));
+    const h = lerp(R.h + (c - lo) / R.n.y, (CAT.HIP + P.hipsY * CAT.HIPK) * g.scale.y + this.lift, ease01((u - 0.8) / 0.2));
+    g.position.y += h - R.h; R.h = h;
+  }
+  endRise() {
+    this.riseS = null; this.fall = 0; this.lieNow = this.lie; this.fallUpY = 0;
+    if (this.gestQ) { this.gest = this.gestQ; this.gestQ = null; this.gi = 0; this.gt = 0; this.applyKey(); }   // 起きあがるとちゅうに頼まれた身振り
+  }
+  // 寝ころんだ姿で、いちばん低い点が足もとの面からどれだけ下になるか（その立ち方の手足のポーズで、平らな地面に倒したとき）。しっぽは数えない（地面にそって垂れる）
+  measureLie(deg) {
+    const m = this.m, g = m.group, P = m.pose, keep = {}, q0 = g.quaternion.clone(), tgt = { ...POSES.idle, ...(POSES[this.stance] || {}) };
+    for (const k of POSE_KEYS) { keep[k] = P[k]; P[k] = tgt[k] || 0; }
+    g.quaternion.setFromEuler(new THREE.Euler(0, this.yaw, deg * Math.PI / 180, 'YXZ'));
+    m.update(0, 0); g.updateMatrixWorld(true);
+    const skip = new Set(); (m.tail || []).forEach(o => o.traverse(c => skip.add(c)));
+    const p = V3(), y0 = g.getWorldPosition(V3()).y; let lo = 0;
+    g.traverse(o => { if (!o.isMesh || !o.visible || skip.has(o)) return; const A = o.geometry.attributes.position; if (!A) return;
+      for (let i = 0; i < A.count; i++) { p.fromBufferAttribute(A, i).applyMatrix4(o.matrixWorld); if (p.y - y0 < lo) lo = p.y - y0; } });
+    for (const k of POSE_KEYS) P[k] = keep[k];
+    g.quaternion.copy(q0);
+    return 0.005 - lo;
   }
   // 敵：こちらを向いて身構える。roar で吠え、defeat で光の粒になって消える
   updateFoe(dt, t) {
@@ -320,16 +493,10 @@ class Actor {
     });
     if (!item || !this.m.armL) return;
     const g = new THREE.Group();
-    if (item === 'fish') {   // 焼き魚：第一章の話のまん中の小物（味見・半分こ・分けてあげる）。寄りの画の外からでも魚と分かる大きさと形（尾びれ・背びれ・目）、
-      //   白い毛の子が持っても毛にとけない、こんがりした濃い色。もとは高さ 0.26・幅 0.07 の薄茶の玉で、手の中で見えなかった
-      const body = toon('#d98a3e'), fin = toon('#a8582a');
-      const f = new THREE.Mesh(new THREE.SphereGeometry(0.1, 16, 10), body); f.scale.set(0.5, 1.75, 0.95); g.add(f);   // 長さ 0.35・高さ 0.19・厚み 0.1
-      const t = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.13, 4), fin); t.position.y = 0.22; t.rotation.set(Math.PI, Math.PI / 4, 0); t.scale.set(0.3, 1, 1); g.add(t);
-      const d = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.1, 4), fin); d.position.set(0, 0.02, 0.085); d.rotation.set(-0.35, Math.PI / 4, 0); d.scale.set(0.25, 1, 1); g.add(d);
-      for (const sx of [-1, 1]) {   // 目（両側）と、焼き目の筋
-        const e = new THREE.Mesh(new THREE.SphereGeometry(0.022, 10, 8), toon('#fff8ec')); e.position.set(sx * 0.04, -0.12, 0.03); g.add(e);
-        const p = new THREE.Mesh(new THREE.SphereGeometry(0.012, 8, 6), toon('#2a1a14')); p.position.set(sx * 0.058, -0.123, 0.032); g.add(p);
-        for (const y of [-0.03, 0.05]) { const s = new THREE.Mesh(new THREE.SphereGeometry(0.06, 10, 6), fin); s.scale.set(0.12, 0.12, 1); s.position.set(sx * 0.044, y, 0); s.rotation.x = 0.5; g.add(s); }
+    if (GRILLED[item]) {   // 焼き魚（まるごと・半分こ・骨）
+      g.add(grilledFish(GRILLED[item]));
+      if (item === 'fishPair') {   // 半分こ：左手に頭のほう、右手にしっぽのほう。右手の grip は会話中に武器ごとかくれるので、腕（el）につける
+        const R = this.m.armR, t = grilledFish('tail'); t.position.y = R.grip.position.y - 0.03; R.el.add(t); this.extraItems = [t];
       }
     } else if (item === 'dango') { const s = dangoStick(); s.position.y = 0.3; s.rotation.z = Math.PI; g.add(s);   // 三色だんご：串の根もとを持つ
     } else if (item === 'dangoPlate') { g.add(dangoPlate());
@@ -806,8 +973,8 @@ class StageView extends BaseView {
     // 登場しながら話す行は、歩いてくるところが映るよう引きの画にする
     if (d.enter) { this.shot('wide', { drift: 0.3, dur: 6 }); this.lastShot = 'wide'; return; }
     if (A.foe) { this.shot('foe:' + A.key, { drift: 0.2, dur: 4 }); this.lastShot = 'foe'; return; }
-    // 横になっている子（寝袋で眠るなど）は、寄りの画が地面すれすれになるので引きで
-    if (A.lie) { this.shot('wide', { drift: 0.3, dur: 5 }); this.lastShot = 'wide'; return; }
+    // 横になっている子（寝袋で眠る・倒れて寝ころんでいるなど）は、寄りの画が地面すれすれになる（カメラが体に入る）ので引きで
+    if (A.lie || A.fall) { this.shot('wide', { drift: 0.3, dur: 5 }); this.lastShot = 'wide'; return; }
     // 通信（ホログラム）は、アステルの肩越しに映す
     if (A.comm) { const L2 = this.party.find(a => a.visible()); if (this.lastShot !== 'sp:' + sp) { if (L2) this.single(L2, { dur: 6, drift: 0.15 }); else this.shot('wide', { dur: 6 }); } else { this.cam.p0 = this.camera.position.clone(); this.cam.l0 = this.lookNow.clone(); this.cam.t = 0; } this.lastShot = 'sp:' + sp; return; }
     const L = this.actors[this.addr];
@@ -815,7 +982,7 @@ class StageView extends BaseView {
     if (this.lastShot === 'sp:' + sp) { this.cam.p0 = this.camera.position.clone(); this.cam.l0 = this.lookNow.clone(); this.cam.t = 0; return; }
     // 肩越しは、話し手が聞き手の方を向いているときだけ（背中を映さない）
     const facing = L ? Math.cos(A.targetYaw(A.faceT) - Math.atan2(L.pos.x - A.pos.x, L.pos.z - A.pos.z)) : 0;
-    if (L && !L.comm && !A.comm && L.visible() && facing > 0.5 && this.lineIdx % 3 !== 0) this.ots(L, A, { dur: 5 });
+    if (L && !L.comm && !A.comm && !L.fall && L.visible() && facing > 0.5 && this.lineIdx % 3 !== 0) this.ots(L, A, { dur: 5 });   // 寝ころんでいる子の肩ごしにはしない
     else this.single(A, { to: this.addr, dur: 5 });
     this.lastShot = 'sp:' + sp;
   }
@@ -823,16 +990,19 @@ class StageView extends BaseView {
     const a = this.actors[HERO]; if (!a) return;
     a.setFace('neutral'); a.gesture('think');
     // 直前の話し手の肩越しに（ミケ自身が話したあとなら、ミケだけを映す。自分の肩越しにはできない）
-    const L = this.last !== HERO && this.actors[this.last] && !this.actors[this.last].foe && !this.actors[this.last].comm ? this.actors[this.last] : null;
+    //   寝ころんでいる子の肩ごしにはしない
+    const L = this.last !== HERO && this.actors[this.last] && !this.actors[this.last].fall && !this.actors[this.last].foe && !this.actors[this.last].comm ? this.actors[this.last] : null;
     if (L) this.ots(L, a, { dur: 6, drift: 0.15 }); else this.single(a, { close: true, dur: 6 });
     this.lastShot = 'choice';
   }
-  give(k) {
+  give(k, d) {
     const a = this.actors[k]; if (!a) return;
+    if (d) this.apply(d);
     a.setFace('serious'); a.gesture('nod');
     a.m.group.visible = true; a.alpha = 1;
     for (const p of this.party) if (p !== a) { p.look = k; if (p.key === HERO) { p.setFace('joy'); p.gesture('cheer'); } }
-    this.shot('wide', { drift: 0.4, dur: 6 }); this.lastShot = 'wide';
+    if (d && d.look) this.apply({ look: d.look });
+    this.shot((this.st.shots || {}).give ? 'give' : 'wide', { drift: 0.4, dur: 6 }); this.lastShot = 'wide';   // 仲間になる画：shots に give があれば、その画
   }
   // ---------- 行の演出 ----------
   apply(d) {
@@ -851,6 +1021,7 @@ class StageView extends BaseView {
     });
     each(d.move, (a, v) => { const pts = (Array.isArray(v[0]) ? v : [v]).map(p => this.W(p[0], p[1])); a.walkTo(pts, d.speed || 1.6); });
     each(d.hold, (a, v) => a.hold(v));
+    each(d.arm, (a, v) => { a.arm = v; });
     each(d.ud, (a, v) => Object.assign(a.m.group.userData, v));
     each(d.weapon, (a, v) => { a.showWeapon(v); if (v) { this.fx.sprite(a.m.handPos(), (CHARS[a.key] || NPCS[a.key] || {}).color || ELEMENTS.physical.color, 1.0, 0.5); Sfx.zap(); } });
     each(d.meow, a => Sfx.meow(a.base));
@@ -1359,6 +1530,12 @@ const STAGE_ITEMS = {
 
 // ---------- 物語の出来事の演出（台本の fx: '名前:引数' で呼ぶ。this は StageView） ----------
 const STAGE_FX = {
+  // おなかが鳴る：'growl:クロ'。体がふるえる（音は鳴らさない）
+  growl(arg) { const a = this.actors[arg]; if (!a) return; a.growlT = 1.5; },
+  // 左手の食べ物を、がつがつ食べる：'munch:クロ'（1.3 秒。食べおわった姿は、行の later の hold で。音は鳴らさない）
+  munch(arg) { const a = this.actors[arg]; if (!a) return; a.gesture('munch'); },
+  // 足音：'step'（一歩ずつ間をおいて歩く場面。土をふむ、小さな音）
+  step() { Sfx.step(); },
   // しっぽをからめる：'tailWrap:ミケ,タマ' で、ミケがタマのとなりへ行って並び、二本のしっぽをねじった縄のようにからめる
   //   'tailWrap:off' で、ほどいて、もとの場所へもどる（からめていなければ何もしない）
   //   からめているあいだ、二匹は前を向いたまま（頭は話し手を見る）。行の cam: 'keep' と組み合わせると、からめるところをうしろから撮る
