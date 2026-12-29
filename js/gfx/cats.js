@@ -312,7 +312,8 @@ function buildCat(key, opt = {}) {
   // 頬のふくらみ（猫らしい輪郭）
   // ほっぺの面の向きを頭の面の向きに寄せ、明るさも頭（faceBoost 0.1）とそろえる。
   // 自分の丸みのままだと、下・横向きの面が暗い段に入り、頭との境目で急に暗くなる
-  const cheekM = T(L.pattern === 'tuxedo' || L.pattern === 'point' ? L.muzzle || L.fur : L.fur, {}, 0.1);
+  // 透けた猫（リン）は、明るい口もとの色だとほっぺだけ丸く浮いて見えるので、頭の毛の色にそろえる
+  const cheekM = T(!ghost && (L.pattern === 'tuxedo' || L.pattern === 'point') ? L.muzzle || L.fur : L.fur, {}, 0.1);
   for (const s of [-1, 1]) {
     const geo = new THREE.SphereGeometry(0.15, 16, 12), CS = V3(1, 0.8, 0.9), CO = V3(s * 0.225, -0.13, 0.06);
     const pos = geo.attributes.position, nrm = geo.attributes.normal, p = V3(), n = V3(), h = V3();
@@ -523,7 +524,7 @@ function buildCat(key, opt = {}) {
   if (stone || ghost || plush) root.traverse(o => {
     if (!o.isMesh || o.userData.outline || o.userData.face) return;
     if (stone) { o.material = o.material.clone(); o.material.color.lerp(new THREE.Color('#c8b890'), 0.85); if (o.material.map && o !== feat) o.material.map = null; }
-    if (ghost) { o.material = o.material.clone(); o.material.transparent = true; o.material.opacity = 0.6; if (o.material.emissive) { o.material.emissive.set(L.ghostCol || '#8a6aff'); o.material.emissiveIntensity = 0.5; o.material.userData.e0 = o.material.emissive.clone(); o.material.userData.ei0 = 0.5; } }
+    if (ghost) { const see = o.material.transparent || o.material.alphaTest > 0; o.material = o.material.clone(); o.material.userData.see = see; if (see || !GFX.low) { o.material.transparent = true; o.material.opacity = 0.95; } if (o.material.emissive) { o.material.emissive.set(L.ghostCol || '#8a6aff'); o.material.emissiveIntensity = 0.5; o.material.userData.e0 = o.material.emissive.clone(); o.material.userData.ei0 = 0.5; } }
   });
   if (stone || ghost) { mats.length = 0; root.traverse(o => { if (o.isMesh && o.material.emissive && !mats.includes(o.material)) mats.push(o.material); }); }
   // ひげは細すぎて影の画像に写らないので、影を落とさない（影を描く回数を減らす）
@@ -658,6 +659,7 @@ function buildCat(key, opt = {}) {
   // 動かない部品をまとめる。頭（目の位置を測る・顔の模様が子）・手・武器の先など、ほかから位置を読む部品は残す。
   // 少し時間を進めて動いた部品（マオウの笏の羽など）も残す
   mergeRigid(root, [head, armR.paw, armL.paw, ...Object.values(extras).filter(o => o && o.isObject3D)], () => { model.update(0.1, 0.7); model.update(0.1, 1.9); });
+  if (ghost && !GFX.low) ghostDepth(root);   // 軽量の画質では、体をすかさない（奥行きの下描きのぶん、描く回数が 1 匹で 25〜35 増えるため）
   model.update(0, 0);
   return model;
 }
@@ -684,6 +686,20 @@ function catEarGeo(w, h, db, df, R = 12, S = 6) {
 }
 
 // 輪郭線だけのメッシュ（旋盤や板の衣装用）
+// 透けた体（影の猫・まぼろし）で、体にめりこんだ部品（ほっぺ・耳の根もと）とその輪郭線が、すけて見えないようにする：
+//   先に体の奥行きだけを描き、いちばん手前の面だけに色をのせる（崩れた迷宮の、昔の猫の面影と同じやり方）。
+//   奥行きは、不透明な物のいちばんあと（renderOrder 50）に描く。背景は先に描けているので穴があかず、技の光との前後も変わらない。輪郭線はその次に
+//   もとから透けている部品（材質の see）と、ひげなどの細い部品（MeshBasicMaterial）には、いらない
+const GHOST_DEPTH = {};
+function ghostDepth(root) {
+  const parts = []; root.traverse(o => { if (o.isMesh && !o.userData.solid && !o.userData.face) parts.push(o); });
+  for (const o of parts) {
+    if (o.userData.outline) { o.renderOrder = 51; continue; }
+    const mt = o.material; if (Array.isArray(mt) || mt.isMeshBasicMaterial || mt.isShaderMaterial || (mt.userData.see ?? (mt.transparent || mt.alphaTest > 0))) continue;
+    const dm = GHOST_DEPTH[mt.side] || (GHOST_DEPTH[mt.side] = new THREE.MeshBasicMaterial({ colorWrite: false, side: mt.side }));
+    const d = new THREE.Mesh(o.geometry, dm); d.userData.solid = true; d.renderOrder = 50; d.frustumCulled = o.frustumCulled; o.add(d);
+  }
+}
 function olMesh(geo, col, th) { const m = new THREE.Mesh(geo, outlineMat(col, th)); m.userData.outline = true; m.castShadow = false; return m; }
 // マントの形：上辺 wt・下辺 wb・丈 h、背中に沿って丸める（原点が上辺の中央、-Z が外側）
 function capeGeo(wt, wb, h, curve) {

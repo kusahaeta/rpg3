@@ -1023,7 +1023,7 @@ class BattleView extends BaseView {
     if (e.model.group.userData.king) return this.kingEnd(e);
     e.dying = true;
     const g = e.model.group, col = e.model.color;
-    g.traverse(o => { if (o.userData.outline) o.visible = false; if (o.material && !o.userData.outline) { o.material = o.material.clone(); o.material.transparent = true; } });
+    g.traverse(o => { if (o.userData.outline) o.visible = false; if (o.material && !o.userData.outline && !o.userData.solid) { o.material = o.material.clone(); o.material.transparent = true; } });
     for (let i = 0; i < 80; i++) {
       const p = V3(g.position.x + (Math.random() - 0.5) * e.model.radius * 2, Math.random() * e.model.height, g.position.z + (Math.random() - 0.5) * e.model.radius);
       this.p.emit(p, V3((Math.random() - 0.5) * 0.5, 1 + Math.random() * 2.5, (Math.random() - 0.5) * 0.5), hdr(col, 3), { life: 1.2, size: 0.1, drag: 0.8 });
@@ -1032,7 +1032,7 @@ class BattleView extends BaseView {
     GFX.tween(0.5, k => {
       g.scale.setScalar((e.model.group.userData.s0 || 1) * (1 - k * 0.3));
       g.position.y = -k * 0.3;
-      g.traverse(o => { if (o.material && o.material.transparent !== undefined && !o.userData.outline) o.material.opacity = 1 - k; });
+      g.traverse(o => { if (o.material && o.material.transparent !== undefined && !o.userData.outline && !o.userData.solid) o.material.opacity = 1 - k; });
     });
   }
   allyDown(u, instant) {

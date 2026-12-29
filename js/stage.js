@@ -259,7 +259,7 @@ class Actor {
   // 通信の相手はホログラムで映す
   makeHolo() {
     const mat = new THREE.MeshBasicMaterial({ color: hdr('#7fd8ff', 0.75), transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false });
-    this.m.group.traverse(o => { if (!o.isMesh) return; if (o.userData.outline || o.userData.face) o.visible = false; else o.material = mat; o.castShadow = false; });
+    this.m.group.traverse(o => { if (!o.isMesh) return; if (o.userData.outline || o.userData.face || o.userData.solid) o.visible = false; else o.material = mat; o.castShadow = false; });
     this.holoMat = mat; this.holo = true; this.alpha = 0; this.want = 0;
     const base = new THREE.Group(); this.v.scene.add(base); this.holoBase = base;
     const disc = new THREE.Mesh(new THREE.CircleGeometry(0.45, 32), new THREE.MeshBasicMaterial({ color: hdr('#7fd8ff', 1.4), transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide }));
@@ -390,24 +390,28 @@ function setLines(scene, set) {
   }
   return out;
 }
-// 影の姿：役を、黒く透けたシルエットにする（ふちの線は col で光る）。消すときに透明度を動かす素材を返す
-const SHADE_OPACITY = 0.82;
+// 影の姿：役を、黒く透けたシルエットにして、輪郭を col の光でふちどる（暗い所でも形がわかるように）。濃さ（0〜1）を変える関数を返す
 function shadeModel(m, col) {
-  const mats = [];
+  const set = [], rim = new THREE.Color(col).lerp(new THREE.Color('#ffffff'), 0.12).multiplyScalar(1.15);
+  let solid = false; m.group.traverse(o => { if (o.userData.solid) solid = true; });
+  if (!solid) ghostDepth(m.group);   // 透けない猫（クロ）にも、めりこんだ部品をかくす奥行きを足す
   m.group.traverse(o => {
-    if (!o.isMesh || !o.material || Array.isArray(o.material)) return;
-    const mt = o.material = o.material.clone();
-    if (o.userData.outline) { if (mt.color) mt.color.set(col); }
-    else {
-      if (mt.color) mt.color.set('#120a1e');
-      if (mt.map && !o.userData.face) mt.map = null;
-      if (mt.emissive) { mt.emissive.set(col); mt.emissiveIntensity = 0.3; mt.userData.e0 = mt.emissive.clone(); mt.userData.ei0 = 0.3; }
+    if (!o.isMesh || !o.material || Array.isArray(o.material) || o.userData.solid) return;
+    const mt = o.material = o.material.clone(); mt.transparent = true; o.castShadow = false;
+    if (o.userData.outline && mt.uniforms) {   // 輪郭線（outlineMat）：色と濃さはシェーダーの値。体のあとに描いて、体をすかして見えないように
+      mt.uniforms.color.value = rim; mt.uniforms.op = { value: 1 }; o.renderOrder = 1;
+      mt.fragmentShader = 'uniform vec3 color; uniform float op; void main(){ gl_FragColor = vec4(color, op); }';
+      set.push(k => { mt.uniforms.op.value = k; }); return;
     }
-    mt.transparent = true; mt.opacity = SHADE_OPACITY;
-    o.castShadow = false;
-    mats.push(mt);
+    if (mt.color) mt.color.set('#120a1e');
+    if (mt.map && !o.userData.face) mt.map = null;
+    if (mt.emissive) { mt.emissive.set(col); mt.emissiveIntensity = 0.07; mt.userData.e0 = mt.emissive.clone(); mt.userData.ei0 = 0.07; }
+    set.push(k => { mt.opacity = 0.88 * k; });
   });
-  return mats;
+  // うしろの淡いもや：黒い体が、暗い背景から浮いて見える
+  const hz = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(col, 0.5), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+  hz.scale.set(2.3, 2.1, 1); hz.position.y = 0.98; hz.renderOrder = -1; m.group.add(hz); set.push(k => { hz.material.opacity = k; });
+  const f = k => set.forEach(g => g(k)); f(1); return f;
 }
 // しっぽをからめる形（演出 tailWrap）：となりに並ぶ間、しっぽの節の長さ、からめたしっぽの長さ、らせんの半径・ひと巻きの長さ、
 //   らせんの始まり（根もとのあいだから上・うしろへ）、軸のうしろへのかたむき（上 1 に対して）、根もとから出る向き [うしろ, 上]・らせんへ入る手前の長さ（m）、
@@ -537,7 +541,7 @@ class StageView extends BaseView {
         if (o.weapon === false || (!foe && o.weapon !== true && key !== 'shiro')) a.showWeapon(false);
         if (o.item) a.hold(o.item);
         if (o.f && m.face) m.face.set(o.f);
-        if (o.shade) a.shadeMats = shadeModel(m, o.shade);   // shade：黒く透けた影の姿（色は、ふちの光）
+        if (o.shade) a.shade = shadeModel(m, o.shade);   // shade：黒く透けた影の姿（色は、ふちの光）
         this.actors[id] = a;
         if (!foe) this.party.push(a);
       });
@@ -818,7 +822,7 @@ class StageView extends BaseView {
     each(d.lift, (a, v) => { const y0 = a.lift; GFX.tween(0.5, e => { a.lift = lerp(y0, v, e); }); });
     const foeIn = d.enter ? [].concat(d.enter).map(k => this.enter(k, d.enterFx)).includes(true) : false;
     // 影の姿（shade）は、ゆっくり闇にとけるように消える
-    if (d.exit) [].concat(d.exit).forEach(k => { const a = this.actors[k]; if (a) GFX.tween(a.shadeMats ? 1.2 : 0.5, e => { a.alpha = 1 - e; if (a.shadeMats) a.shadeMats.forEach(mt => { mt.opacity = SHADE_OPACITY * (1 - e); }); }).then(() => { a.m.group.visible = false; }); });
+    if (d.exit) [].concat(d.exit).forEach(k => { const a = this.actors[k]; if (a) GFX.tween(a.shade ? 1.2 : 0.5, e => { a.alpha = 1 - e; if (a.shade) a.shade(1 - e); }).then(() => { a.m.group.visible = false; }); });
     if (d.defeat) [].concat(d.defeat).forEach(k => Object.values(this.actors).filter(a => a.base === k).forEach(a => { a.dead = 0.001; a.m.flash('#ffffff', 1.2); }));
     const played = Sfx.played;
     if (d.fx) [].concat(d.fx).forEach(f => { const i = f.indexOf(':'), n = i < 0 ? f : f.slice(0, i), arg = i < 0 ? undefined : f.slice(i + 1); const h = this.hooks[n]; if (h) h.call(this, arg); else if (n === 'glow') this.chestGlow(arg); });
@@ -842,7 +846,7 @@ class StageView extends BaseView {
     const list = Object.values(this.actors).filter(a => (one ? a.key === one : a.key === k || a.base === k) && !(a.dead > 0));
     list.forEach((a, i) => {
       a.m.group.visible = true; a.alpha = 1;
-      if (a.shadeMats) GFX.tween(1.0, e => a.shadeMats.forEach(mt => { mt.opacity = SHADE_OPACITY * e; }));   // 影の姿は、闇からにじみ出る
+      if (a.shade) GFX.tween(1.0, e => a.shade(e));   // 影の姿は、闇からにじみ出る
       if (a.still) { a.still = false; a.m.critter.setPose(POSES.ready); a.m.critter.face.shut = false; a.faceT = this.O.clone(); }   // 石像が目をさまして、一行のほうを向く
       if (style === 'quiet') return;
       const p = a.pos.clone(); p.y += 1 + a.lift;
