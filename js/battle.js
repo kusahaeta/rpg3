@@ -1572,8 +1572,10 @@ class Battle {
     this.announce(e.name, mv.name, e.def.color);
     if (mv.type === 'charge') {
       e.charging = mv.next; this.pulse(e, 'powerup', 900); Sfx.enemy();
+      this.updateUnit(e);
+      if (this.v && mv.dark) { await this.v.lightsOut(e); await wait(250); return; }
       if (this.v) this.v.chargeFx(e);
-      this.updateUnit(e); await wait(900); return;
+      await wait(900); return;
     }
     // 休む（二度寝など）：最大 HP の value 分を回復
     if (mv.type === 'rest') {

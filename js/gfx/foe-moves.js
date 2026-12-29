@@ -427,8 +427,9 @@ const FOE_MOVES = {
     this.unfocus(); this.sway = 0.15;
     this.cut(V3(cen.x + 1.2, 0.7, cen.z + 4.6), V3(cen.x, 3.0, moonAt.z - 1), { fov: 50 });
     this.setCam(V3(cen.x + 0.6, 0.9, cen.z + 5.2), V3(cen.x, 3.2, moonAt.z - 1), { speed: 0.8 });
-    // ① 空から光が消えていく
-    GFX.tween(0.6, k => { U.tint.value.setRGB(1 - 0.55 * k, 1 - 0.62 * k, 1 - 0.4 * k); U.desat.value = 0.25 * k; }, Ease.out, true);
+    // ① 世界の光は、ためているあいだに消えている（lightsOut）。まだなら、ここで画面ごと沈める
+    const T = this.drain ? [0.12, 0.16, 0.04] : [0.55, 0.62, 0.4], gray = this.drain ? 0 : 0.25;
+    GFX.tween(0.6, k => { U.tint.value.setRGB(1 - T[0] * k, 1 - T[1] * k, 1 - T[2] * k); U.desat.value = gray * k; }, Ease.out, true);
     Sfx.tone(70, 1.6, 'sawtooth', 0.08, -20); Sfx.noise(1.4, 0.08, 300);
     // ② 思い出のかけらが、うずを巻いて空へのぼる
     const plates = [];
@@ -476,7 +477,7 @@ const FOE_MOVES = {
     for (const t of ts) this.foeKnock(t, V3(0, 0, 1), 0.45);
     await GFX.delay(0.5);
     // 空がもどる
-    GFX.tween(0.6, k => { U.tint.value.setRGB(0.45 + 0.55 * k, 0.38 + 0.62 * k, 0.6 + 0.4 * k); U.desat.value = 0.25 * (1 - k); }, Ease.out, true);
+    GFX.tween(0.6, k => { U.tint.value.setRGB(1 - T[0] * (1 - k), 1 - T[1] * (1 - k), 1 - T[2] * (1 - k)); U.desat.value = gray * (1 - k); }, Ease.out, true);
     this.setFov(38); this.sway = 0.2;
   },
   // 星のない夜（第二形態のコドク）：王がマントをひらき、その中の夜空へ、画面ごと吸いこまれる。

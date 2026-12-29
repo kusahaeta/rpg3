@@ -4022,9 +4022,10 @@ class ZoneKit {
   }
   put(key, x, y, z, s, rot, color) { if (key === 'rock') this.stone(x, y, z, s, rot, color); else this.part(key).list.push([x, y, z, s, rot, color]); }
   // 石を一つ置く（rockShape の形）。(x, y, z)：形の中心、s：大きさ（数か [x, y, z]。半径 1 の石の何倍か）、rot：[x, y, z] の回り、col：色（ZMAT の名前・色）
-  stone(x, y, z, s, rot, col = 'rock') {
+  //   lod：形の細かさ（0〜2。なければ大きさから）
+  stone(x, y, z, s, rot, col = 'rock', lod) {
     const m = Array.isArray(s) ? Math.max(s[0], s[1], s[2]) : s;
-    const G = rockShape(posHash(x * 1.7, z * 1.3) % ROCK_N, m < 0.3 ? 0 : m < 1.6 ? 1 : 2);
+    const G = rockShape(posHash(x * 1.7, z * 1.3) % ROCK_N, lod ?? (m < 0.3 ? 0 : m < 1.6 ? 1 : 2));
     const tilt = rot && (Math.abs(rot[0]) > 0.3 || Math.abs(rot[2]) > 0.3);
     (this.stones = this.stones || []).push([x, y, z, s, rot, col, G, tilt ? G.all : G.idx]);
   }
@@ -9299,14 +9300,15 @@ class ZoneKit {
         const th = j / rs * Math.PI * 2 + tw, cs = Math.cos(th), sn = Math.sin(th), { r: rr, lob } = radius(t, j, rs);
         const x = q[0] + (nx0 * cs + bx * sn) * rr, y = q[1] + (ny0 * cs + by * sn) * rr, z = q[2] + (nz0 * cs + bz * sn) * rr;
         // 陰：地面ぎわほど暗く（土にうもれる所）、筋のくぼみも暗く
-        const ao = (0.55 + 0.45 * Math.min(1, Math.max(0, (y - this.gy(x, z) + 0.1) / (o.r * 1.3))) ** 0.7) * (0.8 + 0.2 * Math.min(1, Math.max(0, (lob - 0.85) / 0.3))) * o.tint;
+        const ao = (o.open ? 1 : 0.55 + 0.45 * Math.min(1, Math.max(0, (y - this.gy(x, z) + 0.1) / (o.r * 1.3))) ** 0.7) * (0.8 + 0.2 * Math.min(1, Math.max(0, (lob - 0.85) / 0.3))) * o.tint;
         b.P.push(x, y, z); b.U.push(j / rs * o.uRep, len / o.vLen); b.C.push(ao, ao * 0.98, ao * 0.95);
       }
     }
     for (let i = 0; i < ts.length - 1; i++) for (let j = 0; j < rs; j++) { const a = n0 + i * (rs + 1) + j, d = a + rs + 1; b.I.push(a, a + 1, d, a + 1, d + 1, d); }   // 外向きの面（輪は N→B の向きにまわるので、この並びで外を向く）
   }
   // 区画の根をまとめて描く（flush から）。法線は面から求め、輪のつなぎ目（u が 0 と 1 の重なった頂点）は平均して、すじが出ないように
-  flushRoots() {
+  //   mat：材質（なければ苔のある樹皮 lushRootMat）。作った Mesh を返す
+  flushRoots(mat) {
     const b = this.rootBuf; if (!b) return; this.rootBuf = null;
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(b.P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(b.U, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(b.C, 3));
@@ -9317,8 +9319,8 @@ class ZoneKit {
       N[a] = N[c] = x / l; N[a + 1] = N[c + 1] = y / l; N[a + 2] = N[c + 2] = z / l;
     }
     g.computeBoundingSphere();
-    const m = new THREE.Mesh(g, this.mc.lushRoot || (this.mc.lushRoot = lushRootMat())); m.castShadow = m.receiveShadow = true;
-    this.scene.add(m);
+    const m = new THREE.Mesh(g, mat || this.mc.lushRoot || (this.mc.lushRoot = lushRootMat())); m.castShadow = m.receiveShadow = true;
+    this.scene.add(m); return m;
   }
   // 光る水晶の塊
   // 光る鉱石：小さな水晶の群れ（高さ 0.3〜0.7m ほど。根もとの岩から、少しずつかたむいて生える）
@@ -9330,8 +9332,8 @@ class ZoneKit {
   }
   // 石筍
   stalag(x, z, h = 3) { const m = this.mesh(new THREE.ConeGeometry(0.5 + h * 0.12, h, 6), 'rockDark', x, h / 2, z, { ry: this.r() * 3 }); this.col(x, z, 0.4 + h * 0.1, h); return m; }
-  floatRock(x, z, y, s = 1) {
-    const m = this.stoneMesh('darkStone', posHash(x, z), s < 1.6 ? 1 : 2); m.scale.set(s, s * 0.6, s); m.position.set(x, y + this.gy(x, z), z); m.rotation.y = this.r() * 3; this.add(m);
+  floatRock(x, z, y, s = 1, col = 'darkStone') {
+    const m = this.stoneMesh(col, posHash(x, z), s < 1.6 ? 1 : 2); m.scale.set(s, s * 0.6, s); m.position.set(x, y + this.gy(x, z), z); m.rotation.y = this.r() * 3; this.add(m);
     const y0 = m.position.y, ph = this.r() * 6; this.tick((dt, t) => { m.position.y = y0 + Math.sin(t * 0.6 + ph) * 0.4; m.rotation.y += dt * 0.1; });
   }
   candy(x, z, s = 1) {
@@ -9364,6 +9366,108 @@ class ZoneKit {
     }
   }
 }
+
+// ============================================================
+//  世界の果て（ZONE_BUILD.worldEnd）の部品：霧の海・岩盤のふち・浮かぶ岩山・割れた石畳・くずれた柱
+// ============================================================
+Object.assign(ZoneKit.prototype, {
+  // 奈落の底の霧の海。岩盤の裏・根・石は、低いほど霧の色にとける（abyssMist）
+  abyssSea() {
+    const m = new THREE.Mesh(new THREE.CircleGeometry(390, 64), mistSeaMat(THEMES.end.horizon));
+    m.rotation.x = -Math.PI / 2; m.position.y = ABYSS_MIST.y; this.scene.add(m);
+    abyssMist(this.stoneMat()); if (this.v.arch) { abyssMist(this.v.arch.mats.rock); abyssMist(this.v.arch.mats.floor); }
+    return m.material.uniforms;
+  },
+  // 岩の面をまとめる束（頂点の色。材質は石 stoneMat と同じ＝霧にとける）。区画の組み立ての最後に、置いた石といっしょに描かれる
+  abyssMesh(P, C, I) {
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); g.computeBoundingSphere();
+    const m = new THREE.Mesh(g, this.stoneMat()); m.receiveShadow = true; this.scene.add(m); return m;
+  },
+  // 浮かぶ岩山：上は平ら（ふちはいびつ）、下は段になりながらとがる。(x, y, z)：上面のまん中、r：半径。o.n：まわりの角の数
+  abyssIsle(x, y, z, r, ry = 0, sx = 1, sz = 1, o = {}) {
+    const n = o.n || 16, ph = posHash(x, z) % 97, dp = 0.62 + (ph % 13) / 13 * 0.6,   // dp：下へのびる長さ（岩山ごとに変える）
+      P = [], C = [], I = [], c0 = new THREE.Color(o.col || '#5a4a70');
+    //   輪ごとの [半径の割合, 高さ（r の何倍か）, 明るさ]
+    const RG = [[0.55, 0.02, 1.12], [0.97, 0, 1.2], [1.04, -0.1, 1], [0.9, -0.34, 0.78], [0.72, -0.62, 0.9], [0.5, -1.05, 0.66], [0.3, -1.5, 0.74], [0.12, -2.05, 0.55]];
+    const cs = Math.cos(ry), sn = Math.sin(ry), add = (a, k, dy, b) => {
+      const w = 1 + (fnoise(Math.cos(a) * 1.7 + ph, dy * 1.9, Math.sin(a) * 1.7) - 0.5) * (dy > -0.05 ? 0.42 : 0.7), lx = Math.cos(a) * r * k * w * sx, lz = Math.sin(a) * r * k * w * sz;
+      P.push(x + lx * cs + lz * sn + (dy < -0.5 ? Math.sin(ph) * r * -dy * 0.14 : 0), y + dy * r * (dy < -0.2 ? dp : 1) + (dy < -0.05 ? (fnoise(Math.cos(a) * 2.3, ph, Math.sin(a) * 2.3) - 0.5) * r * 0.45 : 0), z - lx * sn + lz * cs);
+      const v = b * (0.88 + 0.24 * fnoise(a * 3 + ph, dy * 6, 1)); C.push(c0.r * v, c0.g * v, c0.b * v); };
+    P.push(x, y + 0.03 * r, z); C.push(c0.r * 1.1, c0.g * 1.1, c0.b * 1.1);
+    for (const [k, dy, b] of RG) for (let i = 0; i < n; i++) add(i / n * Math.PI * 2, k, dy, b);
+    P.push(x + Math.sin(ph) * r * 0.34, y - 2.4 * r * dp, z); C.push(c0.r * 0.5, c0.g * 0.5, c0.b * 0.5);
+    for (let i = 0; i < n; i++) I.push(0, 1 + (i + 1) % n, 1 + i);
+    for (let q = 0; q < RG.length - 1; q++) for (let i = 0; i < n; i++) { const a = 1 + q * n + i, b = 1 + q * n + (i + 1) % n; I.push(a, b, b + n, a, b + n, a + n); }
+    const l = 1 + (RG.length - 1) * n, e = P.length / 3 - 1; for (let i = 0; i < n; i++) I.push(l + i, l + (i + 1) % n, e);
+    return this.abyssMesh(P, C, I);
+  },
+  // 遠くの岩山の影：もとは一つの大地だったものの、ちぎれた岩が、霧の海に点々とうかぶ（区画の外。近づけない）
+  abyssFar() {
+    for (const [x, z, y, r] of [[-78, -8, 3, 9], [-96, -52, 12, 13], [-62, -96, 2, 8], [-30, -128, 20, 15], [34, -132, 6, 12], [70, -92, 16, 11], [98, -30, 4, 14], [74, 16, 12, 8], [88, 62, 2, 12], [-84, 44, 14, 11], [-58, 78, 4, 9], [58, -14, -3, 5], [-54, 14, -2, 5]])
+      this.abyssIsle(x, y, z, r, x * 0.3, 1 + (x % 7) * 0.03, 1, { n: 14, col: '#483a60' });
+  },
+  // 岩盤と地面のふち（奈落に面した辺）：いびつな岩を外へはみ出させて、マスの角ばった形をくずす。上は床とほとんど同じ高さ（歩ける範囲は変わらない）。
+  //   ふちの下には大きな岩、ふちの内がわには小さなかけらを散らす
+  abyssRim(cols) {
+    const T = this.T, h2 = (a, b) => (posHash(a, b) % 1000) / 1000;
+    for (let i = 0; i < T.kind.length; i++) {
+      if (T.kind[i] !== TK.FLOOR) continue;
+      const c = T.colOf(i), r = T.rowOf(i), cx = T.cx(c), cz = T.cz(r), y = T.h[i];
+      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const j = T.idx(c + dc, r + dr); if (j >= 0 && T.kind[j] !== TK.VOID) continue;   // 根の坂のつけ根には置かない
+        const ex = cx + dc, ez = cz + dr, k = h2(ex, ez), col = cols[Math.floor(k * 3)];
+        for (const s of k < 0.35 ? [0] : [-0.52, 0.5]) {
+          const q = h2(ex + s * 3.1, ez - s * 1.7), w = (s ? 0.72 : 1.15) + q * 0.45, ht = 0.8 + q * 0.7, off = 0.18 + h2(ez + s, ex) * 0.55, px = ex + dc * off + dr * s, pz = ez + dr * off + dc * s;
+          this.stone(px, y + 0.03 + q * 0.1 - 0.9 * ht, pz, [w, ht, w * (0.8 + k * 0.4)], [0, q * 6.28, 0], col);
+        }
+        // ふちの下の大きな岩（2 辺に 1 つ）：下へのびて、岩盤の厚みをいびつに
+        if (h2(ez * 1.3, ex * 0.7) < 0.5) { const q = h2(ex * 2.1, ez), w = 1.15 + q * 0.6; this.stone(ex - dc * 0.35, y - 2.3 - q * 1.2, ez - dr * 0.35, [w, 1.55, w], [0, q * 6.28, 0], cols[1], 1); }
+        // 入口の地面の高い崖：岩肌から、大きな岩がところどころ張り出す
+        if (y > 17) for (let d = 3; d < 26; d += 3.2) { const q = h2(ex + d, ez * 1.7 - d); if (q < 0.55) { const w = 1.3 + q * 2.2; this.stone(ex + dr * (q * 3 - 0.8), y - d - q * 2, ez + dc * (q * 3 - 0.8), [w, 1.1 + q * 1.6, w], [0, q * 11, 0], cols[Math.floor(q * 5) % 3], 1); } }
+        // ふちの内がわのかけら
+        if (h2(ex * 0.9, ez * 2.3) < 0.45) { const q = h2(ez, ex * 1.9), s = 0.09 + q * 0.16; this.stone(cx + dc * (0.1 + q * 0.6) + dr * (k - 0.5) * 1.6, y + s * 0.3, cz + dr * (0.1 + q * 0.6) + dc * (k - 0.5) * 1.6, s, [0, q * 6.28, 0], cols[0]); }
+      }
+    }
+  },
+  // 闘技場の石畳：同心円にならべた敷石。古く割れて、ところどころ欠け、少しずつかたむいている
+  abyssPaving(x, z, R) {
+    const P = [], C = [], I = [], y0 = this.gy(x, z), col = new THREE.Color('#645480'), rnd = this.treeRand(x, z, 9);
+    const tile = (r0, r1, a0, a1, y, b) => {
+      const n = Math.max(2, Math.round((a1 - a0) * r1 / 0.7)), v0 = P.length / 3, tx = (rnd() - 0.5) * 0.002, tz = (rnd() - 0.5) * 0.002;
+      for (let i = 0; i <= n; i++) { const a = a0 + (a1 - a0) * i / n; for (const [r, d] of [[r0, 0], [r0, 1], [r1, 1], [r1, 0]]) { const e = d ? (r === r0 ? 0.03 : -0.03) : 0, px = Math.cos(a) * (r + e), pz = Math.sin(a) * (r + e); P.push(x + px, d ? y + px * tx + pz * tz : y0 - 0.1, z + pz); const v = b * (d ? 1 : 0.4); C.push(col.r * v, col.g * v, col.b * v); } }
+      for (let i = 0; i < n; i++) for (let q = 0; q < 3; q++) { const a = v0 + i * 4 + q, b2 = a + 4; I.push(a, b2, a + 1, a + 1, b2, b2 + 1); }
+      for (const e of [0, n]) { const a = v0 + e * 4; e ? I.push(a, a + 2, a + 1, a, a + 3, a + 2) : I.push(a, a + 1, a + 2, a, a + 2, a + 3); }
+    };
+    for (let r = 0.9, k = 0; r < R - 0.2; k++) {
+      const w = [1.15, 0.9, 1.3][k % 3], r1 = Math.min(R, r + w), n = Math.max(5, Math.round(r1 * 6.28 / 1.9)), off = rnd() * 6;
+      for (let i = 0; i < n; i++) {
+        if (rnd() < 0.05 + 0.3 * Math.max(0, r / R - 0.55)) continue;   // 欠けた敷石（外がわほど多い）
+        const g = 0.045 / r1, a0 = off + i / n * Math.PI * 2 + g, a1 = off + (i + 1) / n * Math.PI * 2 - g, y = y0 + 0.012 + rnd() * 0.016, b = 0.78 + rnd() * 0.36;
+        if (rnd() < 0.16) { const m = a0 + (a1 - a0) * (0.35 + rnd() * 0.3); tile(r, r1 - 0.045, a0, m - g * 0.5, y, b); tile(r, r1 - 0.045, m + g * 0.5, a1, y - 0.005, b * 0.92); }   // 割れた敷石
+        else tile(r, r1 - 0.045, a0, a1, y, b);
+      }
+      r = r1;
+    }
+    return this.abyssMesh(P, C, I);
+  },
+  // くずれた柱：たて溝のある石の柱。折れ口はぎざぎざで、上のかけらが根もとにころがる（乱数と当たり判定は pillarBroken と同じ）
+  abyssPillar(x, z, h) {
+    if (this.inBattleView(x, z, 0.75)) { this.r(); return; }
+    this.r(); this.col(x, z, 0.6, h);
+    const P = [], C = [], I = [], y0 = this.gy(x, z), n = 20, rnd = this.treeRand(x, z, 4), ph = rnd() * 6, lx = (rnd() - 0.5) * 0.07, lz = (rnd() - 0.5) * 0.07, col = new THREE.Color('#62547a');
+    const ring = (y, r, b, fl, jag) => { for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2, rr = r * (fl && i % 2 ? 0.9 : 1), dy = jag ? (fnoise(Math.cos(a) * 1.3 + ph, 2, Math.sin(a) * 1.3) - 0.5) * jag : 0; P.push(x + Math.cos(a) * rr + lx * y, y0 + y + dy, z + Math.sin(a) * rr + lz * y); const v = b * (fl && i % 2 ? 0.72 : 1) * (0.9 + 0.2 * fnoise(a * 2, y, ph)); C.push(col.r * v, col.g * v, col.b * v); } };
+    const RS = [[0, 0.95, 0.5], [0.2, 0.95, 0.95], [0.24, 0.78, 0.8], [0.42, 0.8, 0.95], [0.5, 0.62, 0.7, 1]];
+    for (let y = 1.4; y < h - 0.5; y += 1.3) RS.push([y - 0.02, 0.6, 0.92, 1], [y, 0.56, 0.5, 1], [y + 0.03, 0.6, 0.95, 1]);   // 積んだ石の継ぎ目
+    RS.push([h, 0.57, 1, 1, 0.9], [h - 0.12, 0.3, 0.75, 0, 0.7]);
+    for (const [y, r, b, fl, jag] of RS) ring(y, r, b, fl, jag);
+    P.push(x + lx * h, y0 + h - 0.2, z + lz * h); C.push(col.r * 0.7, col.g * 0.7, col.b * 0.7);
+    for (let q = 0; q < RS.length - 1; q++) for (let i = 0; i < n; i++) { const a = q * n + i, b = q * n + (i + 1) % n; I.push(a, a + n, b + n, a, b + n, b); }
+    const l = (RS.length - 1) * n, e = P.length / 3 - 1; for (let i = 0; i < n; i++) I.push(l + i, e, l + (i + 1) % n);
+    this.abyssMesh(P, C, I).castShadow = true;
+    // 根もとのかけら
+    for (let i = 0; i < 4; i++) { const a = rnd() * 6.28, d = 0.95 + rnd() * 0.5, s = 0.14 + rnd() * 0.2, px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d; if (!this.inBattleView(px, pz, 0.3)) this.stone(px, this.gy(px, pz) + s * 0.4, pz, s, [0, a * 3, 0], '#62547a'); }
+  },
+});
 
 // 土の模様（小石とまだら）。地図の土の道（field-terrain.js）と見た目をそろえる。一辺 DIRT_TILE m で繰り返す
 const DIRT_TILE = 3;
@@ -12678,9 +12782,10 @@ const ZONE_BUILD = {
   // ---------------- 第八章 ----------------
   // 世界の果て：奈落に浮かぶ石の道、浮かぶ岩、果ての闘技場
   worldEnd(K) {
-    K.mesh(new THREE.RingGeometry(8, 8.3, 64), K.glow('#b8a8ff', 2), 0, 0.05, -30, { rx: -Math.PI / 2, noShadow: true });
-    K.mesh(new THREE.RingGeometry(5, 5.15, 64), K.glow('#ff8ab8', 2), 0, 0.05, -30, { rx: -Math.PI / 2, noShadow: true });
-    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; if (Math.sin(a) > 0.8) continue; K.pillarBroken(Math.cos(a) * 12, -30 + Math.sin(a) * 9, 2 + K.r() * 4, false, 'darkStone'); }
+    const ROCK = ['#5c4c74', '#4e4064', '#68567e'];
+    if (K.v.hooks) K.v.hooks.drains = true;   // 世界の材質が、色と光の消える技（WORLD_DRAIN）を受ける
+    const sea = K.abyssSea(); K.abyssPaving(0, -30, 9.2);
+    for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2 + Math.PI / 8; if (Math.sin(a) > 0.8) continue; K.abyssPillar(Math.cos(a) * 12, -30 + Math.sin(a) * 9, 2 + K.r() * 4); }
     // 世界じゅうの根が伝ってくる岩盤（区画の外の奈落に浮かぶ飾り。歩けない）：根の名前ごとに [x, z, 上面の高さ, 半径]
     // 根は闇の上からたれさがる（c8_03「見上げると、闇の上から、何本もの根がたれさがっていた」）。岩盤A（12）から北を見上げた画の空に入るよう、
     // 上の岩盤は高く、霧にとけない近さに置く
@@ -12691,13 +12796,9 @@ const ZONE_BUILD = {
       valley: [[24, -72, 34, 5], [16, -56, 14, 4.4]],
       castle: [[52, -48, 28, 5], [34, -41, 11, 4]],
     };
-    // 岩盤：厚い板（上は石、ふちはすこしゆがむ）と、下へとがった岩肌
-    for (const [x, z, y, r] of Object.values(ISLES).flat()) {
-      const ry = K.r() * Math.PI, sx = 0.85 + K.r() * 0.3, sz = 0.85 + K.r() * 0.3;
-      const slab = K.mesh(new THREE.CylinderGeometry(r, r * 0.9, 2.4, 9), 'purpleStone', x, y - 1.2, z, { abs: true, ry });
-      const cone = K.mesh(new THREE.ConeGeometry(r * 0.9, r * 1.6, 9), 'darkStone', x, y - 2.4 - r * 0.8, z, { abs: true, ry, rx: Math.PI });
-      for (const m of [slab, cone]) { m.scale.x = sx; m.scale.z = sz; }
-    }
+    // 岩盤：上は平らで、下へとがった岩山（乱数は、もとの岩盤と同じだけ進める）
+    for (const [x, z, y, r] of Object.values(ISLES).flat()) { const ry = K.r() * Math.PI, sx = 0.85 + K.r() * 0.3, sz = 0.85 + K.r() * 0.3; K.abyssIsle(x, y, z, r * 1.12, ry, sx, sz); }
+    K.abyssFar(); K.abyssRim(ROCK);
     // 奈落に浮かぶ岩：石の道や地面、岩盤に重ならない、奈落の上だけに
     const overVoid = (x, z) => [[0, 0], [2.5, 0], [-2.5, 0], [0, 2.5], [0, -2.5]].every(([dx, dz]) => { const j = K.T.at(x + dx, z + dz); return j < 0 || K.T.kind[j] === TK.VOID; })
       && Object.values(ISLES).flat().every(([ix, iz, , ir]) => Math.hypot(x - ix, z - iz) > ir + 3);
@@ -12705,7 +12806,7 @@ const ZONE_BUILD = {
     const upView = (x, z, y) => Math.abs(x) < 12 && z < 14 && y > 8;
     for (let i = 0, n = 0; i < 80 && n < 18; i++) {
       const x = (K.r() - 0.5) * 70, z = (K.r() - 0.5) * 90, y = -6 + K.r() * 26, s = 0.8 + K.r() * 2;
-      if (overVoid(x, z) && !upView(x, z, y)) { K.floatRock(x, z, y, s); n++; }
+      if (overVoid(x, z) && !upView(x, z, y)) { K.floatRock(x, z, y, s, ROCK[n % 3]); n++; }
     }
     // 樹の根：根もとの樹から地面を這ってきて、南の土手から入口の地面（18）に出る。北のふちで地面がとぎれると、根の坂（歩ける）になって
     // 岩盤A（12）へ下り、岩盤の南のへりの外を伝って西のはしへ（へりの上は c8_03 で一行が立つので、根は床より下）。そこから根の坂で岩盤B（6）へ下り、十字の橋を東へ這って、東の小島から根の坂で
@@ -12719,11 +12820,24 @@ const ZONE_BUILD = {
       V3(-20.4, 5.3, -4.4), V3(-20.8, 5.3, -7.6), V3(-18.4, 5, -10.6), V3(-12, 4.9, -11), V3(0, 4.9, -11), V3(12, 4.9, -11), V3(17, 5, -11.6), V3(18, 5.1, -13),
       ramp(18, -14, 6), ramp(18, -21, 3), ramp(18, -28, 0),
       V3(19.4, -2.4, -29.6), V3(21, -8, -31.5), V3(17, -16, -38), V3(8, -24, -46)];
-    K.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(rootPath, false, 'centripetal'), 480, 1.3, 12, false), rootMat(0.6), 0, 0, 0, { abs: true, noShadow: true });
+    // 根の筒（rootTube）：樹皮の筋のふくらみは、歩く根（flat）ではひかえめに（足が浮いたり、めりこんだりしない）
+    const tube = (curve, r, n, rs, mat, o = {}) => {
+      curve.arcLengthDivisions = n * 4; const L = curve.getLength(), ph = o.ph || 0, amp = o.flat ? 0.3 : 1, U = V3(), LUT = curve.getSpacedPoints(n * 2);
+      const C = (t, q) => { const f = Math.min(1, Math.max(0, t)) * n * 2, a = Math.min(n * 2 - 1, Math.floor(f)); U.copy(LUT[a]).lerp(LUT[a + 1], f - a); q[0] = U.x; q[1] = U.y; q[2] = U.z; return q; };
+      const radius = (t, j, m) => { const f = j / m * Math.PI * 2, lob = 1 + amp * (0.12 * Math.sin(3 * f) + 0.06 * Math.sin(5 * f + ph) + 0.05 * Math.sin(2 * f + t * L * 0.25 + ph)); return { r: r * (o.taper ? 1 - o.taper * t * t : 1) * lob, lob }; };
+      const ts = []; for (let i = 0; i <= n; i++) ts.push(i / n);
+      K.rootTube(C, radius, ts, rs, { twist: o.flat ? 0.05 : 0.16, uRep: Math.max(1, Math.round(r * 3.4)), vLen: 3.6, tint: 1, r, open: true });
+      return K.flushRoots(mat);
+    };
+    const mainMat = abyssRootMat();
+    const main = tube(new THREE.CatmullRomCurve3(rootPath, false, 'centripetal'), 1.3, 330, 12, mainMat, { flat: true }); main.castShadow = false;
+    // 床を這っている所：根の上に立つ高さ（FieldView.gy）
+    { const L = [], c = new THREE.CatmullRomCurve3(rootPath, false, 'centripetal'), T = K.T; for (const p of c.getSpacedPoints(400)) { const i = T.at(p.x, p.z); if (i >= 0 && T.kind[i] === TK.FLOOR && p.y + 1.3 > T.h[i] && p.y < T.h[i]) L.push(p); }
+      T.rootTop = (x, z, y) => { let h = y; for (const p of L) { const d = (p.x - x) ** 2 + (p.z - z) ** 2; if (d < 1.69 && Math.abs(p.y - y) < 1.4) h = Math.max(h, p.y + Math.sqrt(1.69 - d)); } return h; }; }
     // 世界じゅうの根の先：地中深くの果てには、各地からのびた根が行きついている。どの根も、樹の根と同じように、遠くの闇から
     // 浮かぶ岩盤（ISLES）を一つずつ伝って下り、闘技場のふち（rim）から床に這い上がって、先（tip）は柱の輪の外にとどく。
     // 最終決戦では、根を伝って届いた声で一本ずつ光る（hooks.rootVoice。strong は村で重ねた声：押しかえされずに光りつづけ、ほかの根も光りなおす）
-    const tips = {}, P = V3(), Q = V3(), SEG = 160, RAD = 10;
+    const tips = {}, SEG = 160, RAD = 10, x0 = key => key.length * 1.7 + key.charCodeAt(0);
     const reach = (key, from, rim, tip, r) => {
       const pts = [from], sag = (a, b) => a.clone().lerp(b, 0.5).add(V3(0, -0.8 - Math.abs(a.y - b.y) * 0.15, 0));
       let prev = from;
@@ -12735,11 +12849,8 @@ const ZONE_BUILD = {
       });
       pts.push(sag(prev, rim), rim, tip);
       const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal');
-      const geo = new THREE.TubeGeometry(curve, SEG, r, RAD, false), pos = geo.attributes.position;
       // 先へ向かって、半分の太さまで細くなる
-      for (let i = 0; i <= SEG; i++) { const t = i / SEG, k = 1 - 0.5 * t * t; curve.getPointAt(t, P); for (let j = 0; j <= RAD; j++) { const n = i * (RAD + 1) + j; Q.fromBufferAttribute(pos, n).sub(P).multiplyScalar(k).add(P); pos.setXYZ(n, Q.x, Q.y, Q.z); } }
-      geo.computeVertexNormals();
-      const mat = rootMat(0.1); K.scene.add(new THREE.Mesh(geo, mat));
+      const mat = abyssRootMat(); tube(curve, r, SEG, RAD, mat, { taper: 0.5, ph: x0(key) }).castShadow = false;
       tips[key] = { curve, mat, end: tip, glow: 0, target: 0 };
     };
     // 太さ：樹の根（半径1.3）と同じくらい。上の闇から、たれさがってくる
@@ -12748,10 +12859,14 @@ const ZONE_BUILD = {
     reach('village', V3(2, 110, -90), V3(0.5, -0.4, -42.8), V3(0, -0.5, -41), 1.7);
     reach('valley', V3(28, 100, -82), V3(8.6, -0.4, -42.6), V3(8, -0.5, -39), 1.4);
     reach('castle', V3(60, 90, -54), V3(18.6, -0.4, -35), V3(15, -0.5, -32), 1.4);
-    const dark = new THREE.Color('#6a4a2a'), lit = new THREE.Color('#ffe08a');
-    K.tick(dt => { for (const T of Object.values(tips)) { T.glow += (T.target - T.glow) * Math.min(1, dt * 5); T.mat.emissive.copy(dark).lerp(lit, Math.min(1, T.glow)); T.mat.emissiveIntensity = 0.1 + T.glow * 2.4; } });
+    const dark = new THREE.Color('#4a3a26'), lit = new THREE.Color('#ffe08a');
+    K.tick(dt => { for (const T of Object.values(tips)) { T.glow += (T.target - T.glow) * Math.min(1, dt * 5); T.mat.emissive.copy(dark).lerp(lit, Math.min(1, T.glow)); T.mat.emissiveIntensity = 0.5 + T.glow * 1.5; } });
+    // 樹がよみがえると、霧の海に、夜明けの色がさす
+    const warm = { k: 0, to: 0, col: [sea.col.value.clone(), new THREE.Color('#a8708c')], deep: [sea.deep.value.clone(), new THREE.Color('#4a3468')] };
+    const warmth = k => { warm.k = k; for (const n of ['col', 'deep']) sea[n].value.copy(warm[n][0]).lerp(warm[n][1], k); };
+    K.tick(dt => { if (warm.k < warm.to) warmth(Math.min(warm.to, warm.k + dt * 0.25)); });
     // 樹がよみがえったあと（第八章の終わり）：すべての根が光る
-    if (K.v.hooks) K.v.hooks.rootsLit = () => { for (const T of Object.values(tips)) { T.held = true; T.target = 1.2; } };
+    if (K.v.hooks) K.v.hooks.rootsLit = () => { warm.to = 1; for (const T of Object.values(tips)) { T.held = true; T.target = 1.2; } };
     if (K.v.hooks) K.v.hooks.rootVoice = (key, strong) => {
       const T = tips[key]; if (!T) return;
       const cols = ['#ffe08a', '#ff9ab8', '#8ad8ff', '#b8ff8a'];
@@ -12761,8 +12876,9 @@ const ZONE_BUILD = {
       T.target = 1;
       [[1.1, 0.35], [1.25, 0.9], [1.45, 0.25], [1.7, 0.6], [2.0, 0.15]].forEach(([s, g]) => GFX.delay(s).then(() => { if (!T.held) T.target = g; }));
     };
-    for (const [x, z] of [[-4, 36], [4, 36], [-6, 10], [6, 10]]) K.pillarBroken(x, z, 1.4 + K.r(), false, 'darkStone');
-    K.v.emitters.push(dt => { if (Math.random() < dt * 14) K.v.p.emit(V3((Math.random() - 0.5) * 70, -12, (Math.random() - 0.5) * 90), V3(0, 4, 0), hdr(pick(['#b8a8ff', '#ff8ab8']), 1.6), { life: 4, size: 0.12, drag: 0 }); });
+    // 樹がよみがえったあとに探索で訪れると、根には声の光が、霧には色がのこっている（c8_05c の舞台では、台詞に合わせて光る）
+    if (storyCond('flag:treeRevived') && K.v instanceof FieldView) for (const T of Object.values(tips)) { T.held = true; T.glow = T.target = 0.45; warmth(warm.to = 0.7); }
+    for (const [x, z] of [[-4, 36], [4, 36], [-6, 10], [6, 10]]) K.abyssPillar(x, z, 1.4 + K.r());
   },
 
   // ---------------- クリア後 ----------------

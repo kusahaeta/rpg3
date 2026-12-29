@@ -938,7 +938,8 @@ const ARCH_STYLES = {
   // 世界の果て：奈落に浮かぶ石の道（手すりなし）。# は浮かぶ岩
   // 魔王領：紫の岩の崖に、暗い紫の苔
   demoncrag: { look: 'cliff', outdoor: 'cliff', roof: false, skyline: 'rock', wallH: 5, rock: '#5e5072', cap: '#4a3a5e', path: '#8a7090', trim: '#2a1a3a', step: '#7a6a90', glass: '#d8b0ff', glow: '#ff8ad8', rail: 'iron', door: 'swing', lift: 'cage', exit: 'arch' },
-  abyss: { look: 'cliff', outdoor: 'cliff', roof: false, skyline: 'rock', wallH: 3, rock: '#3a3048', cap: '#4a3a5a', path: '#8a7ab0', trim: '#2a1a3a', step: '#5a4a6a', glass: '#bfe8ff', glow: '#b8a8ff', rail: 'none', door: 'swing', lift: 'cage', exit: 'arch' },
+  //   noGround：地図の外の地面（環境の床）を出さない。下は霧の海（ZONE_BUILD.worldEnd）
+  abyss: { look: 'cliff', outdoor: 'cliff', roof: false, skyline: 'rock', wallH: 3, noGround: true, rock: '#9a84bc', cap: '#4a3a5a', capFloor: true, path: '#8a7ab0', trim: '#2a1a3a', step: '#5a4a6a', glass: '#bfe8ff', glow: '#b8a8ff', rail: 'none', door: 'swing', lift: 'cage', exit: 'arch' },
   // ねこ神の夢：お菓子の木立
   sweets: { look: 'cliff', outdoor: 'flora', roof: false, canopy: 3, rock: '#e8b8d8', cap: '#ffd8e8', path: '#fff0c8', trim: '#c88ab8', step: '#ffe8f0', glass: '#bfe8ff', glow: '#ff9ad8', rail: 'wood', door: 'swing', lift: 'cage', exit: 'arch' },
   // ニャハハ王国の城下町：# は建物の敷地（outdoor: lots。ZoneKit の townBlocks で家を建てる）。石畳と石の擁壁、鉄の手すり
@@ -1436,11 +1437,13 @@ function buildArchitecture(view, T) {
   // 根の坂（zone.rootRamps）：階段（^ v < >）の段を作らない。区画の組み立てで、その上に太い根をはわせて、根の上を歩いて下る
   const rootRamp = i => zone.rootRamps && kind[i] === K.STAIR;
   // 浮かぶ岩盤（zone.floatBelow より低い床・階段）：奈落へ下まで続く崖ではなく、厚み FLOAT_D の岩の板。
-  // 裏は、マスごとにまん中が下へとがった岩肌（となりのマスとは辺の高さでつながる）
+  // 裏は、ふちから離れるほど深い、逆さの山のような岩肌（マスごとにまん中が下へとがり、となりのマスとは角の高さでつながる）
   const FLOAT_D = 2.4, floats = i => zone.floatBelow != null && !rootRamp(i) && (kind[i] === K.FLOOR || kind[i] === K.STAIR) && T.h[i] < zone.floatBelow;
   function underside(i, x0, z0, x1, z1) {
     const G = acc('rock', 4), cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, e = 0.02;
-    const P = (x, z) => [x, T.groundOf(i, x + Math.sign(cx - x) * e, z + Math.sign(cz - z) * e) - FLOAT_D, z];
+    // 角 (x, z) から奈落までのマスの数（0：岩盤のふち。5 まで）
+    const inner = (x, z) => { const c = Math.round((x + T.hw) / CELL), r = Math.round((z + T.hd) / CELL); for (let d = 1; d <= 5; d++) for (let b = -d; b < d; b++) for (let a = -d; a < d; a++) { const j = T.idx(c + a, r + b); if (j < 0 || kind[j] === K.VOID) return d - 1; } return 5; };
+    const P = (x, z) => { const d = inner(x, z); return [x, T.groundOf(i, x + Math.sign(cx - x) * e, z + Math.sign(cz - z) * e) - FLOAT_D - d * 1.7 - (d ? vnoise(x * 0.31, 7.7, z * 0.31) * 3.4 : 0), z]; };
     const ring = [P(x0, z0), P(x1, z0), P(x1, z1), P(x0, z1)];
     const C = [cx, ring.reduce((s, p) => s + p[1], 0) / 4 - 0.6 - vnoise(cx * 0.7, 3.1, cz * 0.7) * 2.4, cz];
     for (let n = 0; n < 4; n++) G.quad(ring[n], ring[(n + 1) % 4], C, C);
@@ -1628,7 +1631,8 @@ function buildArchitecture(view, T) {
         if (bed < T.h[i] - 0.3) acc('wood', 4).box(px - 0.11, bed - 0.3, pz - 0.11, px + 0.11, T.h[i] - 0.2, pz + 0.11);
         return;
       }
-      if (nk === K.VOID && floats(i)) { yA2 = yA - FLOAT_D; yB2 = yB - FLOAT_D; }   // 浮かぶ岩盤の側面は、板の厚みだけ
+      if (rootRamp(j)) { yA2 = yB2 = ABYSS; }   // 根の坂は段を作らないので、坂のつけ根の崖も、奈落のふちと同じに下まで
+      if ((nk === K.VOID || rootRamp(j)) && floats(i)) { yA2 = yA - FLOAT_D; yB2 = yB - FLOAT_D; }   // 浮かぶ岩盤の側面は、板の厚みだけ
       // 部屋の境目（天井の高さが違う）：高い部屋の側に下がり壁
       if (hasRoof(i) || hasRoof(j)) {
         const ti = hasRoof(i) ? T.ceilOf(i) : 1e4, tj = hasRoof(j) ? T.ceilOf(j) : 1e4;
@@ -2115,7 +2119,7 @@ function interiorLighting(view, zone) {
   view.env.floor.visible = false;
   // 屋外（雪の町・崖・木立）は空とテーマの光のまま。野外の区画は地図の外にも地面が続く（少し低く）
   if (S.roof === false) {
-    if (S.outdoor) { view.env.floor.visible = true; view.env.floor.position.y = -1.3; }
+    if (S.outdoor && !S.noGround) { view.env.floor.visible = true; view.env.floor.position.y = -1.3; }
     if (th.fog) view.scene.fog.color.set(th.fog); if (th.fogD) view.scene.fog.density = th.fogD; return;
   }
   view.scene.environmentIntensity = 0.12;

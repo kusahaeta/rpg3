@@ -378,6 +378,7 @@ class BattleView extends BaseView {
     this.b = battle;
     if (loc) { buildBattleSet(this, loc); this.initCutaway(); }
     this.bloomStrength = 0.55;
+    this.onDispose = drainReset;   // 光が消えたまま戦いを抜けても、次の場面へ闇を持ちこまない
     this.ents = new Map();
     this.hitGlow = 1;   // 敵が受ける命中の光の強さ（技のあいだだけ変える。attackEnd で 1 に戻る）
     this.hitRing = true;   // 敵が受ける命中の光の輪（技のあいだだけ消せる。attackEnd で戻る）
@@ -1291,7 +1292,7 @@ class BattleView extends BaseView {
       this.fx.bolt(core, to, Math.random() < 0.3 ? '#ffffff' : col, { life: 0.18, r: 0.025 });
     }
     // 鼓動：一定の間隔で床を走る衝撃波
-    if ((P.beat -= dt) <= 0) {
+    if (!this.drain && (P.beat -= dt) <= 0) {   // 光の消えた闇の中では、脈の輪も出さない
       P.beat = 2.4;
       this.fx.ring(V3(core.x, 0.06, core.z), col, { r: 13, life: 1.3, width: 0.22 });
       GFX.delay(0.22).then(() => this.fx.ring(V3(core.x, 0.06, core.z), S.sub, { r: 9, life: 1.0, width: 0.12 }));
@@ -1300,6 +1301,50 @@ class BattleView extends BaseView {
     }
   }
   // 力をためる：ためる敵へ寄り、まわりの光が吸いこまれる（つぎの手番でカメラはもどる）
+  // 空から、光が消えていく（コドクの「孤独の月蝕」のため）：世界から色がぬけ、地平線の明るみ、空、霧の海、岩と地面の順に、
+  //   遠くから光が消える。残るのは、コドクの目と光の輪、仲間の足もとのわずかな明かりだけ。次の技まで闇のまま（lightsBack でもどる）
+  drainLights(k) {   // k：明かりの強さ（1 でもとのまま）
+    const D = this.drain; for (const [l, v] of D.lights) l.intensity = v * k; this.scene.environmentIntensity = D.env * k;
+  }
+  async lightsOut(t) {
+    const e = this.ent(t); if (!e) return;
+    const h = e.home, W = WORLD_DRAIN, al = [...this.ents.values()].filter(x => x.ally && x.u.alive), n = al.length || 1;
+    const cx = al.reduce((s, a) => s + a.home.x, 0) / n, cz = al.reduce((s, a) => s + a.home.z, 0) / n, G = e.model.group.userData;
+    if (!this.drain) { const lights = []; this.env.root.traverse(o => { if (o.isLight) lights.push([o, o.intensity]); }); this.drain = { lights, env: this.scene.environmentIntensity }; }
+    const D = this.drain; D.hold = true; D.back = false;   // 消えきるまでは、もどさない
+    W.a.value.set(cx, 0, cz); W.b.value.set(h.x, 0, h.z);
+    const low = this.set && this.set.hooks && this.set.hooks.drains ? 0.62 : 0.3;   // 世界の材質が闇を受けない戦場では、明かりをもっと落とす
+    // 仲間のうしろの低いところから、空とコドクを見上げる
+    this.unfocus(); this.fit = null; this.sway = 0.08;
+    this.cut(V3(cx + 0.9, 1.25, cz + 6.2), V3(cx * 0.4 + h.x * 0.6, 3.5, h.z), { fov: 52 });
+    this.setCam(V3(cx + 0.35, 1.1, cz + 5.3), V3(cx * 0.4 + h.x * 0.6, 3.2, h.z), { speed: 0.45 });
+    G.open = 1; e.model.flash('#8a5aff', 0.8);
+    Sfx.noise(3.0, 0.05, 260); Sfx.tone(110, 3.0, 'sine', 0.1, -62);
+    [880, 740, 587, 440, 330].forEach((f, i) => Sfx.tone(f, 0.9, 'sine', 0.026, -f * 0.12, 0.35 + i * 0.42));
+    await GFX.delay(0.3);   // 色のある世界を、ひと息見せてから
+    GFX.tween(1.0, k => { W.gray.value = k; }, Ease.inOut, true);
+    await GFX.delay(0.6);
+    GFX.tween(1.3, k => { W.sky.value = k; }, Ease.inOut, true);
+    // 光の粒が、空からコドクの胸へ吸われていく
+    const core = this.hitPoint(t);
+    this.every(1.5, 18, () => { const p = V3(h.x + (Math.random() - 0.5) * 16, 4 + Math.random() * 6, h.z - 3 + Math.random() * 5); this.p.emit(p, core.clone().sub(p).multiplyScalar(1.25), hdr('#e8dcff', 1.5), { life: 0.78, size: 0.07, drag: 0 }); });
+    await GFX.delay(0.45);
+    await GFX.tween(1.7, k => { W.gone.value = Math.min(1, k * 6); W.reach.value = 150 * Math.pow(5.2 / 150, k); this.drainLights(1 - (1 - low) * k); }, Ease.inOut, true);
+    Sfx.tone(46, 1.1, 'sine', 0.16, -8);
+    await GFX.delay(0.55);
+    G.open = 0; D.hold = false; this.sway = 0.2;
+  }
+  // 光と色がもどる
+  lightsBack(dur = 0.9) {
+    const D = this.drain, W = WORLD_DRAIN; if (!D || D.back) return;
+    D.back = true;
+    const g0 = W.gray.value, s0 = W.sky.value, r0 = W.reach.value, k0 = D.lights.length ? D.lights[0][0].intensity / (D.lights[0][1] || 1) : 1;
+    [523, 784, 1047].forEach((f, i) => Sfx.tone(f, 0.5, 'sine', 0.03, 0, i * 0.08));
+    GFX.tween(dur, k => {
+      if (this.drain !== D || !D.back) return;
+      W.gray.value = g0 * (1 - k); W.sky.value = s0 * (1 - k); W.reach.value = r0 * Math.pow(400 / r0, k); W.gone.value = Math.min(1, (1 - k) * 5); this.drainLights(k0 + (1 - k0) * k);
+    }, Ease.out, true).then(() => { if (this.drain === D && D.back) { this.drainLights(1); drainReset(); this.drain = null; } });
+  }
   chargeFx(t) {
     const e = this.ent(t); if (!e) return;
     const h = e.home, core = this.hitPoint(t), col = e.model.color, big = Math.max(e.model.height, 1.2);
@@ -1618,6 +1663,7 @@ class BattleView extends BaseView {
     const e = this.ent(src); if (!e) return;
     const col = e.model.color, tEnts = targets.map(t => this.ent(t)).filter(Boolean);
     if (!tEnts.length) return;
+    if (this.drain && mv.anim === 'eclipse') this.drain.hold = true;   // 光を奪ったまま撃つ（溜めが解けても、撃ちおわるまで闇のまま）
     this.unfocus(); this.sway = 0.2;
     const ranged = ['drone', 'spirit', 'boss', 'empress', 'dragon', 'deity', 'wraith'].includes(src.def.shape);
     const aoe = mv.type === 'aoe';
@@ -1629,7 +1675,7 @@ class BattleView extends BaseView {
       const c = { col: mv.elem ? ELEMENTS[mv.elem].color : col, mv };
       if (BIG_FOE_MOVES.has(mv)) { await this.bigWindup(e, c.col); this.setCam(camPos, camLook, { snap: true }); }   // ためて撃つ大技
       this.attackerCam(e, tEnts, mv.anim);
-      await fm.call(this, e, tEnts, c); return;
+      await fm.call(this, e, tEnts, c); if (this.drain) this.drain.hold = false; return;
     }
     e.model.flash(col, 1.2);
     this.fx.sprite(this.hitPoint(src), col, 2.5, 0.5, { k: 2 });
@@ -1686,6 +1732,8 @@ class BattleView extends BaseView {
     const cam = this.camera, v = V3();
     const b = this.b;
     if (this.set) this.set.update(dt, t);
+    // 奪われた光は、溜めが解けると（中断・形態変化・たおれた・撃ちおわった）もどる
+    if (this.drain && !this.drain.hold && !this.drain.back && ![...this.ents.values()].some(e => !e.ally && e.u.alive && e.u.charging === 'eclipse')) this.lightsBack();
     for (const e of this.ents.values()) {
       const u = e.u, m = e.model;
       if (e.ultSway) this.ultSwayStep(e, dt);
@@ -1698,8 +1746,8 @@ class BattleView extends BaseView {
       if (!e.ally) {
         m.brokenAmt += ((u.broken ? 1 : 0) - m.brokenAmt) * Math.min(1, dt * 6);
         if (m.emit && !e.dying) m.emit(this.p, m.group.position);
-        if (u.charging && Math.random() < dt * 40) this.p.emit(V3(m.group.position.x + (Math.random() - 0.5) * m.radius * 2, Math.random() * m.height, m.group.position.z + (Math.random() - 0.5) * m.radius), V3(0, 2, 0), hdr('#ff3040', 3), { life: 0.6, size: 0.14 });
-        if (u.charging) m.flash('#ff2030', 0.3 + Math.sin(t * 10) * 0.2);
+        if (u.charging && !this.drain && Math.random() < dt * 40) this.p.emit(V3(m.group.position.x + (Math.random() - 0.5) * m.radius * 2, Math.random() * m.height, m.group.position.z + (Math.random() - 0.5) * m.radius), V3(0, 2, 0), hdr('#ff3040', 3), { life: 0.6, size: 0.14 });
+        if (u.charging) this.drain ? m.flash('#6a3ad8', 0.1 + Math.sin(t * 2.4) * 0.05) : m.flash('#ff2030', 0.3 + Math.sin(t * 10) * 0.2);
       }
       if (u.dots && u.dots.length && Math.random() < dt * 8 && u.alive) {
         const d = u.dots[Math.floor(Math.random() * u.dots.length)];

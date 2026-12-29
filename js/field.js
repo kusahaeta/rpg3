@@ -153,7 +153,8 @@ class FieldView extends BaseView {
   gy(x, z) {
     if (!this.T) return 0;
     const h = this.T.groundAt(x, z);
-    return Number.isFinite(h) && h > ABYSS ? h : this.T.baseAt(x, z);
+    const y = Number.isFinite(h) && h > ABYSS ? h : this.T.baseAt(x, z);
+    return this.T.rootTop ? this.T.rootTop(x, z, y) : y;   // 床を這う太い根の上を歩く（世界の果て）。足がめりこまないよう、立つ高さだけを上げる（歩ける範囲は床のまま）
   }
   hitsCol(c, x, z, pad, h) {
     // 別の階の小物にはぶつからない
