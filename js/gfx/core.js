@@ -280,6 +280,7 @@ const GFX = {
     this.timeScale = 1;
     this.grade.uniforms.flash.value = 0;
     this.grade.uniforms.desat.value = 0;
+    this.grade.uniforms.vignette.value = 1.15;   // 技で画面のふちを落としたまま、戦いを抜けたとき
     this.grade.uniforms.aberr.value = 0;
     this.grade.uniforms.tint.value.setRGB(1, 1, 1);
     if (view) { this.applyView(view); this.precompile(view); }
