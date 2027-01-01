@@ -505,7 +505,7 @@ class Terrain {
 //  ジオメトリをまとめて作る（マテリアルごとに1メッシュ）
 // ============================================================
 // 重い扉板：厚い木の板に、浮き出た枠、帯と鋲、金の合わせ目、猫の顔の金具とノッカーの輪（光る目）。
-//   蝶番が原点で、扉板は -s 側へ w のびる（高さ h）。表と裏の両面に飾りをつける。部品は材質ごとにひとつにまとめる
+//   蝶番が原点で、扉板は -s 側へ w のびる（高さ h）。金の合わせ目の端は w - 0.005（蝶番からまん中までの長さ + 0.004 を渡すと、左右がすき間なく合う）。表と裏の両面に飾りをつける。部品は材質ごとにひとつにまとめる
 //   pal：配色。demon ＝ 魔王城（暗い赤紫の木に鉄の帯）、royal ＝ ニャハハ城（濃い樫の木に金の帯、目は青い宝石）
 const HEAVY_DOOR_PAL = {
   demon: { wood: '#9a5a78', frame: '#5e3450', band: ['#4a4456', 0.45, 0.45], eye: '#ff8ad8' },
@@ -929,7 +929,8 @@ const ARCH_STYLES = {
   tower: { look: 'palace', roof: true, wallH: 7, wall: '#f6d6e8', wall2: '#eab8d6', trim: '#8a4a7a', cliff: '#e8c0da', ceil: '#6a3a6a', step: '#f4d8e6', glass: '#ffd8f0', glow: '#ffd27a', light: '#fff0f8', rail: 'ice', door: 'circus', lift: 'cage', exit: 'gate' },
   //   cavern：岩の壁・床・丸天井・水面を js/cave.js（buildCavern）で作る。坑木・手すり・四角い灯りは置かない（ふちの岩・水晶は ZoneKit の caveDressing）
   cave: { look: 'mine', roof: true, cavern: true, wallH: 7, rock: '#6a5a7e', trim: '#3a2a4a', cliff: '#6a5a7e', ceil: '#3a3048', step: '#a294c0', glass: '#bfe8ff', glow: '#a07bff', light: '#b89aff', rail: 'none', door: 'swing', lift: 'cage', exit: 'tunnel' },
-  castle: { look: 'palace', heavy: true, roof: true, wallH: 9, wall: '#6a5a80', wall2: '#54466a', trim: '#2a1a3a', cliff: '#5a4a70', ceil: '#2e2240', step: '#7a6a90', glass: '#d8b0ff', glow: '#ff8ad8', light: '#ffd8f8', rail: 'ice', door: 'swing', lift: 'cage', exit: 'gate' },
+  //   gothic：切り石の壁・色ガラスの窓・梁の天井・市松の床を js/castle.js で作る
+  castle: { look: 'palace', gothic: true, heavy: true, roof: true, wallH: 9, wall: '#6a5a80', wall2: '#54466a', trim: '#2a1a3a', cliff: '#5a4a70', ceil: '#2e2240', step: '#7a6a90', glass: '#d8b0ff', glow: '#ff8ad8', light: '#ffd8f8', rail: 'stone', door: 'swing', lift: 'cage', exit: 'gate' },
   court: { look: 'palace', roof: false, skyline: 'town', wallH: 10, wall: '#dfe8f4', wall2: '#c4d2e4', trim: '#6c84a8', cliff: '#b4c4d8', step: '#d8e2ee', glass: '#bfeaff', glow: '#9fd8ff', light: '#dff4ff', rail: 'ice', door: 'swing', lift: 'cage', exit: 'gate' },
   // にゃんこファンタジーの野外：木立（# は木の茂る地面。ZoneKit の flora で木を植える）と、岩の崖（# は切り立った岩）
   // outdoor：flora ＝ 木立、cliff ＝ 岩の崖。cap ＝ 崖の上端の草の色、path ＝ 土の道の色、exit: arch ＝ 木のアーチの門
@@ -952,7 +953,7 @@ const ARCH_STYLES = {
   // ニャハハ城：空の見える前庭を、白い大理石の城壁（金の縁取り、窓に灯り）が囲む
   nyacastle: { look: 'palace', heavy: 'royal', roof: false, skyline: 'town', wallH: 11, wall: '#f4ece0', wall2: '#e2d4c0', trim: '#8a6a3a', cliff: '#e8dccb', cap: '#e8c878', step: '#efe6d8', glass: '#ffe8c0', glow: '#ffd27a', light: '#fff4dc', rail: 'ice', door: 'swing', lift: 'cage', exit: 'gate' },
   // 魔王城の中庭：空の見える庭を、紫の石の城壁（桃色の灯り）が囲む
-  demoncourt: { look: 'palace', heavy: true, roof: false, skyline: 'town', wallH: 12, wall: '#6a5a80', wall2: '#54466a', trim: '#2a1a3a', cliff: '#5a4a70', cap: '#8a6aa8', step: '#7a6a90', glass: '#d8b0ff', glow: '#ff8ad8', light: '#ffd8f8', rail: 'ice', door: 'swing', lift: 'cage', exit: 'gate' },
+  demoncourt: { look: 'palace', gothic: true, heavy: true, roof: false, skyline: 'town', wallH: 12, wall: '#6a5a80', wall2: '#54466a', trim: '#2a1a3a', cliff: '#5a4a70', cap: '#8a6aa8', step: '#7a6a90', glass: '#d8b0ff', glow: '#ff8ad8', light: '#ffd8f8', rail: 'stone', door: 'swing', lift: 'cage', exit: 'gate' },
   // ニャハハ城の中：クリーム色の大理石、金の縁取りと灯り、格天井
   nyapalace: { look: 'palace', heavy: 'royal', roof: true, wallH: 8, wall: '#f6eee2', wall2: '#e6d6c0', trim: '#8a6a3a', cliff: '#eadfce', ceil: '#f2e6d4', step: '#efe6d8', glass: '#ffe8c0', glow: '#ffd27a', light: '#fff4dc', rail: 'ice', door: 'swing', lift: 'cage', exit: 'gate' },
   // ニャハハ城・王家の書庫：くるみ色の板張りの壁、金の縁取り、夜空の色の天井
@@ -1412,14 +1413,15 @@ function buildArchitecture(view, T) {
     bed: std(th.waterBed || S.waterBed || '#23404a', { roughness: 1, metalness: 0 }),
   };
   // 床：区画のテーマの模様（1マス = 1タイル）
-  const [fmap, femap] = S.cavern || S.masonry ? [] : floorTextures(th, view.ch.bg);
+  const [fmap, femap] = S.cavern || S.masonry || S.gothic ? [] : floorTextures(th, view.ch.bg);
   if (fmap) for (const t of [fmap, femap]) t.repeat.set(1, 1);
   mats.floor = S.cavern ? cavernFloorMat() : new THREE.MeshStandardMaterial({ map: fmap, emissiveMap: femap, emissive: new THREE.Color('#ffffff'), emissiveIntensity: th.floorGlow ?? 0.9, metalness: style === 'station' ? 0.3 : 0.05, roughness: style === 'station' ? 0.5 : 0.85 });
   // 豊かな森（テーマの lush）：地面に色むら・木立のきわの影だまり・こもれび。木立の濃さの地図は、草むら（ZoneKit.lushGrass）でも使う
   // 地層の岩山の、塊の上面：床と同じ土の模様に、頂点の色で、崖のふちから離れるほど草の色をかける（carveRock）
   if (S.strata) mats.top = new THREE.MeshStandardMaterial({ map: fmap, vertexColors: true, metalness: 0, roughness: 0.95, flatShading: true });
   // 古代遺跡（masonry）：石畳・切り石の材質と、光と影の地図（js/ruins.js）
-  view.ruin = null; if (S.masonry) Object.assign(mats, buildRuin(view, T, S).mats);
+  view.ruin = view.gothic = null; if (S.masonry) Object.assign(mats, buildRuin(view, T, S).mats);
+  if (S.gothic) { const m = buildGothic(view, T, S).mats; for (const k of ['floor', 'wall', 'wall2', 'cliff', 'ceil', 'step', 'bead', 'stain', 'path']) mats[k] = m[k]; }   // 魔王城（js/castle.js）
   view.canopy = lushZone(view) ? canopyMap(T) : null;
   if (view.canopy) lushGround(mats.floor, view.canopy);
   const { cols, rows, kind } = T, K = TK;
@@ -1583,7 +1585,7 @@ function buildArchitecture(view, T) {
         if (c % 4 === 2 && r % 4 === 2) { acc('iron').box(cx - 0.02, y - 1.1, cz - 0.02, cx + 0.02, y, cz + 0.02, 't'); acc('lamp').box(cx - 0.16, y - 1.5, cz - 0.16, cx + 0.16, y - 1.1, cz + 0.16, ''); }
       } else if (style === 'palace' && !cabinRoom(i)) {
         if (r % 4 === 0) acc('wall2', 4).box(x0, y - 0.6, z0 - 0.25, x1, y, z0 + 0.25, 't');   // 格天井の梁
-        if (S.masonry) { if (c % 4 === 0) acc('wall2', 4).box(x0 - 0.2, y - 0.42, z0, x0 + 0.2, y, z1, 't'); }
+        if (S.masonry || S.gothic) { if (c % 4 === 0) acc('wall2', 4).box(x0 - 0.2, y - 0.42, z0, x0 + 0.2, y, z1, 't'); }
         else if (c % 4 === 2 && r % 4 === 2) acc('glowSoft').quad([cx - 0.9, y - 0.03, cz - 0.9], [cx + 0.9, y - 0.03, cz - 0.9], [cx + 0.9, y - 0.03, cz + 0.9], [cx - 0.9, y - 0.03, cz + 0.9]);
       }
     }
@@ -1677,7 +1679,7 @@ function buildArchitecture(view, T) {
       if (flat) { acc('trim').slab(ex, ez, -nx, -nz, CELL, yA - 0.45, yA, 0.08); acc('glow').slab(ex, ez, -nx, -nz, CELL, yA - 0.62, yA - 0.54, 0.04); }
       else acc('glow').wall(ex, ez, -nx, -nz, CELL, 0, 0, 0.03, [yB - 0.16, yB - 0.08], [yA - 0.16, yA - 0.08]);
     } else if (style === 'palace') {
-      if (flat && S.masonry) acc('wall2', 4).slab(ex, ez, -nx, -nz, CELL, yA - 0.4, yA, 0.12);
+      if (flat && (S.masonry || S.gothic)) { acc('wall2', 4).slab(ex, ez, -nx, -nz, CELL, yA - 0.4, yA, 0.12); if (S.gothic) acc('bead').slab(ex, ez, -nx, -nz, CELL, yA - 0.47, yA - 0.42, 0.07); }
       else if (flat) { acc('wall2', 4).slab(ex, ez, -nx, -nz, CELL, yA - 0.5, yA, 0.12); acc('glow').slab(ex, ez, -nx, -nz, CELL, yA - 0.62, yA - 0.56, 0.06); }
     } else if (style === 'mine') {
       if (flat && !S.cavern) acc('wood').slab(ex, ez, -nx, -nz, CELL, yA - 0.35, yA, 0.12);
@@ -1717,6 +1719,7 @@ function buildArchitecture(view, T) {
       }
       if (straight && along % 5 === 2) { acc('iron').slab(ex, ez, nx, nz, 0.06, y0 + 3.3, y0 + 3.4, 0.5); acc('lamp').slab(ex, ez, nx, nz, 0.3, y0 + 2.9, y0 + 3.3, 0.55, 0.15); }
     } else if (S.masonry) ruinWallTrim(acc, ex, ez, nx, nz, y0, top, straight && along % 4 === 0 && !(zone.notes || []).some(n => Math.hypot(n.at[0] - px, n.at[1] - pz) < 4.6) ? [px, pz] : null, view.ruin);   // 壁画のうしろには、付け柱を立てない
+    else if (S.gothic) gothicWallTrim(acc, ex, ez, nx, nz, y0, top, straight && along % 4 === 0 && !(zone.notes || []).some(n => Math.hypot(n.at[0] - px, n.at[1] - pz) < 2.4) ? [px, pz] : null, open);
     else {   // palace
       acc('wall2', 4).slab(ex, ez, nx, nz, CELL, y0, y0 + 0.55, 0.12);
       acc('glow').slab(ex, ez, nx, nz, CELL, y0 + 0.55, y0 + 0.6, 0.08);
@@ -1759,6 +1762,7 @@ function buildArchitecture(view, T) {
   }
   // 窓：腰壁・ガラス・縦桟・欄間
   function wallWindow(ex, ez, nx, nz, y0, top, c, r) {
+    if (S.gothic) return gothicWindow(acc, ex, ez, nx, nz, y0, top, view.gothic);
     const winTop = Math.min(top - 0.9, y0 + 7.5), W = acc('wall', 4), trim = acc(style === 'palace' ? 'wall2' : 'trim', 4);
     W.wall(ex, ez, nx, nz, CELL, y0, y0 + 0.75);
     trim.slab(ex, ez, nx, nz, CELL, y0 + 0.75, y0 + 0.85, 0.25);
@@ -1780,6 +1784,9 @@ function buildArchitecture(view, T) {
       acc('rail').wall(mx, mz, nx, nz, CELL, 0, 0, 0, [ya + 0.05, ya + 1.0], [yb + 0.05, yb + 1.0]);
       bar('glow', 1.0, 1.08);
       for (const [p, y] of [[a, ya], [b, yb]]) post(kindOf === 'ice' ? 'wall2' : 'trim', p, y, kindOf === 'ice' ? 0.09 : 0.05, 1.1);
+    } else if (kindOf === 'stone') {   // 石の柱と手すりに、鉄の細い縦棒（魔王城）
+      bar('wall2', 0.92, 1); bar('bead', 0.9, 0.92); bar('wall2', 0.02, 0.14);
+      for (let k = 0; k < 7; k++) post(k ? 'iron' : 'wall2', [lerp(a[0], b[0], k / 7), lerp(a[1], b[1], k / 7)], lerp(ya, yb, k / 7), k ? 0.018 : 0.09, k ? 0.92 : 1.08);
     } else if (kindOf === 'iron') {
       bar('iron', 1.0, 1.07); bar('iron', 0.12, 0.18);
       for (const f of [0, 0.25, 0.5, 0.75]) { const y = lerp(ya, yb, f); post('iron', [lerp(a[0], b[0], f), lerp(a[1], b[1], f)], y, f ? 0.02 : 0.05, 1.05); }
@@ -1796,7 +1803,7 @@ function buildArchitecture(view, T) {
     if (kind[i] !== K.STAIR || stairSeen[i] || rootRamp(i)) continue;
     const ch = T.ch[i], cells = T.flood(i, k => kind[k] === K.STAIR && T.ch[k] === ch && !stairSeen[k], k => { stairSeen[k] = 1; });
     const b = T.bounds(cells), s = T.stairs.get(i), steps = Math.max(2, Math.round(Math.abs(s.h1 - s.h0) / 0.3));
-    const base = Math.min(s.h0, s.h1) - 0.02, nose = !S.masonry && (style === 'station' || style === 'palace');
+    const base = Math.min(s.h0, s.h1) - 0.02, nose = !S.masonry && !S.gothic && (style === 'station' || style === 'palace');
     for (let n = 0; n < steps; n++) {
       const t0 = n / steps, t1 = (n + 1) / steps, y = s.h0 + (s.h1 - s.h0) * (n + 0.5) / steps;
       const a0 = s.start + s.up * s.len * t0, a1 = s.start + s.up * s.len * t1;
@@ -1805,11 +1812,11 @@ function buildArchitecture(view, T) {
       const f = s.up < 0 ? hi : lo;   // 段鼻（下の段の側）
       if (s.axis === 'z') {
         acc('step', 4).box(X0, base, lo, X1, y, hi);
-        if (S.masonry) acc('wall2', 4).box(X0, y - 0.09, f - 0.07, X1, y + 0.004, f + 0.07, 'b');   // 段のふちの石
+        if (S.masonry || S.gothic) acc('wall2', 4).box(X0, y - 0.09, f - 0.07, X1, y + 0.004, f + 0.07, 'b');   // 段のふちの石
         if (nose) acc('glowSoft').box(X0 + 0.1, y - 0.04, f - 0.03, X1 - 0.1, y + 0.005, f + 0.03, 'b');
       } else {
         acc('step', 4).box(lo, base, Z0, hi, y, Z1);
-        if (S.masonry) acc('wall2', 4).box(f - 0.07, y - 0.09, Z0, f + 0.07, y + 0.004, Z1, 'b');
+        if (S.masonry || S.gothic) acc('wall2', 4).box(f - 0.07, y - 0.09, Z0, f + 0.07, y + 0.004, Z1, 'b');
         if (nose) acc('glowSoft').box(f - 0.03, y - 0.04, Z0 + 0.1, f + 0.03, y + 0.005, Z1 - 0.1, 'b');
       }
     }
@@ -1833,7 +1840,8 @@ function buildArchitecture(view, T) {
     const dh = Math.min(style === 'station' ? 4 : circus ? 4.4 : backstage ? 4 : ruin ? 5.2 : style === 'palace' ? 5.5 : 4.2, top - d.h - 0.5);
     acc(style === 'station' || style === 'palace' || style === 'town' ? 'wall' : 'rock', 4).box(X0, d.h + dh, Z0, X1, top, Z1, 't');
     if (open) { acc('cap', 4).box(X0, top, Z0, X1, top + 0.12, Z1, 'b'); }
-    if (!circus && !backstage && !ruin) acc(style === 'mine' ? 'wood' : style === 'palace' ? 'wall2' : 'trim', 4).box(X0 - 0.02, d.h + dh - 0.25, Z0 - 0.02, X1 + 0.02, d.h + dh, Z1 + 0.02, 't');
+    if (S.gothic) gothicDoorTrim(acc, d, X0, Z0, X1, Z1, dh, top, open);
+    else if (!circus && !backstage && !ruin) acc(style === 'mine' ? 'wood' : style === 'palace' ? 'wall2' : 'trim', 4).box(X0 - 0.02, d.h + dh - 0.25, Z0 - 0.02, X1 + 0.02, d.h + dh, Z1 + 0.02, 't');
     const g = new THREE.Group(); g.position.set(d.x, d.h, d.z); if (!d.alongX) g.rotation.y = Math.PI / 2;
     scene.add(g);
     const w = d.alongX ? d.w : d.d;
@@ -1856,7 +1864,7 @@ function buildArchitecture(view, T) {
         if (circus) { p.add(circusDoorLeaf(w / 2 - 0.04, dh, s)); return { p, s }; }
         if (backstage) { p.add(backstageDoorLeaf(w / 2 - 0.04, dh, s, starDoor(d))); return { p, s }; }
         if (ruin) { p.add(ruinDoorLeaf(w / 2 - 0.04, dh, s)); return { p, s }; }
-        if (S.heavy) { p.add(heavyDoorLeaf(w / 2 - 0.04, dh, s, null, S.heavy === true ? 'demon' : S.heavy)); return { p, s }; }
+        if (S.heavy) { p.add(heavyDoorLeaf(w / 2 + 0.004, dh, s, null, S.heavy === true ? 'demon' : S.heavy)); return { p, s }; }
         const m = new THREE.Mesh(new THREE.BoxGeometry(w / 2 - 0.04, dh, 0.16), doorMat); m.position.set(-s * w / 4, dh / 2, 0); m.castShadow = true; p.add(m);
         for (const y of [0.25, 0.75]) { const bnd = new THREE.Mesh(new THREE.BoxGeometry(w / 2 - 0.1, 0.1, 0.19), band); bnd.position.set(-s * w / 4, dh * y, 0); p.add(bnd); }
         const ring = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.02, 6, 12), mats.iron); ring.position.set(-s * (w / 2 - 0.35), dh * 0.45, 0.1); p.add(ring);

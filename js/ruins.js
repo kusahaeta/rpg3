@@ -100,10 +100,11 @@ function ruinFriezeTex() {
 
 // ---------------- 材質 ----------------
 // kind：block 切り石・flag 石畳・stone 彫った石（石肌だけ、頂点の色）・frieze 浮き彫りの帯（UV）
-//   a・b：石の色の二つのはし、j：目地の色。out：屋外（草がかぶさり、こもれびが落ちる）
+//   a・b：石の色の二つのはし、j：目地の色、tex：絵の差しかえ、nz：色むらの強さ、top：高い所の暗さ（0 なし・1 よわい。なければ遺跡の濃さ）。out：屋外（草がかぶさり、こもれびが落ちる）
 function ruinMat(R, kind, a, b = a, o = {}) {
-  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.93, metalness: 0, vertexColors: !!o.vc });
-  const tex = kind === 'stone' ? stoneGrainTex() : kind === 'frieze' ? ruinFriezeTex() : ruinTex(kind), floor = kind === 'flag', out = R.out;
+  const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: o.rough ?? 0.93, metalness: 0, vertexColors: !!o.vc });
+  const tex = o.tex || (kind === 'stone' ? stoneGrainTex() : kind === 'frieze' ? ruinFriezeTex() : ruinTex(kind)), floor = kind === 'flag', out = R.out;
+  const down = ' diffuseColor.rgb *= 1.0 + 1.5 * smoothstep(0.2, 0.9, -inverseTransformDirection(normalize(vNormal), viewMatrix).y);';   // 下を向く面（梁・軒の裏）が黒くつぶれないように
   if (kind === 'frieze') m.map = tex;   // UV を使うため（色は下で読みかえる）
   const U = { rTex: { value: tex }, rNz: { value: lushNoiseTex() }, rMap: { value: R.tex }, rRect: { value: R.rect }, rA: { value: new THREE.Color(a) }, rB: { value: new THREE.Color(b) }, rJ: { value: new THREE.Color(o.j || '#4a4436') } };
   const scale = kind === 'stone' ? 0.625 : 0.125;
@@ -121,7 +122,7 @@ function ruinMat(R, kind, a, b = a, o = {}) {
         vec3 rq = texture2D(rNz, ruv * 0.017).rgb; float rf = texture2D(rNz, ruv * 0.09 + 0.3).g;
         ${kind === 'stone' ? `float rl = texture2D(rTex, ruv * ${scale.toFixed(4)}).r * 2.0; diffuseColor.rgb *= rA * (0.45 + 0.55 * rl) * (0.84 + 0.32 * rf);`
           : `vec4 rd = texture2D(rTex, ${kind === 'frieze' ? 'vMapUv' : `ruv * ${scale.toFixed(4)}`});
-        vec3 rc = mix(rA, rB, clamp(rd.b * 1.4 - 0.2 + (rq.r - 0.5) * 0.9, 0.0, 1.0)) * rd.r * 2.0 * (0.8 + 0.4 * rf);
+        vec3 rc = mix(rA, rB, clamp(rd.b * 1.4 - 0.2 + (rq.r - 0.5) * ${(o.nz ?? 0.9).toFixed(3)}, 0.0, 1.0)) * rd.r * 2.0 * (0.8 + 0.4 * rf);
         diffuseColor.rgb *= mix(rJ * (0.75 + 0.5 * rf), rc, smoothstep(0.04, 0.32, rd.g));`}
         ${out && floor ? `
         // 草と土：石の低い所（目地・ひび・ふち）から、草の濃さ（地図の g）に合わせてかぶさる
@@ -131,21 +132,23 @@ function ruinMat(R, kind, a, b = a, o = {}) {
         diffuseColor.rgb = mix(diffuseColor.rgb * mix(1.0, 0.72, smoothstep(0.25, 0.0, rd.g - rg)), rgr, rk);` : ''}
         ${out ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.62, 0.72, 0.68), rm.a);'
           : floor ? 'diffuseColor.rgb *= mix(vec3(1.0), vec3(0.3, 0.3, 0.36), smoothstep(0.02, 0.62, rm.a));'
+          : o.top === 0 ? down : o.top ? 'diffuseColor.rgb *= mix(0.62, 1.0, smoothstep(-0.2, 1.5, vRP.y)) * mix(vec3(1.0), vec3(0.66, 0.62, 0.74), smoothstep(4.5, 9.0, vRP.y));' + down
           : 'diffuseColor.rgb *= mix(0.5, 1.0, smoothstep(-0.2, 1.5, vRP.y)) * mix(vec3(1.0), vec3(0.42, 0.44, 0.52), smoothstep(3.6, 8.2, vRP.y));'}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         ${out ? 'totalEmissiveRadiance += diffuseColor.rgb * vec3(0.54, 1.0, 0.88) * rm.r * 2.2 / (1.0 + max(0.0, vRP.y - 4.0) * 0.2);'
           : 'totalEmissiveRadiance += diffuseColor.rgb * rm.rgb * 2.6 / (1.0 + 0.05 * (vRP.y - 1.4) * (vRP.y - 1.4));'}`);
     if (out) sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\nreflectedLight.directDiffuse *= lushDapple(vRP.xz, rm.a, lushTime);');
   };
-  m.customProgramCacheKey = () => 'ruin:' + kind + (out ? 'o' : 'i') + (o.vc ? 'c' : '');
+  m.customProgramCacheKey = () => 'ruin:' + kind + (out ? 'o' : 'i') + (o.vc ? 'c' : '') + (o.top == null ? '' : 't' + o.top) + (o.nz == null ? '' : 'n' + o.nz);
   m.userData.rMap = R.tex; m.userData.rTex = tex; if (o.double) m.side = THREE.DoubleSide;
   return m;
 }
 
 // ---------------- 光と影の地図 ----------------
 // 1 マス 4 画素。屋内：rgb ＝ 届いた光の色（2 まで）、a ＝ 壁ぎわの陰。屋外：r ＝ 青緑の火の光、g ＝ 草の濃さ、a ＝ 木陰
-function buildRuin(view, T, S) {
-  const P = 4, W = T.cols * P, H = T.rows * P, cm = canopyMap(T), out = !!T.open, data = new Uint8Array(W * H * 4), Z = view.zone;
+// o（魔王城。js/castle.js）：out：屋外あつかいにするか、mats(R)：材質の差しかえ
+function buildRuin(view, T, S, o = {}) {
+  const P = 4, W = T.cols * P, H = T.rows * P, cm = canopyMap(T), out = o.out ?? !!T.open, data = new Uint8Array(W * H * 4), Z = view.zone;
   cm.tex.dispose();
   const X = a => (a + 0.5) / P * CELL - T.hw, Zz = b => (b + 0.5) / P * CELL - T.hd, sol = i => i < 0 || (T.kind[i] <= TK.WINDOW && !T.water[i]);
   const tex = new THREE.DataTexture(data, W, H, THREE.RGBAFormat); tex.magFilter = tex.minFilter = THREE.LinearFilter;
@@ -183,7 +186,7 @@ function buildRuin(view, T, S) {
   };
   R.rebake = () => R.bake(R.extra ? R.extra() : []);   // extra：つけ消しする明かり（時の水晶）
   const C = RUIN_COL;
-  R.mats = out
+  R.mats = o.mats ? o.mats(R) : out
     ? { floor: ruinMat(R, 'flag', '#b3a88a', '#c9bb98', { j: '#5a5238' }), rock: ruinMat(R, 'block', '#a89c7e', '#bdb08e', { j: '#544c38' }), step: ruinMat(R, 'stone', '#cfc3a0'), wall2: ruinMat(R, 'stone', '#e0d5b4') }
     : { floor: ruinMat(R, 'flag', '#aa9b78', '#c4b288', { j: '#6b614c' }), wall: ruinMat(R, 'block', '#b0a484', '#c9ba94', { j: '#5e5542' }), wall2: ruinMat(R, 'stone', '#d2c5a0'), rune: glowMat(C.teal, 0.6), cliff: ruinMat(R, 'block', '#b0a484', '#c9ba94', { j: '#5e5542' }), ceil: ruinMat(R, 'block', '#8c826a', '#9c9074', { j: '#26221c' }), step: ruinMat(R, 'stone', '#d6caa8'), frieze: ruinMat(R, 'frieze', '#b4a884', '#cbbd96') };
   R.bake();
@@ -401,7 +404,7 @@ Object.assign(ZoneKit.prototype, {
   ruinBlk(x, y, z, w, h, d, col, o = {}) { this.ruinPut(o.kind || 'stone', ruinBlockGeo(w, h, d, o.v ?? 0.05), x, y + h / 2, z, col, o); },
   // 束を Mesh に
   ruinMeshes(B, parent) {
-    const M = this.v.ruin.mats; M.stone = M.stone || ruinMat(this.v.ruin, 'stone', '#ffffff', '#ffffff', { vc: true }); M.block = M.block || ruinMat(this.v.ruin, 'block', '#cbbd98', '#e8dcb8', { vc: true, j: '#5e5542' });
+    const M = (this.v.ruin || this.v.gothic).mats; M.stone = M.stone || ruinMat(this.v.ruin, 'stone', '#ffffff', '#ffffff', { vc: true }); M.block = M.block || ruinMat(this.v.ruin, 'block', '#cbbd98', '#e8dcb8', { vc: true, j: '#5e5542' });
     M.amber = M.amber || glowMat(RUIN_COL.amber, 1.5);
     M.leaf = M.leaf || new THREE.MeshStandardMaterial({ color: '#ffffff', vertexColors: true, roughness: 0.9, metalness: 0, side: THREE.DoubleSide });
     for (const b of B.values()) {
@@ -410,8 +413,8 @@ Object.assign(ZoneKit.prototype, {
     }
   },
   // 区画の組み立ての終わり（flush）：ためた形をまとめ、光を焼きこむ
-  ruinFinish() { if (this.ruinB) this.ruinMeshes(this.ruinB, this.scene); this.ruinB = null; this.v.ruin.rebake(); },
-  ruinGlow(x, z, col, I = 1, R = 6) { this.v.ruin.glows.push({ x, z, c: new THREE.Color(col), I, R }); },
+  ruinFinish() { if (this.ruinB) this.ruinMeshes(this.ruinB, this.scene); this.ruinB = null; (this.v.ruin || this.v.gothic).rebake(); },
+  ruinGlow(x, z, col, I = 1, R = 6) { (this.v.ruin || this.v.gothic).glows.push({ x, z, c: new THREE.Color(col), I, R }); },
   // 散らばる石のかけら（当たり判定なし。まわりより低く）
   ruinChips(x, z, r, n, s = 0.2) { for (let i = 0; i < n; i++) { const a = ruinHash(x + i, z, 20) * 6.28, d = r * (0.75 + 0.5 * ruinHash(x, z + i, 21)), q = ruinHash(x + i, z - i, 22), px = x + Math.cos(a) * d, pz = z + Math.sin(a) * d, i2 = this.T.at(px, pz), k = s * (0.5 + q); if (i2 < 0 || !this.T.isWalkKind(this.T.kind[i2]) || this.T.kind[i2] === TK.STAIR) continue; this.ruinPut('stone', ruinBlockGeo(1, 0.7, 0.8, 0.12), px, this.gy(px, pz) + k * 0.2, pz, q < 0.5 ? RUIN_COL.stone : RUIN_COL.dark, { r: [q - 0.5, q * 9, (ruinHash(x, z, i) - 0.5)], s: k, k: 0.85 }); } },
 
