@@ -52,6 +52,33 @@ class FieldSession {
   keep() { keepCarried(this.team); }
 }
 
+// 階段の出入口に差す光（makeStairGate）：壁・天井・段にそわせた面で、うしろの石の色をかけ算で暗く・明るくする（石の目地はそのまま残る）。
+//   下地がとても暗い区画でも光が分かるよう、同じ形をうすく足し算でも重ねる
+function stairLight({ up, hw, L, H, n, rise, lo, hi, col }) {
+  const P = [], F = [], I = [], lit = new THREE.Color(col), e = 0.015, ss = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+  const at = (z, k = 1) => [1 - 0.5 * ss(0, 0.55, -z / L), ss(0.4, 1, -z / L) * k];   // [暗さ, 光]
+  const quad = (N, pts, sh) => {   // N：見せる側。頂点の並びはここでそろえる
+    const [a, b, c] = pts.map(q => V3(...q)), flip = b.clone().sub(a).cross(c.clone().sub(a)).dot(V3(...N)) < 0, o = P.length / 3;
+    pts.forEach((q, i) => { P.push(...q); F.push(sh[i]); }); I.push(...(flip ? [o, o + 2, o + 1, o, o + 3, o + 2] : [o, o + 1, o + 2, o, o + 2, o + 3]));
+  };
+  for (let k = 0; k < n; k++) {
+    const z0 = -k * L / n, z1 = -(k + 1) * L / n, c0 = H + rise * k / n, c1 = H + rise * (k + 1) / n, y = rise * (k + 1) / n + e, A = at(z0), B = at(z1);
+    for (const s of [-1, 1]) { const x = s * (hw - e); quad([-s, 0, 0], [[x, lo, z0], [x, lo, z1], [x, hi, z1], [x, hi, z0]], [A, B, B, A]); }
+    quad([0, -1, 0], [[-hw, c0 - e, z0], [hw, c0 - e, z0], [hw, c1 - e, z1], [-hw, c1 - e, z1]], [at(z0, 0.6), at(z0, 0.6), at(z1, 0.6), at(z1, 0.6)]);
+    quad([0, 1, 0], [[-hw, y, z0], [hw, y, z0], [hw, y, z1], [-hw, y, z1]], [A, A, B, B]);
+    if (up) { const r = at(z0, 0.45); quad([0, 0, 1], [[-hw, rise * k / n, z0 + e], [hw, rise * k / n, z0 + e], [hw, y, z0 + e], [-hw, y, z0 + e]], [r, r, r, r]); }
+  }
+  // 奥の壁：上りは上から、下りは下から明るい。光は片がわから差す
+  const M = 6, sh = (u, v) => [0.5, (up ? 0.45 + 0.55 * v : 1 - 0.7 * v) * (0.72 + 0.28 * (1 - u)) * (1 - 0.35 * Math.pow(Math.abs(u * 2 - 1), 3))], W = (u, v) => [hw * (u * 2 - 1), rise + H * v, -L + e];
+  for (let j = 0; j < M; j++) for (let i = 0; i < M; i++) { const q = [[i, j], [i + 1, j], [i + 1, j + 1], [i, j + 1]].map(([a, b]) => [a / M, b / M]); quad([0, 0, 1], q.map(([u, v]) => W(u, v)), q.map(([u, v]) => sh(u, v))); }
+  const geo = f => { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(F.flatMap(f), 3)); g.setIndex(I); return g; };
+  const o = { vertexColors: true, transparent: true, depthWrite: false, fog: false, toneMapped: false };
+  const g = new THREE.Group();
+  g.add(new THREE.Mesh(geo(([d, k]) => [lit.r, lit.g, lit.b].map(c => (d + c * k * 2.4) / 2)), new THREE.MeshBasicMaterial({ ...o, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.SrcColorFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor })));   // 2×下地×色
+  const add = new THREE.Mesh(geo(([, k]) => [lit.r, lit.g, lit.b].map(c => c * k * 0.1)), new THREE.MeshBasicMaterial({ ...o, blending: THREE.AdditiveBlending })); add.renderOrder = 1; g.add(add);
+  return g;
+}
+
 class FieldView extends BaseView {
   constructor(session, zoneId, arrival = { spawn: true }) {
     const zone = FIELD_ZONES[zoneId], ch = CHAPTERS[zone.ci], bg = zone.bg || ch.bg;
@@ -773,7 +800,7 @@ class FieldView extends BaseView {
     if (deco) for (const s of [-1, 1]) { const j = new THREE.Mesh(new THREE.BoxGeometry(0.65, H, 0.6), frameM); j.position.set(s * (W / 2 - 0.325), H / 2, -0.3); g.add(j); }
     else for (const s of [-1, 1]) {
       const j = new THREE.Mesh(new THREE.BoxGeometry(mine ? 0.45 : 0.7, H + 0.6, mine ? 0.45 : 0.7), frameM); j.position.set(s * (W / 2 - 0.35), (H + 0.6) / 2, 0.15); j.castShadow = true; g.add(j);
-      if (palace) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, H - 0.6, 0.72), glowMat(col, 1.6)); l.position.set(s * (W / 2 - 0.35), H / 2, 0.15); g.add(l); }
+      if (palace && !st.gothic) { const l = new THREE.Mesh(new THREE.BoxGeometry(0.1, H - 0.6, 0.72), glowMat(col, 1.6)); l.position.set(s * (W / 2 - 0.35), H / 2, 0.15); g.add(l); }
     }
     if (!deco) { const lintel = new THREE.Mesh(new THREE.BoxGeometry(W + 0.2, mine ? 0.45 : 0.8, mine ? 0.5 : 0.8), frameM); lintel.position.set(0, H + 0.3, 0.15); lintel.castShadow = true; g.add(lintel); }
     if (!mine && !deco) { const key = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.9, 0.9), frameM); key.position.set(0, H + 0.5, 0.2); g.add(key); }
@@ -786,7 +813,7 @@ class FieldView extends BaseView {
       const p = new THREE.Group(); p.position.set(s * (W / 2 - 0.65), 0, -0.1); g.add(p);
       if (circus) { p.add(circusDoorLeaf(dw, H - 0.05, s)); return { p, s }; }
       if (ruin) { p.add(ruinDoorLeaf(dw, H - 0.05, s)); return { p, s }; }
-      if (heavy) { p.add(heavyDoorLeaf(dw, H - 0.05, s, null, heavy === true ? 'demon' : heavy)); return { p, s }; }
+      if (heavy) { p.add(heavyDoorLeaf(W / 2 - 0.646, H - 0.05, s, null, heavy === true ? 'demon' : heavy)); return { p, s }; }
       const m = new THREE.Mesh(new THREE.BoxGeometry(dw, H - 0.05, 0.18), dm); m.position.set(-s * dw / 2, H / 2, 0); m.castShadow = true; p.add(m);
       for (const y of [0.2, 0.8]) { const b = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.1, 0.12, 0.21), band); b.position.set(-s * dw / 2, H * y, 0); p.add(b); }
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 14), M.iron); ring.position.set(-s * (dw - 0.3), H * 0.45, 0.12); p.add(ring);
@@ -800,7 +827,7 @@ class FieldView extends BaseView {
     A.quad([-hw, 0, -0.3], [-hw, 0, -L], [-hw, TH, -L], [-hw, TH, -0.3]);
     A.quad([hw, 0, -L], [hw, 0, -0.3], [hw, TH, -0.3], [hw, TH, -L]);
     A.quad([-hw, 0, -L], [hw, 0, -L], [hw, TH, -L], [-hw, TH, -L]);
-    g.add(A.mesh(mine ? M.rock : palace ? M.wall2 : M.stone));
+    g.add(A.mesh(mine ? M.rock : st.gothic ? M.wall : palace ? M.wall2 : M.stone));
     const G2 = new GeoAcc(4);
     for (let z = -2.5; z > -L; z -= 3) {
       if (mine) { G2.box(-hw, 0, z - 0.2, -hw + 0.3, TH, z + 0.2, 'b'); G2.box(hw - 0.3, 0, z - 0.2, hw, TH, z + 0.2, 'b'); G2.box(-hw, TH - 0.35, z - 0.2, hw, TH, z + 0.2, 't'); }
@@ -855,15 +882,13 @@ class FieldView extends BaseView {
     const lo = Math.min(0, rise) - 0.3, hi = Math.max(H, rise + H);
     B.quad([-hw, lo, 0], [-hw, lo, -L], [-hw, hi, -L], [-hw, hi, 0]);
     B.quad([hw, lo, -L], [hw, lo, 0], [hw, hi, 0], [hw, hi, -L]);
-    B.quad([-hw, H, -0.01], [hw, H, -0.01], [hw, rise + H, -L], [-hw, rise + H, -L]);
-    B.quad([hw, rise - 1, -L], [-hw, rise - 1, -L], [-hw, rise + H, -L], [hw, rise + H, -L]);
+    // 天井は下向き、奥の壁は手前向き（逆にすると描かれず、外の空が見える）
+    B.quad([-hw, rise + H, -L], [hw, rise + H, -L], [hw, H, -0.01], [-hw, H, -0.01]);
+    B.quad([-hw, rise - 1, -L], [hw, rise - 1, -L], [hw, rise + H, -L], [-hw, rise + H, -L]);
     if (!up) B.quad([-hw, lo, 0], [hw, lo, 0], [hw, 0, 0], [-hw, 0, 0]);
     g.add(A.mesh(M.step)); g.add(B.mesh(cave ? M.rock : M.wall));
-    // 奥の暗がりと、先の階の灯り
-    const dark = new THREE.Mesh(new THREE.PlaneGeometry(W - 0.8, H), new THREE.MeshBasicMaterial({ color: '#05030a', transparent: true, opacity: 0.85 }));
-    dark.position.set(0, rise + H / 2 - 0.5, -L + 0.05); g.add(dark);
-    const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), color: hdr(col, 0.5), blending: THREE.AdditiveBlending, depthWrite: false }));
-    glow.scale.setScalar(3); glow.position.set(0, rise + 2.4, -L + 0.8); g.add(glow);
+    // 途中はうす暗く、奥は先の階からもれる光で明るい
+    g.add(stairLight({ up, hw, L, H, n, rise, lo, hi, col: ph.locked ? col : '#' + new THREE.Color(col).lerp(new THREE.Color('#ffd9b0'), cave ? 0.2 : 0.72).getHexString() }));
     // アーチの枠
     const top = Math.max(H + 1.2, this.exitTop(ph));
     const above = new THREE.Mesh(new THREE.PlaneGeometry(W, top - H), M.wall); above.position.set(0, H + (top - H) / 2, 0); g.add(above);

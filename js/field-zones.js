@@ -1171,10 +1171,10 @@ const FIELD_ZONES = {
       '#3300000000000#000^^^^^^^^^^000#0000000000000W',
       '#3300000000000#0000000000000000#0000000000000#',
       '#3300000000000#0000000000000000#0000000000000#',
-      '#3300000000000#0000000000000000#0000000000000#',
+      'b3300000000000#0000000000000000#0000000000000#',
       'b33<<<00000000D0000000000000000D0000000000000W',
       'b33<<<00000000D0000000000000000D0000000000000#',
-      '#3300000000000#0000000000000000#0000000000000#',
+      'b3300000000000#0000000000000000#0000000000000#',
       '#3300000000000#0000000000000000###############',
       '#3300000000000#0000000000000000#0000000000000#',
       '#3300000000000#0000000000000000#0000000000000#',
@@ -2444,10 +2444,10 @@ const FIELD_ZONES = {
       '##000000000000000000#000000000000#',
       '##000000000000000000#000000000000#',
       '##000000000000000000#000000000000#',
-      '##000000000000000000#000000000000#',
+      '##000000000000000000#000000000000e',
       '##000000000000000000D000000000000e',
       '##000000000000000000D000000000000e',
-      '##000000000000000000#000000000000#',
+      '##000000000000000000#000000000000e',
       '##000000000000000000#000000000000#',
       '##000000000000000000#000000000000#',
       '##000000000000000000#000000000000#',
@@ -2602,7 +2602,7 @@ const FIELD_ZONES = {
     map2d: [910, 30] },
 
   // 地下倉庫（大広間の北東の階段から）：まん中にミルクの樽がならぶ蔵。西に鉄格子の牢屋（扉は開けっぱなし）と看守室、東に食料庫と宝物庫
-  demon_cellar: { ci: 5, name: '魔王城・地下倉庫', bgm: 'demonland', floor: 'B1', parent: 'demon_castle', stage: '6-k1', arenas: [[2, -4, 0]], build: 'demonCellar', arch: 'castle', bg: 'demon', groups: 3, chests: 3, crystals: 2, calmAfter: '6-3',
+  demon_cellar: { ci: 5, name: '魔王城・地下倉庫', bgm: 'demonland', floor: 'B1', parent: 'demon_castle', stage: '6-k1', arenas: [[2, -4, 0]], flag: true, build: 'demonCellar', arch: 'castle', bg: 'demon', groups: 3, chests: 3, crystals: 2, calmAfter: '6-3',
     world: true, foes: ['mazoku', 'shokudai', 'ryouri', 'keito'], eliteFoes: ['kacchu'], chestAt: [[30.5, 15.5], [27, 4], [22, 15]],
     th: { pattern: 'checker', floor: '#3a3040', floor2: '#322838', line: '#ff8ad8', floorGlow: 0.2, fog: '#1a1024', fogD: 0.02, light: 0.85 },
     map: [
@@ -3974,7 +3974,7 @@ class ZoneKit {
     return (this.batches[key] = this.batches[key] || { acc: new GeoAcc(4), mat: this.M(mat) }).acc;
   }
   flush() {
-    if (this.v.ruin) this.ruinFinish();
+    if (this.v.ruin || this.v.gothic) this.ruinFinish();
     this.flushTrees(); this.flushFar(); this.flushToon(); this.flushRoots(); this.flushStones();
     for (const b of Object.values(this.batches || {})) { const m = b.acc.mesh(b.mat); if (m) { m.castShadow = true; this.scene.add(m); } }
     this.batches = {};
@@ -7198,6 +7198,7 @@ class ZoneKit {
   }
   // 魔王城の壁の飾り：四マスおきに、紫の旗（金の竿・桃色の肉球の紋）と、桃色の炎の燭台を交互に。o.skip(f)：飾らない壁
   demonDecor(o = {}) {
+    if (this.v.gothic && this.T) return this.gothicDecor(o);
     const cloth = o.cloth || 'clothPurple', col = o.flame || '#ff8ad8', flame = this.glow(col, 2.8), emb = this.glow(o.emblem || '#ff8ad8', 1.6), B = (w, h, d) => new THREE.BoxGeometry(w, h, d);
     const haloM = new THREE.SpriteMaterial({ map: glowTex(), color: hdr(col, 0.55), blending: THREE.AdditiveBlending, depthWrite: false });
     this.wallSpots((f, along) => {
@@ -7222,6 +7223,7 @@ class ZoneKit {
   }
   // 天井から下がる鉄のシャンデリア：二段の輪にろうそく、てっぺんに猫の耳
   demonChandelier(x, z, s = 1, col = '#ff8ad8') {
+    if (this.v.gothic && this.T) return this.gothicChandelier(x, z, s, col);
     const top = this.T ? this.T.ceilOf(this.T.at(x, z)) : 9, y = top - 2.6 * s, flame = this.glow(col, 2.6);
     this.mg('iron', new THREE.CylinderGeometry(0.04, 0.04, top - y - 1.1 * s, 6), x, (top + y + 1.1 * s) / 2, z);
     for (const [r0, dy] of [[1.4 * s, 0], [0.8 * s, 0.6 * s]]) {
@@ -7242,12 +7244,14 @@ class ZoneKit {
   }
   // じゅうたん（金のふち取り）。w は x、d は z の長さ
   rug(x, z, w, d, col = 'clothRed', trim = 'gold') {
+    if (this.v.gothic) return this.gothicRug(x, z, w, d, col);
     this.mesh(new THREE.PlaneGeometry(w, d), col, x, 0.025, z, { rx: -Math.PI / 2, noShadow: true });
     const y = this.gy(x, z) + 0.035;
     for (const s of [-1, 1]) { this.mg(trim, new THREE.BoxGeometry(w, 0.02, 0.14), x, y, z + s * (d / 2 - 0.25)); this.mg(trim, new THREE.BoxGeometry(0.14, 0.02, d), x + s * (w / 2 - 0.25), y, z); }
   }
   // 魔王城の柱（紫の石に、桃色の光の帯と金の猫の耳の飾り）
   demonPillar(x, z, h = 8, r = 0.6) {
+    if (this.v.gothic && this.T) return this.gothicPillar(x, z, h, r);
     this.column(x, z, h, r, 'purpleStone');
     for (const y of [1.4, h - 1.6]) this.mg(this.glow('#ff8ad8', 1.4), new THREE.CylinderGeometry(r * 0.94, r * 0.94, 0.1, 14), x, this.gy(x, z) + y, z);
     for (const sd of [-1, 1]) this.mg('gold', new THREE.ConeGeometry(r * 0.35, r * 0.7, 4), x + sd * r * 0.6, this.gy(x, z) + h + 0.3, z, [0, Math.PI / 4, -sd * 0.3]);
@@ -7968,6 +7972,7 @@ class ZoneKit {
   // かがり火：二段の台座、金の輪のついた柱、金のふちの鉢に燃えるおき火と、ゆらめく炎（外の炎と白い芯）・光の輪・火の粉
   //   台と鉢は、魔王領と魔王城（第六章の区画）では黒い鉄、ほかの場所では青銅
   brazier(x, z, col = '#ff9a3a', h = 1.3) {
+    if (this.v.gothic) this.ruinGlow(x, z, castleWarm(col), 1.3, 6);
     const y0 = this.gy(x, z), ph = this.r() * 10, top = y0 + h + 0.41, metal = this.zone.ci === 5 ? 'iron' : '#a8743c';
     this.mg(metal, new THREE.CylinderGeometry(0.5, 0.6, 0.16, 12), x, y0 + 0.08, z);
     this.mg(metal, new THREE.CylinderGeometry(0.32, 0.46, 0.16, 12), x, y0 + 0.24, z);
@@ -8363,6 +8368,7 @@ class ZoneKit {
   // 猫の石像（台座つき）
   catStatue(x, z, ry = 0, s = 1, mat = 'stone', eye) {
     if (this.v.ruin) return this.ruinCatStatue(x, z, ry, s, eye);
+    if (this.v.gothic && mat === 'obsidian') return this.gothicStatue(x, z, ry, s, eye);
     this.box(x, z, 1.1 * s, 0.5 * s, 1.1 * s, 'stone2', { ry });
     const b = this.mesh(new THREE.SphereGeometry(0.42 * s, 14, 10), mat, x, 0.95 * s, z, { ry }); b.scale.set(1, 1.15, 0.9);
     this.mesh(new THREE.SphereGeometry(0.4 * s, 14, 10), mat, x, 1.65 * s, z, { ry }).scale.set(1.15, 0.95, 1);
@@ -11137,8 +11143,8 @@ const ZONE_BUILD = {
     shelfRow('z', -16, 6, -39.7, Math.PI / 2, 2.7);
     shelfRow('x', -39.4, -18.3, -29.7, 0, 2.7);              // 北の回廊の下
     shelfRow('x', -39.4, -22, 5.7, Math.PI, 2.7);            // 南の回廊の下（東の端は、大広間からの扉をあける）
-    shelfRow('z', -33.4, -22.6, -43.7, Math.PI / 2, 3.2);    // 回廊の上：外壁ぞい（書庫の扉のまわりはあける）
-    shelfRow('z', -13.4, 9.4, -43.7, Math.PI / 2, 3.2);
+    shelfRow('z', -33.4, -24.2, -43.7, Math.PI / 2, 3.2);    // 回廊の上：外壁ぞい（書庫の扉のまわりはあける）
+    shelfRow('z', -11.8, 9.4, -43.7, Math.PI / 2, 3.2);
     shelfRow('x', -43.4, -18.6, -33.7, 0, 3.2);
     shelfRow('x', -43.4, -18.6, 9.7, Math.PI, 3.2);
     // 大階段：扉から西へのびるじゅうたんは、階段を上って書庫の扉まで続く。階段の両わきの灯り
@@ -11150,15 +11156,15 @@ const ZONE_BUILD = {
       for (const z of [-19.9, -16.1]) K.mesh(new THREE.BoxGeometry(6, 0.04, 0.12), 'gold', -43, 3.04, z, { abs: true, noShadow: true }); }
     for (const z of [-20.6, -15.4]) K.brazier(-33.4, z, '#ffd27a', 1.1);
     // 書庫の扉の両わきに、金の猫の像と燭台。扉の上に王家の紋
-    for (const z of [-21.3, -14.7]) { K.catStatue(-42.6, z, Math.PI / 2, 0.9, 'gold', '#ffffff'); sconce(-43.9, z + (z < -18 ? -1.1 : 1.1), Math.PI / 2); }
+    for (const sd of [-1, 1]) { K.catStatue(-43, -18 + sd * 5.35, Math.PI / 2, 0.9, 'gold', '#ffffff'); sconce(-43.9, -18 + sd * 4.5, Math.PI / 2); }
     royalCrest(K, -45.85, K.gy(-42, -18) + 6.5, -18, Math.PI / 2, 1);
     if (!storyCond('scene:c3_06')) {
       // 開くまで：扉に、王家の紋の錠と、ななめに交わる金の鎖
-      royalCrest(K, -45.75, K.gy(-42, -18) + 2.6, -18, Math.PI / 2, 0.62);
-      for (const sd of [-1, 1]) for (let i = 0; i < 15; i++) {
-        const u = (i - 7) * 0.24, ring = new THREE.TorusGeometry(0.14, 0.035, 6, 12);
-        if (i % 2) ring.rotateY(Math.PI / 2); else ring.rotateX(Math.atan2(1, 0.82 * sd));   // 輪を交互に、扉の面にそわせる／扉から立てる
-        K.mg('gold', ring, -45.7 + (i % 2 ? 0 : 0.06), K.gy(-42, -18) + 2.6 + u * 0.82 * sd, -18 + u);
+      royalCrest(K, -45.75, K.gy(-42, -18) + 2.6, -18, Math.PI / 2, 0.9);
+      for (const sd of [-1, 1]) for (let i = 0; i < 25; i++) {
+        const u = (i - 12) * 0.25, ring = new THREE.TorusGeometry(0.14, 0.035, 6, 12);
+        if (i % 2) ring.rotateY(Math.PI / 2); else ring.rotateX(Math.atan2(1, 0.72 * sd));   // 輪を交互に、扉の面にそわせる／扉から立てる
+        K.mg('gold', ring, -45.7 + (i % 2 ? 0 : 0.06), K.gy(-42, -18) + 2.6 + u * 0.72 * sd, -18 + u);
       }
     }
     // 書見台の歴史書（大きな本が開いている）
@@ -11930,6 +11936,7 @@ const ZONE_BUILD = {
   // ---------------- 第六章 ----------------
   // 魔王領：猫じゃらしの野原、魔王軍の受付テント、有給の立て看板、北の高台に魔王城の門
   demonLand(K) {
+    castleOutside(K);   // 城門・城の石組み（js/castle.js）。像・じゅうたんも城の中と同じ形に
     K.cragTop({ trees: [['spooky', 1]], density: 0.25, rock: '#5a4a70', skip: (x, z) => z < -18 && Math.abs(x) < 30 });
     K.tent(-16, 18, 0.4, 'clothWhite'); K.sign(-16, 20.2, 0.4, '魔王軍 受付', '有給・落とし物・苦情', '#ff8ad8', 2.6, 2.6);
     for (let i = 0; i < 3; i++) K.box(-12 + i * 1.3, 10.5, 0.5, 0.45, 0.5, 'wood', { col: false });
@@ -11944,9 +11951,8 @@ const ZONE_BUILD = {
       // 門楼：アーチ形に穴のあいた厚い壁（穴の内がわが、そのまま通路の天井になる）
       const sh = new THREE.Shape(); sh.moveTo(-11, 0); sh.lineTo(-R, 0); sh.lineTo(-R, ah); sh.absarc(0, ah, R, Math.PI, 0, true); sh.lineTo(R, 0); sh.lineTo(11, 0); sh.lineTo(11, 13); sh.lineTo(-11, 13); sh.closePath();
       const wall = new THREE.ExtrudeGeometry(sh, { depth: D, bevelEnabled: false, curveSegments: 16 }); wall.translate(0, y0, fz - D);
-      K.mg('purpleStone', wall, 0, 0, 0);
-      for (let i = 0; i < 8; i++) K.mg('purpleStone', new THREE.BoxGeometry(1.5, 1.4, D + 0.2), -9.6 + i * 2.75, y0 + 13.7, fz - D / 2);
-      K.mg('darkStone', new THREE.BoxGeometry(22.4, 0.5, D + 0.4), 0, y0 + 12.9, fz - D / 2);
+      K.mg(K.v.gothic.mats.wall, wall, 0, 0, 0);
+      K.castleParapet(-11, 11, y0 + 12.2, fz - D / 2, D); K.castlePortal(0, y0, fz, R, ah);
       // アーチの金のふち取り、柱の金の帯、猫の顔の要石（耳と光る目）。z：壁の正面
       const archTrim = z => {
         K.mg(gold, new THREE.TorusGeometry(R + 0.2, 0.22, 8, 28, Math.PI), 0, y0 + ah, z + 0.12);
@@ -11966,20 +11972,12 @@ const ZONE_BUILD = {
       // 左右の塔：太い円柱に胸壁、とがった屋根の先に桃色の光、細い窓
       for (const sd of [-1, 1]) {
         const x = sd * 13.5, z = fz - 2.4, h = 18; K.col(x, z, 3.2, 30);
-        K.mg('purpleStone', new THREE.CylinderGeometry(2.8, 3.1, h, 16), x, y0 + h / 2, z);
-        K.mg('darkStone', new THREE.CylinderGeometry(3.3, 3.3, 1, 16), x, y0 + h + 0.5, z);
-        for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; K.mg('purpleStone', new THREE.BoxGeometry(1, 1.1, 0.8), x + Math.cos(a) * 3, y0 + h + 1.55, z + Math.sin(a) * 3, [0, -a, 0]); }
-        K.mg('darkStone', new THREE.ConeGeometry(3.4, 7, 16), x, y0 + h + 4.6, z);
-        K.mg(pink, new THREE.SphereGeometry(0.4, 10, 8), x, y0 + h + 8.4, z);
-        for (const y of [6, 10.5, 15]) K.mg(K.glow('#ffcf4a', 2.2), new THREE.BoxGeometry(0.5, 1.6, 0.2), x - sd * 0.9, y0 + y, z + 2.75, [0, -sd * 0.33, 0]);
+        K.castleTower(x, y0, z, 2.8, h, { win: [[5.4, 0.3], [9.9, 0.3], [14.2, 0.3]].map(([y, a]) => [y, -sd * a]) });
       }
       // 門楼の旗（金の竿、桃色の肉球の紋）
       for (const sd of [-1, 1]) { const x = sd * 6.8;
         K.mg(gold, new THREE.CylinderGeometry(0.08, 0.08, 2.4, 8), x, y0 + 11.2, fz + 0.35, [0, 0, Math.PI / 2]);
-        K.mg('clothPurple', new THREE.BoxGeometry(2, 6.4, 0.06), x, y0 + 7.95, fz + 0.3);
-        K.mg(gold, new THREE.BoxGeometry(2.06, 0.16, 0.08), x, y0 + 4.8, fz + 0.3);
-        K.mg(pink, new THREE.CircleGeometry(0.42, 16), x, y0 + 8.4, fz + 0.34);
-        for (const [u, dy] of [[-0.46, 0.5], [-0.16, 0.7], [0.16, 0.7], [0.46, 0.5]]) K.mg(pink, new THREE.CircleGeometry(0.14, 10), x + u, y0 + 8.4 + dy, fz + 0.34); }
+        K.castleBanner(x, y0 + 11.1, fz + 0.34, 2.3, 6); }
       // 門の前：黒い魔王さまの像と、門へのびるじゅうたん
       for (const sd of [-1, 1]) K.catStatue(sd * 5, -33.2, 0, 1.3, 'obsidian', '#ff8ad8');
       K.rug(0, -33, 3.2, 7.8, 'clothRed');
@@ -11990,9 +11988,8 @@ const ZONE_BUILD = {
       K.mg('clothRed', new THREE.BoxGeometry(3.2, 0.04, bd), 0, y0 + 0.07, bm);
       for (const sd of [-1, 1]) {
         // 左右の城壁（胸壁つき）と、門楼の塔までつなぐ手前の壁
-        K.mg('purpleStone', new THREE.BoxGeometry(1.6, 10, bd + 2), sd * (bw + 0.8), y0 + 5, bm);
-        for (let z = bz - 1; z > cz; z -= 2.6) K.mg('purpleStone', new THREE.BoxGeometry(1.8, 1.2, 1.4), sd * (bw + 0.8), y0 + 10.6, z);
-        K.mg('purpleStone', new THREE.BoxGeometry(bw - 10.5, 10, 1.6), sd * (10.5 + bw) / 2 + sd * 0.4, y0 + 5, bz - 0.4);
+        const WM = K.v.gothic.mats.wall; K.mg(WM, new THREE.BoxGeometry(1.6, 10, bd + 2), sd * (bw + 0.8), y0 + 5, bm); K.castleParapet(bz + 1, cz - 1, y0 + 9.3, sd * (bw + 0.8), 1.6, true);
+        K.mg(WM, new THREE.BoxGeometry(bw - 10.5, 10, 1.6), sd * (10.5 + bw) / 2 + sd * 0.4, y0 + 5, bz - 0.4);
         // 街灯：鉄の柱に、桃色の灯りの角灯
         for (let z = bz - 4; z > cz + 2; z -= 5) { const x = sd * 3.4;
           K.mg('iron', new THREE.CylinderGeometry(0.1, 0.16, 3.4, 8), x, y0 + 1.7, z);
@@ -12001,12 +11998,11 @@ const ZONE_BUILD = {
           K.mg('iron', new THREE.ConeGeometry(0.34, 0.3, 4), x, y0 + 4.15, z, [0, Math.PI / 4, 0]); K.col(x, z, 0.3, 4.2); }
         // 紫の木の植えこみ（石の鉢）
         for (const z of [bz - 6, bm, cz + 6]) { const x = sd * 10;
-          K.mg('purpleStone', new THREE.CylinderGeometry(1.4, 1.2, 0.9, 12), x, y0 + 0.45, z); K.col(x, z, 1.45, 5);
-          K.mg('bark', new THREE.CylinderGeometry(0.18, 0.26, 2.4, 8), x, y0 + 2, z);
-          for (const [dx, dy, dz, r] of [[0, 3.8, 0, 1.4], [0.7, 3.2, 0.4, 0.9], [-0.6, 3.3, -0.3, 1]]) K.mg('leafPurple', new THREE.IcosahedronGeometry(r, 1), x + dx, y0 + dy, z + dz); }
+          K.col(x, z, 1.45, 5);
+          K.castleTopiary(x, y0, z, -sd * 0.7); }
       }
       // 城の玄関：城壁（下の魔王城の組み立て）のアーチに金のふち取りと要石、重い扉（ふだんは閉じていて、近づくと奥へ開く）。
-      //   扉の上の半円は、肉球の紋の石板。扉の奥（城壁の厚みの中）が城の中への出入口で、奥の壁はほのかに桃色に光る
+      //   扉の上の半円は、肉球の紋の石板。扉の奥（城壁の厚みの中）が城の中への出入口で、その先に大広間の入口（castleEntry）がのぞく
       archTrim(cz);
       const leaves = [-1, 1].map(sd => { const leaf = heavyDoorLeaf(R, ah, sd); leaf.position.set(sd * R, y0, cz - 0.3); K.scene.add(leaf); return { leaf, sd }; });
       let doorOpen = 0, doorWas = false;
@@ -12017,8 +12013,7 @@ const ZONE_BUILD = {
         doorWas = want; doorOpen += ((want ? 1 : 0) - doorOpen) * (1 - Math.exp(-6 * dt));
         for (const { leaf, sd } of leaves) leaf.rotation.y = -sd * 1.42 * doorOpen;
       });
-      { const back = new THREE.Shape(); back.moveTo(-R, 0); back.lineTo(R, 0); back.lineTo(R, ah); back.absarc(0, ah, R, 0, Math.PI, false); back.closePath();
-        K.mg(K.glow('#ff8ad8', 0.5), new THREE.ShapeGeometry(back, 12), 0, y0, cz - 3.95); }
+      K.castleEntry(y0, cz - 4, R, ah);
       K.mg('darkStone', new THREE.CircleGeometry(R, 24, 0, Math.PI), 0, y0 + ah, cz - 0.4);
       K.mg(pink, new THREE.CircleGeometry(0.5, 16), 0, y0 + ah + 1.1, cz - 0.36);
       for (const [u, dy] of [[-0.55, 0.62], [-0.19, 0.86], [0.19, 0.86], [0.55, 0.62]]) K.mg(pink, new THREE.CircleGeometry(0.16, 10), u, y0 + ah + 1.1 + dy, cz - 0.36);
@@ -12028,33 +12023,7 @@ const ZONE_BUILD = {
     }
     // 魔王城：城門の奥（区画の外の北）にそびえる。城壁と四本の塔、奥の天守。まん中の大塔は、耳と光る目のついた猫の頭の形
     {
-      const z0 = -65, win = K.glow('#ffcf4a', 2.4), pink = K.glow('#ff8ad8', 2);
-      const tower = (x, z, r, h, roof = 'darkStone') => {
-        K.mg('purpleStone', new THREE.CylinderGeometry(r, r * 1.1, h, 12), x, h / 2, z);
-        K.mg('darkStone', new THREE.CylinderGeometry(r * 1.2, r * 1.2, 1.2, 12), x, h + 0.6, z);
-        K.mg(roof, new THREE.ConeGeometry(r * 1.3, r * 3, 12), x, h + 1.2 + r * 1.5, z);
-        for (let i = 0; i < 3; i++) K.mg(win, new THREE.BoxGeometry(0.9, 1.6, 0.2), x, h * (0.45 + i * 0.16), z + r + 0.05);
-      };
-      // 城壁と胸壁。まん中に玄関のアーチ（前庭の奥、門楼の通路の先に見える。飾りと扉は城門の組み立てで）
-      { const y0 = K.gy(0, -36), R = 3, ah = 6.6, sh = new THREE.Shape(), hole = new THREE.Path();
-        sh.moveTo(-23, 0); sh.lineTo(23, 0); sh.lineTo(23, 20); sh.lineTo(-23, 20); sh.closePath();
-        hole.moveTo(-R, y0); hole.lineTo(R, y0); hole.lineTo(R, y0 + ah); hole.absarc(0, y0 + ah, R, 0, Math.PI, false); hole.closePath(); sh.holes.push(hole);
-        const w = new THREE.ExtrudeGeometry(sh, { depth: 4, bevelEnabled: false, curveSegments: 16 }); w.translate(0, 0, z0 - 2); K.mg('purpleStone', w, 0, 0, 0); }
-      for (let i = 0; i < 16; i++) K.mg('purpleStone', new THREE.BoxGeometry(1.6, 1.6, 4.2), -22.5 + i * 3, 20.8, z0);
-      for (const x of [-12, 12]) { K.mg('clothPurple', new THREE.BoxGeometry(2.4, 9, 0.2), x, 13, z0 + 2.1); K.mg(pink, new THREE.CircleGeometry(0.8, 16), x, 14.5, z0 + 2.25); }
-      tower(-23, z0, 3.6, 26); tower(23, z0, 3.6, 26);
-      // 奥の天守と、うしろの塔
-      K.mg('purpleStone', new THREE.BoxGeometry(26, 28, 18), 0, 14, z0 - 16);
-      for (let i = 0; i < 7; i++) K.mg(win, new THREE.BoxGeometry(1, 2, 0.2), -9 + i * 3, 23.5, z0 - 6.9);
-      tower(-15, z0 - 22, 3.2, 30); tower(15, z0 - 22, 3.2, 30);
-      // 大塔：猫の頭（耳と、光る目）
-      const tz = z0 - 14, th = 34;
-      K.mg('purpleStone', new THREE.CylinderGeometry(5.2, 5.8, th, 16), 0, th / 2, tz);
-      K.mg('purpleStone', new THREE.SphereGeometry(6.4, 18, 14), 0, th + 3.4, tz, null, [1, 0.85, 1]);
-      for (const s of [-1, 1]) K.mg('darkStone', new THREE.ConeGeometry(2.6, 5.4, 4), s * 3.8, th + 9.4, tz, [0, Math.PI / 4, s * -0.3]);
-      for (const s of [-1, 1]) K.mg(win, new THREE.SphereGeometry(1.1, 12, 10), s * 2.4, th + 4.2, tz + 5.6, null, [1, 1.3, 0.4]);
-      K.mg(pink, new THREE.ConeGeometry(0.7, 0.6, 3), 0, th + 2.6, tz + 6.1, [Math.PI / 2, 0, 0]);
-      for (let i = 0; i < 3; i++) K.mg(win, new THREE.BoxGeometry(1.1, 2, 0.2), 0, 18 + i * 6, tz + 5.4);
+      const z0 = -65, tz = z0 - 14, th = 34; K.castleFar(z0, tz, th);
       K.light(0, th, tz + 10, '#ff8ad8', 6, 40);
     }
     for (const [x, z] of [[-6, -26], [6, -26]]) K.brazier(x, z, '#ff8ad8', 1.3);
@@ -12071,14 +12040,12 @@ const ZONE_BUILD = {
     for (const x of [-14, 14]) for (const z of [-15, -8, 2, 10]) K.demonPillar(x, z, 8.5);
     for (const [x, z, s] of [[0, -12, 1.3], [0, 6, 1.3], [-30, -16, 0.8], [30, -17, 0.8], [-30, 6, 0.8], [30, 6, 0.8]]) K.demonChandelier(x, z, s);
     for (const [x, z] of [[-7, 12], [7, 12], [-9, -14], [9, -14]]) K.brazier(x, z, '#ff8ad8', 1.3);
-    // 床のまん中に、桃色に光る肉球の紋
-    { const m = K.glow('#ff8ad8', 0.7); K.mesh(new THREE.RingGeometry(3.2, 3.5, 40), m, 0, 0.04, -2, { rx: -Math.PI / 2, noShadow: true });
-      K.mesh(new THREE.CircleGeometry(1.1, 24), m, 0, 0.045, -1.2, { rx: -Math.PI / 2, noShadow: true });
-      for (const [x, z] of [[-1.25, -2.6], [-0.45, -3.2], [0.45, -3.2], [1.25, -2.6]]) K.mesh(new THREE.CircleGeometry(0.38, 16), m, x, 0.045, z, { rx: -Math.PI / 2, noShadow: true }); }
+    // 床のまん中に、冠をかぶった猫の紋の丸いじゅうたん
+    K.castleMedallion(0, -2, 3.5);
     // 北の通路の両わきに、魔王さまの像（黒い石、桃色の目）
     for (const x of [-7, 7]) K.catStatue(x, -19, 0, 1.9, 'obsidian', '#ff8ad8');
     // 玄関：両わきの鎧（の形のほうき立て）と、植木鉢
-    for (const x of [-8.6, 8.6]) { K.cyl(x, 16.2, 0.45, 0.7, 'purpleStone', { seg: 12 }); K.mesh(new THREE.IcosahedronGeometry(0.75, 1), 'leafPurple', x, 1.35, 16.2); }
+    for (const x of [-8.6, 8.6]) K.castlePlanter(x, 16.2);
     K.signpost(-7, 13.5, 0, '← 保健の間（健康診断）', '→ 兵の詰め所　↑ 中庭');
     // cafe（エピローグの場面）：大広間は、マオウの猫カフェ。手続きのいらない城になって、受付の札も、テーブルも変わる
     const cafe = !!(K.v.flags && K.v.flags.cafe);
@@ -12118,8 +12085,8 @@ const ZONE_BUILD = {
     // 落とし物置き場：棚と箱、猫じゃらし・毛糸玉の山
     for (const [x, z] of [[34.6, 2.4], [34.6, 3.6], [33.4, 2.4], [34.6, 9.6]]) K.crate(x, z, 1.1);
     K.box(26, 1.6, 4, 2.4, 0.6, 'wood2');
-    for (let i = 0; i < 8; i++) K.mg(pick(['#ff6a8a', '#6ad8ff', '#ffd27a', '#b88aff']), new THREE.SphereGeometry(0.22, 10, 8), 24.4 + (i % 4) * 1.05, 1.15 + Math.floor(i / 4) * 0.9, 1.8);
-    for (const [x, z, c] of [[31.5, 5.5, '#ff6a8a'], [32.3, 5, '#6ad8ff'], [31.9, 6.2, '#ffd27a']]) K.mg(c, new THREE.SphereGeometry(0.32, 12, 10), x, 0.32, z);
+    for (let i = 0; i < 8; i++) K.mg(castleYarn(pick(['#ff6a8a', '#6ad8ff', '#ffd27a', '#b88aff'])), new THREE.SphereGeometry(0.22, 14, 10).rotateX(i * 1.7), 24.4 + (i % 4) * 1.05, 1.15 + Math.floor(i / 4) * 0.9, 1.8);
+    for (const [x, z, c] of [[31.5, 5.5, '#ff6a8a'], [32.3, 5, '#6ad8ff'], [31.9, 6.2, '#ffd27a']]) K.mg(castleYarn(c), new THREE.SphereGeometry(0.32, 16, 12).rotateX(x), x, 0.32, z);
     K.cyl(34.4, 7, 0.5, 0.6, 'wood', { seg: 12, open: true });
     for (let i = 0; i < 6; i++) K.jarashiToy(34.4 + (K.r() - 0.5) * 0.3, 7 + (K.r() - 0.5) * 0.3, i * 1.05, 0.15, 1.05 + K.r() * 0.3, 0.8);
     K.light(0, 7, -2, '#ff8ad8', 8, 26); K.light(0, 6, 14, '#ffd8f8', 5, 16);
@@ -12166,7 +12133,7 @@ const ZONE_BUILD = {
     K.mg('#ff8ad8', new THREE.SphereGeometry(0.12, 10, 8), 22, 1.25, -9); K.mg('white', new THREE.BoxGeometry(0.4, 0.02, 0.3), 25.5, 1.2, -9);
     for (const [x, z] of [[13, 5], [17, 5], [13, 10], [17, 10], [25, 5], [29, 10]]) K.bench(x, z, 0);
     K.paper(12, -13.9, 0, '健康診断の順番', ['① 受付', '② 身長・体重', '③ 視力', '④ つの・つばさ', '⑤ 問診'], { bg: '#f0e6f4', ink: '#5a3a7a', w: 1.3 });
-    for (const [x, z] of [[30.5, -12.5], [30.5, 12.5], [9.5, 12.5]]) { K.cyl(x, z, 0.45, 0.7, 'clothPurple', { seg: 12 }); K.mesh(new THREE.IcosahedronGeometry(0.8, 1), 'leafPurple', x, 1.4, z); }
+    for (const [x, z] of [[30.5, -12.5], [30.5, 12.5], [9.5, 12.5]]) K.castlePlanter(x, z);
     // 柱時計（猫の顔）
     { const x = 17, z = -13.4; K.box(x, z, 1.1, 3.4, 0.6, 'wood2'); K.mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.06, 20), 'white', x, 2.7, z + 0.33, { rx: Math.PI / 2, noShadow: true });
       for (const sd of [-1, 1]) K.mesh(new THREE.ConeGeometry(0.14, 0.3, 4), 'wood2', x + sd * 0.3, 3.5, z, { rz: -sd * 0.3 });
@@ -12238,7 +12205,8 @@ const ZONE_BUILD = {
     }
     for (const [x, z] of [[-24, 11], [-24, 14.5]]) { K.box(x, z, 1.6, 1, 1, 'wood', { round: true }); K.mg('iron', new THREE.BoxGeometry(1.64, 0.08, 1.04), x, 0.8, z); }
     // 訓練場：土の床、わら人形と的
-    K.mesh(new THREE.PlaneGeometry(30, 12.5), 'dirt', 9, 0.02, 12, { rx: -Math.PI / 2, noShadow: true });
+    { const g = new THREE.PlaneGeometry(30, 12.5), uv = g.attributes.uv; for (let i = 0; i < 4; i++) uv.setXY(i, uv.getX(i) * 7.5, uv.getY(i) * 3); K.mesh(g, castleMat('sand', castleSandTex), 9, 0.02, 12, { rx: -Math.PI / 2, noShadow: true });
+      for (const sd of [-1, 1]) { K.mg(K.v.gothic.mats.wall2, new THREE.BoxGeometry(30.5, 0.12, 0.25), 9, 0.03, 12 + sd * 6.3); K.mg(K.v.gothic.mats.wall2, new THREE.BoxGeometry(0.25, 0.12, 12.5), 9 + sd * 15.1, 0.03, 12); } }
     const dummy = (x, z) => { K.cyl(x, z, 0.08, 1.2, 'wood2', { seg: 6 }); K.mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.9, 10), 'clothYellow', x, 1.5, z); K.mesh(new THREE.SphereGeometry(0.3, 10, 8), 'clothYellow', x, 2.2, z); K.mesh(new THREE.BoxGeometry(1.2, 0.12, 0.12), 'wood2', x, 1.6, z);
       for (const sd of [-1, 1]) K.mesh(new THREE.ConeGeometry(0.1, 0.22, 4), 'clothYellow', x + sd * 0.17, 2.5, z); };
     for (const x of [-4, 0, 20, 24]) dummy(x, 17.5);
@@ -12249,7 +12217,8 @@ const ZONE_BUILD = {
   },
   // 魔王城の中庭：魔王さまの遊び場。キャットタワー・猫じゃらしの花壇・毛糸玉の山・砂場・ハンモック・涸れた噴水・魔王さまの像と、高台の上の 2F への扉
   demonCourt(K) {
-    K.mesh(new THREE.PlaneGeometry(4, 41), 'stone2', 0, 0.03, 2, { rx: -Math.PI / 2, noShadow: true });
+    // まん中の道：明るい石だたみに、石のふち
+    K.mg(K.v.gothic.mats.path, new THREE.BoxGeometry(4, 0.04, 41), 0, 0.01, 2); for (const sd of [-1, 1]) K.mg(K.v.gothic.mats.wall2, new THREE.BoxGeometry(0.28, 0.07, 41), sd * 2.1, 0.03, 2);
     for (const [x, z] of [[-29, -14], [29, -14], [-29, 21], [29, 21], [-30, -2], [30, 14]]) K.spookyTree(x, z, 1.3);
     // キャットタワー
     { const x = -22, z = -10;
@@ -12268,7 +12237,7 @@ const ZONE_BUILD = {
     // 魔王さまの像（大広間と同じ黒い石、桃色の目）。まん中の道のほうを向く
     for (const [x, z] of [[-9, -16], [9, -16], [-9, 22], [9, 22]]) { K.catStatue(x, z, x < 0 ? Math.PI / 2 : -Math.PI / 2, 1.4, 'obsidian', '#ff8ad8'); K.col(x, z, 0.6, 2.9); }
     // 毛糸玉の山
-    for (let i = 0; i < 14; i++) { const a = K.r() * 6.3, d = K.r() * 1.6, s = 0.35 + K.r() * 0.25; K.mg(pick(['#ff6a8a', '#6ad8ff', '#ffd27a', '#b88aff', '#8affb8']), new THREE.SphereGeometry(s, 12, 10), -22 + Math.cos(a) * d, s + (d < 0.8 ? 0.5 : 0), 12 + Math.sin(a) * d); }
+    for (let i = 0; i < 14; i++) { const a = K.r() * 6.3, d = K.r() * 1.6, s = 0.35 + K.r() * 0.25; K.mg(castleYarn(pick(['#ff6a8a', '#6ad8ff', '#ffd27a', '#b88aff', '#8affb8'])), new THREE.SphereGeometry(s, 16, 12).rotateX(i * 1.7).rotateZ(i), -22 + Math.cos(a) * d, s + (d < 0.8 ? 0.5 : 0), 12 + Math.sin(a) * d); }
     K.col(-22, 12, 1.9, 1.4);
     // 砂場（ひとり分の足あと）
     { const x = 22, z = 0; for (const sd of [-1, 1]) { K.box(x + sd * 3, z, 0.3, 0.35, 6.3, 'wood'); K.box(x, z + sd * 3, 6.3, 0.35, 0.3, 'wood'); }
@@ -12317,30 +12286,26 @@ const ZONE_BUILD = {
     { const x = 0, z = -11, y0 = K.gy(x, z), R = 2.9;
       const water = new THREE.MeshStandardMaterial({ color: '#d8a8ff', transparent: true, opacity: 0.82, roughness: 0.08, metalness: 0.1, emissive: '#b860ff', emissiveIntensity: 0.55 });
       // 水盤：八角形の台座と、低い縁（角に金の飾りと光る玉）
-      K.mg('darkStone', new THREE.CylinderGeometry(R + 0.35, R + 0.45, 0.25, 8), x, y0 + 0.12, z);
+      K.mg(K.v.gothic.mats.wall2, new THREE.CylinderGeometry(R + 0.35, R + 0.45, 0.25, 8), x, y0 + 0.12, z);
       for (let i = 0; i < 8; i++) {
         const a = i / 8 * Math.PI * 2, a2 = a + Math.PI / 8, rr = R * Math.cos(Math.PI / 8), side = 2 * R * Math.sin(Math.PI / 8);
-        K.mg('purpleStone', new THREE.BoxGeometry(side + 0.1, 0.62, 0.32), x + Math.cos(a2) * rr, y0 + 0.55, z + Math.sin(a2) * rr, [0, -a2 + Math.PI / 2, 0]);
-        K.mg('stone2', new THREE.BoxGeometry(side + 0.22, 0.1, 0.46), x + Math.cos(a2) * rr, y0 + 0.9, z + Math.sin(a2) * rr, [0, -a2 + Math.PI / 2, 0]);
+        K.mg(K.v.gothic.mats.wall2, new THREE.BoxGeometry(side + 0.1, 0.62, 0.32), x + Math.cos(a2) * rr, y0 + 0.55, z + Math.sin(a2) * rr, [0, -a2 + Math.PI / 2, 0]);
+        K.mg(K.v.gothic.mats.wall2, new THREE.BoxGeometry(side + 0.22, 0.1, 0.46), x + Math.cos(a2) * rr, y0 + 0.9, z + Math.sin(a2) * rr, [0, -a2 + Math.PI / 2, 0]);
         K.mg('gold', new THREE.BoxGeometry(0.34, 0.16, 0.34), x + Math.cos(a) * R, y0 + 1.0, z + Math.sin(a) * R);
         K.mg(K.glow('#ff8ad8', 1.8), new THREE.SphereGeometry(0.11, 10, 8), x + Math.cos(a) * R, y0 + 1.18, z + Math.sin(a) * R);
       }
       K.mesh(new THREE.CircleGeometry(R - 0.2, 8), water, x, 0.72, z, { rx: -Math.PI / 2, noShadow: true });
       // 柱と二段目の水盤（ふちに丸い飾り）
-      K.mg('purpleStone', new THREE.CylinderGeometry(0.34, 0.5, 1.5, 12), x, y0 + 1.35, z);
+      K.mg(K.v.gothic.mats.wall2, new THREE.CylinderGeometry(0.34, 0.5, 1.5, 12), x, y0 + 1.35, z);
       K.mg('gold', new THREE.TorusGeometry(0.4, 0.05, 6, 16), x, y0 + 1.25, z, [Math.PI / 2, 0, 0]);
-      K.mg('purpleStone', new THREE.CylinderGeometry(1.25, 0.55, 0.36, 16), x, y0 + 2.2, z);
-      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; K.mg('stone2', new THREE.SphereGeometry(0.12, 8, 6), x + Math.cos(a) * 1.22, y0 + 2.38, z + Math.sin(a) * 1.22); }
+      K.mg(K.v.gothic.mats.wall2, new THREE.CylinderGeometry(1.25, 0.55, 0.36, 16), x, y0 + 2.2, z);
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2; K.mg(K.v.gothic.mats.wall2, new THREE.SphereGeometry(0.12, 8, 6), x + Math.cos(a) * 1.22, y0 + 2.38, z + Math.sin(a) * 1.22); }
       K.mesh(new THREE.CircleGeometry(1.1, 16), water, x, 2.36, z, { rx: -Math.PI / 2, noShadow: true });
       // てっぺんの黒い猫の像（光る目、首に金の鈴）
       const cy = y0 + 2.4;
-      K.mg('purpleStone', new THREE.CylinderGeometry(0.3, 0.36, 0.3, 10), x, cy + 0.15, z);
-      K.mg('obsidian', new THREE.SphereGeometry(0.36, 14, 10), x, cy + 0.62, z, null, [1, 1.15, 0.9]);
-      K.mg('obsidian', new THREE.SphereGeometry(0.32, 14, 10), x, cy + 1.12, z + 0.06, null, [1.15, 0.95, 1]);
-      for (const sd of [-1, 1]) { const eg = new THREE.ConeGeometry(0.1, 0.22, 4); eg.rotateY(Math.PI / 4); K.mg('obsidian', eg, x + sd * 0.2, cy + 1.4, z + 0.04, [0, 0, -sd * 0.35], [1, 1, 0.5]);
-        K.mg(K.glow('#ff8ad8', 3), new THREE.SphereGeometry(0.045, 8, 6), x + sd * 0.12, cy + 1.15, z + 0.34); }
-      K.mg('gold', new THREE.SphereGeometry(0.07, 8, 6), x, cy + 0.9, z + 0.3);
-      K.mg('obsidian', new THREE.CylinderGeometry(0.05, 0.07, 0.6, 6), x - 0.2, cy + 0.55, z - 0.32, [0.9, 0, 0.3]);
+      K.mg(K.v.gothic.mats.wall2, new THREE.CylinderGeometry(0.3, 0.36, 0.3, 10), x, cy + 0.15, z);
+      K.ruinPut('gloss', ruinSculpt('sit', 0.062), x, cy + 0.28, z, GO.ob, { s: 0.82 });   // 座る猫。口は cy + 1.03 のあたり
+      for (const sd of [-1, 1]) K.mg(K.glow('#ff8ad8', 2.4), new THREE.SphereGeometry(0.05, 10, 8), x + sd * 0.135, cy + 1.265, z + 0.325, [0, sd * 0.32, 0], [0.95, 1.3, 0.45]);
       K.col(x, z, R + 0.3, 1.0);
       // 水：猫の口から二段目の水盤へ落ちる水の筋と、二段目のふちから下の水盤へぐるりと流れ落ちる水の幕（筋の模様が流れる）
       const fallTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 128; const g = c.getContext('2d');
@@ -12366,7 +12331,7 @@ const ZONE_BUILD = {
     for (const x of [-16, 16]) K.brazier(x, -15, '#ff8ad8', 1.4);
     for (const [x, z] of [[-3.2, 8], [3.2, 8], [-3.2, 16], [3.2, 16]]) K.brazier(x, z, '#ff8ad8', 1.1);
     // 高台の上：2F への扉のわきの旗と燭台
-    for (const x of [-6, 6]) { const y = K.gy(x, -28); K.mesh(new THREE.PlaneGeometry(1.6, 4), 'clothPurple', x, 4.4, -28.9, { noShadow: true }); K.mg(K.glow('#ff8ad8', 2), new THREE.CircleGeometry(0.4, 16), x, y + 5, -28.85); }
+    for (const x of [-6, 6]) K.castleBanner(x, K.gy(x, -28) + 6.3, -28.6, 1.8, 4.4);
     for (const x of [-11, 11]) K.brazier(x, -27, '#ff8ad8', 1.2);
     K.light(0, 8, 0, '#ff8ad8', 6, 30);
   },
@@ -12428,7 +12393,7 @@ const ZONE_BUILD = {
     K.demonDecor();
     K.v.emitters.push(dt => { if (Math.random() < dt * 12) { const x = (Math.random() - 0.5) * 14, z = (Math.random() < 0.5 ? -1 : 1) * (3 + Math.random() * 9); K.v.p.emit(V3(x, -10, z), V3(0, 3.5, 0), hdr('#ff8ad8', 2), { life: 3, size: 0.12, drag: 0 }); } });
     for (const z of [-7.5, 7.5]) K.mesh(new THREE.PlaneGeometry(16, 11), K.glow('#ff8ad8', 0.5), 0, -12, z, { rx: -Math.PI / 2, abs: true, noShadow: true });
-    K.rug(0, -18, 30, 5.6, 'clothPurple'); K.rug(0, 18, 30, 5.6, 'clothPurple');
+    K.rug(0, -18.25, 30, 4.7, 'clothPurple'); K.rug(0, 18.25, 30, 4.7, 'clothPurple');   // 柱の台に乗り上げない幅
     for (const sd of [-1, 1]) K.rug(sd * 12, 0, 5.6, 26, 'clothRed');
     for (const x of [-9, 9]) for (const z of [-15, 15]) K.demonPillar(x, z, 8.4, 0.5);
     K.demonChandelier(0, -7.5, 1.4); K.demonChandelier(0, 7.5, 1.4);
@@ -12438,7 +12403,7 @@ const ZONE_BUILD = {
       for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) if ((i + j) % 2) K.mg('#2a2030', new THREE.BoxGeometry(0.3, 0.025, 0.3), x - 0.45 + i * 0.3, 0.72, z - 0.45 + j * 0.3);
       for (let i = 0; i < 3; i++) { K.mg('#ff8ad8', new THREE.CylinderGeometry(0.07, 0.09, 0.16, 8), x - 0.45 + i * 0.3, 0.8, z + 0.45); K.mg('#6ad8ff', new THREE.CylinderGeometry(0.07, 0.09, 0.16, 8), x - 0.15 + i * 0.3, 0.8, z - 0.45); }
       for (const dz of [-1.4, 1.4]) K.box(x, z + dz, 0.8, 0.45, 0.8, 'clothPurple', { round: true }); }
-    for (const [x, z, c] of [[-31, -19, '#ff6a8a'], [-29.5, -19.5, '#6ad8ff'], [-21, -7, '#ffd27a']]) K.mesh(new THREE.SphereGeometry(0.45, 12, 10), c, x, 0.45, z);
+    for (const [x, z, c] of [[-31, -19, '#ff6a8a'], [-29.5, -19.5, '#6ad8ff'], [-21, -7, '#ffd27a']]) K.mesh(new THREE.SphereGeometry(0.45, 18, 14), castleYarn(c), x, 0.45, z, { rx: x, rz: z });
     for (let i = 0; i < 9; i++) K.box(-21.5 + (i % 3) * 0.75, -19.5 + Math.floor(i / 3) * 0.75, 0.6, 0.6, 0.6, pick(['#ff8ad8', '#8ad8ff', '#ffd27a', '#b8ff8a']), { round: true, y: i > 5 ? 0 : 0, col: i === 4 });
     K.box(-32, -10, 1.6, 1, 1.2, 'wood2', { round: true }); K.mesh(new THREE.BoxGeometry(1.7, 0.12, 1.3), 'gold', -32, 1.0, -10);
     // 没収品の倉庫：箱の山と、没収品の山
@@ -12453,8 +12418,7 @@ const ZONE_BUILD = {
       openBook(K, x, K.gy(x, z + 3.2), z + 3.2, 0.4, 1.3); }   // 床に開いたまま落ちている本
     K.box(22, -21, 3, 1.6, 0.6, 'wood2'); for (let i = 0; i < 3; i++) { const x = 21 + i; K.mesh(new THREE.CylinderGeometry(0.2, 0.18, 0.18, 10, 1, true), 'gold', x, 1.7, -21); }
     // 魔王の寝室：まるい猫のベッド、まくら、ナイトテーブル、壁の絵
-    { const x = 26, z = 16; K.cyl(x, z, 2.2, 0.6, 'clothPurple', { seg: 24 }); K.mesh(new THREE.TorusGeometry(2.1, 0.45, 10, 28), 'clothPurple', x, 0.75, z, { rx: Math.PI / 2 });
-      K.mesh(new THREE.SphereGeometry(0.5, 12, 10), '#ffe8f4', x, 0.8, z + 1.2).scale.set(1.3, 0.5, 0.8); K.mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.06, 20), '#ffd0e4', x, 0.65, z); }
+    K.castleBed(26, 16);
     K.box(30, 20.6, 0.8, 0.7, 0.8, 'wood2'); K.mg(K.glow('#ffd0e4', 1.6), new THREE.SphereGeometry(0.2, 10, 8), 30, 0.95, 20.6);
     K.paper(33.9, 10, -Math.PI / 2, 'ともだち', ['　（黒い猫の絵）', '', '……'], { bg: '#fff8f0', ink: '#3a2a4a', w: 1.4 });
     K.rug(26, 9, 8, 6, 'clothRed');
@@ -12465,16 +12429,12 @@ const ZONE_BUILD = {
     K.demonDecor();
     K.rug(0, 1.5, 4, 41);
     // 玉座：段の上に大きなクッション、うしろに猫の頭の形の背もたれ（耳と光る目）
-    { const x = 0, z = -21.2; K.box(x, z + 0.3, 9, 0.35, 3.2, 'purpleStone');
-      K.box(x, z + 0.4, 4.4, 1.2, 2.2, 'clothPurple', { round: true, y: 0.35 });
-      K.mesh(new THREE.SphereGeometry(2.4, 20, 16), 'gold', x, 3.4, z - 0.9).scale.set(1, 0.9, 0.35);
-      for (const sd of [-1, 1]) K.mesh(new THREE.ConeGeometry(0.8, 1.6, 4), 'gold', x + sd * 1.5, 5.6, z - 0.9, { ry: Math.PI / 4, rz: -sd * 0.35 });
-      for (const sd of [-1, 1]) K.mesh(new THREE.SphereGeometry(0.28, 12, 10), K.glow('#ff8ad8', 2.6), x + sd * 0.8, 3.6, z - 0.1).scale.set(1, 1.3, 0.4);
-      K.mesh(new THREE.TorusGeometry(2.45, 0.12, 8, 32), K.glow('#ff8ad8', 1.6), x, 3.4, z - 0.6, { noShadow: true }); }
-    for (const [x, z, col] of [[-5, -17, '#ff6a8a'], [5.5, -18, '#6ad8ff'], [-3, -15, '#ffd27a']]) K.mesh(new THREE.SphereGeometry(0.4, 12, 10), col, x, 0.4, z);
+    { const x = 0, z = -21.2;
+      K.castleThrone(x, z); }
+    for (const [x, z, col] of [[-5, -17, '#ff6a8a'], [5.5, -18, '#6ad8ff'], [-3, -15, '#ffd27a']]) K.mesh(new THREE.SphereGeometry(0.4, 18, 14), castleYarn(col), x, 0.4, z, { rx: x, rz: z });
     for (const [x, z, ry] of [[3.2, -16.2, 0.4], [4.4, -15.4, 2.3], [-4.6, -18.4, -0.8]]) K.jarashiToy(x, z, ry);
-    // 玉座の間の奥の光る柱と、左右の柱
-    for (let i = 0; i < 6; i++) { const x = -20 + i * 8; if (Math.abs(x) < 3) continue; K.box(x, -22.3, 0.9, 5.4, 0.9, 'purpleStone', { col: false }); K.mesh(new THREE.OctahedronGeometry(0.34), K.glow('#ff8ad8', 2.4), x, 6, -22.3); }
+    // 玉座の間の奥の大きな燭台と、左右の柱
+    for (let i = 0; i < 6; i++) { const x = -20 + i * 8; if (Math.abs(x) < 3) continue; K.castleCandelabra(x, -22.3); }
     for (const x of [-9, 9]) for (const z of [-17, -10, -4]) K.demonPillar(x, z, 8.6);
     for (const x of [-10, 10]) for (const z of [4, 11]) K.demonPillar(x, z, 8.6, 0.5);
     K.demonChandelier(0, -12, 1.6); K.demonChandelier(0, 8, 1.1);
@@ -12482,7 +12442,7 @@ const ZONE_BUILD = {
     { const x = -24, z = 2.1; K.box(x, z, 2.2, 1.1, 1.1, 'wood2', { round: true }); K.mesh(new THREE.BoxGeometry(2.3, 0.14, 1.2), 'gold', x, 1.15, z);
       for (let i = 0; i < 3; i++) K.jarashiToy(x - 0.6 + i * 0.6, z + 0.1, -Math.PI / 2 + (i - 1) * 0.4, 1.0, 0.9, 0.8); }
     { const x = -19.4, z = 12.6; K.box(x, z, 2, 0.3, 2, 'clothPurple', { round: true }); K.cyl(x, z, 0.2, 3.2, 'clothYellow', { seg: 10 }); K.box(x, z, 1.6, 0.25, 1.6, 'clothPurple', { y: 3.2, col: false, round: true }); }
-    for (let i = 0; i < 6; i++) K.mg(pick(['#ff6a8a', '#6ad8ff', '#ffd27a', '#b88aff']), new THREE.SphereGeometry(0.3, 10, 8), -26 + (i % 3) * 0.7, 0.3, 12 + Math.floor(i / 3) * 0.7);
+    for (let i = 0; i < 6; i++) K.mg(castleYarn(pick(['#ff6a8a', '#6ad8ff', '#ffd27a', '#b88aff'])), new THREE.SphereGeometry(0.3, 16, 12).rotateX(i * 1.7), -26 + (i % 3) * 0.7, 0.3, 12 + Math.floor(i / 3) * 0.7);
     K.rug(-22, 8, 8, 8, 'clothRed');
     // 謁見の待合室：ずらりとならんだ、誰も座ったことのない来客用のいす
     const chair = (x, z, ry) => { K.box(x, z, 0.8, 0.5, 0.8, 'clothRed', { ry, round: true }); K.box(x - Math.sin(ry) * 0.35, z - Math.cos(ry) * 0.35, 0.8, 1.3, 0.12, 'wood2', { ry, col: false });
