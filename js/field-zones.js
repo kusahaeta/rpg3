@@ -10290,14 +10290,14 @@ const ZONE_BUILD = {
     K.path(-16.5, -2, -21.5, -7, 2.2); K.path(-26, 9, -21, 18.5, 2.2);
     K.well(0, 2);
     // 村長の家の高台：石段の上の灯りと、前庭の花と実のなる木
-    K.catHouse(0, -22, 9, 7, 4, 's', { roof: 'roofRed', sign: '村長の家', lit: true, smoke: true });
+    K.villageHouse(0, -22, 9, 7, 4, 's', { roof: 'roofRed', sign: '村長の家', lit: true, smoke: true, dormers: 2, ivy: -1, wood: 1, vane: 'cat' });
     for (const x of [-3.2, 3.2]) K.lantern(x, -14.9, '#ffc86a', 2.4);
     K.roundTree(-6.2, -24, 1.2, 'leaf', { fruit: '#ff8a8a' }); K.roundTree(8, -25, 1.1, 'leaf2', { fruit: '#ffb84a' });
     K.flowers(-5.5, -16.5, 12, 1.6); K.flowers(7, -17, 12, 1.8, ['#ffe07a', '#ffffff']); K.bench(7.5, -20.5, -Math.PI / 2);
     // 西の住宅地：ミケの家、北西の家、畑
-    K.catHouse(-26, -8, 6, 6, 3.4, 'e', { roof: 'roofOrange', sign: post ? 'ミケの家（魚屋）' : 'ミケの家' });
+    K.villageHouse(-26, -8, 6, 6, 3.4, 'e', { roof: 'roofOrange', sign: post ? 'ミケの家（魚屋）' : 'ミケの家', vane: 'fish', wood: -1, ...(post ? { icon: 3, awning: '#5c9ccf' } : {}) });
     K.fishRack(-28.5, -2.5, Math.PI / 2); K.barrel(-23, -12); K.flowers(-22, -3.5, 8, 1.2, ['#ffe07a', '#ffffff']);
-    K.catHouse(-24, -22, 6, 5, 3.4, 's', { roof: 'roofGreen' });
+    K.villageHouse(-24, -22, 6, 5, 3.4, 's', { roof: 'roofGreen', hood: true, ivy: 1 });
     // 畑：土の畝に、キャベツとにんじん
     for (let i = 0; i < 4; i++) {
       const z = -17 + i * 1.4;
@@ -10311,18 +10311,18 @@ const ZONE_BUILD = {
     K.colBox(-26, -14.9, 3.1, 2.6, 0.5);
     K.roundTree(-27.5, -25, 1.1, 'leaf', { fruit: '#ff8a8a' }); K.lantern(-15.4, -6, '#ffc86a');
     // 南西：武器屋と民家
-    K.catHouse(-20, 23, 7, 5, 3.6, 'n', { roof: 'roofBlue', sign: '武器屋', sub: 'つめとぎ・つるぎ' });
+    K.villageHouse(-20, 23, 7, 5, 3.6, 'n', { roof: 'roofBlue', sign: '武器屋', sub: 'つめとぎ・つるぎ', icon: 0, awning: '#5c86c4', wood: 1 });
     K.crate(-15.6, 21.5); K.crate(-15.2, 22.8, 0.8); K.barrel(-24.4, 21);
-    K.catHouse(-29.5, 15, 5, 5, 3.2, 'e', { roof: 'roofRed' });
+    K.villageHouse(-29.5, 15, 5, 5, 3.2, 'e', { roof: 'roofRed', hood: true, ivy: 1 });
     // 南の店の並び：道具屋と宿屋
-    K.catHouse(-5, 20, 6, 5, 3.4, 'n', { roof: 'roofGreen', sign: '道具屋' });
-    K.catHouse(12, 20.5, 8, 6, 4.2, 'n', { roof: 'roofRed', sign: '宿屋 ひだまり亭', lit: true });
+    K.villageHouse(-5, 20, 6, 5, 3.4, 'n', { roof: 'roofGreen', sign: '道具屋', icon: 1, awning: '#6aa858', ivy: -1 });
+    K.villageHouse(12, 20.5, 8, 6, 4.2, 'n', { roof: 'roofRed', sign: '宿屋 ひだまり亭', lit: true, guests: true, icon: 2, awning: '#e07a5a', dormers: 2, ivy: 1 });
     K.barrel(-8.8, 18.5); K.flowers(16.8, 17, 8, 1.2);
     // 魚屋の屋台と干し魚、東の家
     K.stall(18.5, 1.5, -Math.PI / 2, 'clothRed', 'fish');
     K.sign(17.2, 1.5, -Math.PI / 2, post ? 'ミケと魚屋' : '魚屋', '今日のおすすめ：焼き魚', '#8ad8ff', 3.1, 2.6);
     K.fishRack(21.5, -5, 0); K.fishRack(22, 5, 0); K.barrel(16.5, -2); K.barrel(16, 5);
-    K.catHouse(30, -3, 5, 6, 3.4, 'w', { roof: 'roofOrange' });
+    K.villageHouse(30, -3, 5, 6, 3.4, 'w', { roof: 'roofOrange', hood: true, ivy: -1 });
     // 南東の池：岸の小石と岩、がまのしげみ、すいれん、泳ぐにしきごい。北の岸にベンチ
     const PC = [24.5, 19.5], edge = (deg, out = 0) => K.pondEdge(PC[0], PC[1], deg * Math.PI / 180, out);
     K.pondPebbles(PC[0], PC[1], 80);
@@ -10476,7 +10476,7 @@ const ZONE_BUILD = {
     // ---- 広場：踏み固めた土。北の石段の上に上宿、南の石段の下に川べり ----
     K.mesh(new THREE.CircleGeometry(8, 40), new THREE.MeshStandardMaterial({ color: '#c8b494', roughness: 1 }), 1, 0.015, -5, { rx: -Math.PI / 2, noShadow: true }).receiveShadow = true;
     // 茶屋「ねこじゃらし」：店先に赤い毛氈の縁台と野点傘、のぼり旗
-    K.catHouse(-19, -6, 7, 9, 3.8, 'e', { roof: 'roofGreen', sign: '茶屋 ねこじゃらし', sub: 'お茶・おだんご', lit: true, smoke: true });
+    K.villageHouse(-19, -6, 7, 9, 3.8, 'e', { roof: 'roofGreen', sign: '茶屋 ねこじゃらし', sub: 'お茶・おだんご', lit: true, smoke: true, style: 'post', noren: '#4f7f46' });
     K.teaBench(-13.4, -9.8, Math.PI / 2, 2.2, { snack: true }); K.teaBench(-13.4, -2.4, Math.PI / 2, 2.2);
     K.parasol(-12.1, -11.3); K.parasol(-12.1, -0.9);
     for (const z of [-12.4, 0.4]) { K.cyl(-15.4, z, 0.06, 3.7, 'wood2', { col: false, seg: 6 }); K.banner(-15.4, z + 0.36, Math.PI / 2, K.gy(-15.4, z) + 3.5, 2.4, '#f4f0e0', '#5a8a4a', 0.6); }
@@ -10496,10 +10496,10 @@ const ZONE_BUILD = {
     // シロの魔法の失敗で降ってきた魚
     if (storyCond('scene:c2_02')) for (let i = 0; i < 6; i++) { const f = K.mesh(new THREE.SphereGeometry(0.14, 8, 6), '#8ab8d8', -1 + K.r() * 4, 0.1, -6.5 + K.r() * 3, { ry: K.r() * 3 }); f.scale.set(0.5, 0.5, 2); }
     // ---- 上宿：東に旅籠、西に問屋場。街道の上に、のぼりの飾り ----
-    K.catHouse(11, -21, 8, 7, 4.2, 'w', { roof: 'roofRed', sign: '旅籠 またたび', sub: '旅のお宿', lit: true, smoke: true });
+    K.villageHouse(11, -21, 8, 7, 4.2, 'w', { roof: 'roofRed', sign: '旅籠 またたび', sub: '旅のお宿', lit: true, smoke: true, style: 'post', noren: '#b5493a' });
     // guild（エピローグの場面）：問屋場は、クロの冒険者ギルドになっている。戸口のわきに、仲間募集の掲示板
     const guild = !!(K.v.flags && K.v.flags.guild);
-    K.catHouse(-9, -21, 7, 6, 3.6, 'e', { roof: 'roofBlue', sign: guild ? '冒険者ギルド' : '問屋場', sub: guild ? '仲間、紹介します' : '荷物・飛脚' });
+    K.villageHouse(-9, -21, 7, 6, 3.6, 'e', { roof: 'roofBlue', sign: guild ? '冒険者ギルド' : '問屋場', sub: guild ? '仲間、紹介します' : '荷物・飛脚', style: 'post', noren: '#35507f' });
     if (guild) K.board(-4.4, -17.6, Math.PI / 2, '仲間募集', 'ひとりで行かないこと');
     K.crate(-7.2, -16.4); K.crate(-8.4, -16.2, 0.8); K.barrel(18.6, -16.2); K.barrel(19.8, -16.9); K.crate(19.4, -19.5);
     K.bunting(-4.6, -15.6, 4.6, -15.6, ['#e05a4a', '#ffd27a', '#6ab85a', '#5a8ad8'], 4.4);
@@ -10520,11 +10520,11 @@ const ZONE_BUILD = {
     }
     K.flowers(-23, 7, 8, 1.2, ['#ffffff', '#b8d8ff']); K.flowers(21, 8.8, 8, 1.2, ['#ffffff', '#b8d8ff']);
     // ---- 下宿：川の水車小屋、東の民家、西の田んぼ。南の木戸 ----
-    K.catHouse(21, 17.6, 5, 5, 3.4, 'w', { roof: 'roofOrange', sign: '水車小屋' }); K.waterWheel(21, 12.6, 0, 1.8, 0.9);
+    K.villageHouse(21, 17.6, 5, 5, 3.4, 'w', { roof: 'roofOrange', sign: '水車小屋', style: 'post', mill: true }); K.waterWheel(21, 12.6, 0, 1.8, 0.9);
     // 川は東（まどろみの林のほう）から西へ流れる。流れる葉は、水車をよけて北側を通る
     K.riverStream({ speed: 1.1, leaves: 9, avoid: [[21, 12.6, 2.4, 0.9]] }); K.riverPebbles(130); K.riverMouths(fo);
-    K.catHouse(13, 25.6, 6, 5, 3.4, 'w', { roof: 'roofBlue' }); K.catHouse(26, 24, 5, 5, 3.2, 'n', { roof: 'roofRed' });
-    K.box(17.2, 23.4, 0.9, 1.0, 2.2, 'bark'); K.barrel(9, 21.5); K.crate(9.6, 20.2);
+    K.villageHouse(13, 25.6, 6, 5, 3.4, 'w', { roof: 'roofBlue', style: 'post' }); K.villageHouse(26, 24, 5, 5, 3.2, 'n', { roof: 'roofRed', style: 'post' });
+    K.woodStack(17.2, 23.4); K.barrel(9, 21.5); K.crate(9.6, 20.2);
     for (const x of [-23, -17.4, -11.8]) for (const z of [18, 23.6]) K.paddy(x, z, 4.6, 4.6);
     K.scarecrow(-17.4, 23.6, 0.3);
     K.kido(0, 21.5, 0, 11, '街道の宿場', 'ようこそ');
@@ -11570,11 +11570,11 @@ const ZONE_BUILD = {
   // 谷の集落：宿、長老クロネ婆の家（見晴らし台）、民家、井戸、洗濯物、紫の灯り、たき火
   valleyVillage(K) {
     K.cragTop({ trees: [['dead', 1.5], ['round', 1]], leaf: ['#6a6a7a', '#7a6a8a'], density: 0.35, rock: '#6a6070' });
-    K.catHouse(-12, -11, 7, 5, 3.6, 's', { roof: 'roofGray', sign: '谷の宿', sub: 'ゆっくり おやすみ', signCol: '#c8a8ff', lit: true, smoke: true });
-    K.catHouse(12, -15, 6, 5, 3.4, 's', { roof: 'roofPurple', sign: '長老の家', signCol: '#c8a8ff', lit: true, smoke: true });
-    K.catHouse(14, 10, 6, 5, 3.4, 'n', { roof: 'roofPurple', lit: true });
-    K.catHouse(5, 11.5, 5, 4.6, 3.2, 'n', { roof: 'roofGray' });
-    K.catHouse(-14.5, 11.6, 5, 4.4, 3.2, 'n', { roof: 'roofPurple', lit: true });
+    K.villageHouse(-12, -11, 7, 5, 3.6, 's', { roof: 'roofGray', sign: '谷の宿', sub: 'ゆっくり おやすみ', signCol: '#c8a8ff', lit: true, smoke: true, style: 'valley', guests: storyCond('done'), wood: -1, ivy: 1 });
+    K.villageHouse(12, -15, 6, 5, 3.4, 's', { roof: 'roofPurple', sign: '長老の家', signCol: '#c8a8ff', lit: true, smoke: true, style: 'valley', vane: 'cat', ivy: -1 });
+    K.villageHouse(14, 10, 6, 5, 3.4, 'n', { roof: 'roofPurple', lit: true, style: 'valley', hood: true, ivy: 1 });
+    K.villageHouse(5, 11.5, 5, 4.6, 3.2, 'n', { roof: 'roofGray', style: 'valley', hood: true });
+    K.villageHouse(-14.5, 11.6, 5, 4.4, 3.2, 'n', { roof: 'roofPurple', lit: true, style: 'valley', hood: true, wood: 1 });
     K.well(7, -3, 0, { roof: 'roofPurple' });
     for (const [x, z] of [[-6, -4], [-6, 5], [2.5, -3], [2.5, 6], [12, 4], [17.2, -11], [-17, 8]]) K.lantern(x, z, '#c8a8ff');
     // 洗濯物のひも
