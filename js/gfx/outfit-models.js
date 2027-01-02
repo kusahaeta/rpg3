@@ -75,14 +75,22 @@ function outfitCapeTex(L) {
     }
   });
 }
-// マントのふちの飾り（王さまのマントの白い毛皮のすそ）。cp：マントの板の親、wb・h・curve：capeGeo の下辺の幅・丈・丸み
-function outfitCapeTrim(cp, L, wb, h, curve, P, T) {
-  if (L.capeTex !== 'ermine') return;
-  const fur = T((L.capeTexCol || [])[1] || '#ffffff');
-  for (let i = 0; i <= 8; i++) {
-    const u = i / 8 - 0.5, x = u * wb, z = -curve * (1 - (2 * u) ** 2) * 1.2 - 0.05;
-    const b = P(new THREE.SphereGeometry(0.032, 10, 8), fur, { oc: '#8a8090', thick: 0.0018 }); b.scale.set(1.15, 0.85, 0.8); b.position.set(x, -h + 0.008, z); cp.add(b);
-  }
+// マントのふちの飾り（王さまのマントの白い毛皮のすそ）。cp：マントの板の親、cloth：capeCloth の布。返す関数で、すその動きについていく
+//   玉は一つの形にまとめておき、玉ごとに、すその点へ動かす（玉の数だけ描く回数がふえないように）
+function outfitCapeTrim(cp, L, cloth, P, T) {
+  if (L.capeTex !== 'ermine') return null;
+  const N = 9, ball = new THREE.SphereGeometry(0.032, 10, 8).scale(1.15, 0.85, 0.8), nv = ball.attributes.position.count;
+  const geo = THREEX.BufferGeometryUtils.mergeGeometries(Array.from({ length: N }, () => ball)), at = geo.attributes.position, b0 = ball.attributes.position.array, hem = cloth.geo.attributes.position.array;
+  at.setUsage(THREE.DynamicDrawUsage); geo.boundingSphere = cloth.geo.boundingSphere.clone();
+  cp.add(P(geo, T((L.capeTexCol || [])[1] || '#ffffff'), { oc: '#8a8090', thick: 0.0018 }));
+  return () => {
+    for (let i = 0; i < N; i++) {
+      const f = i / (N - 1) * (cloth.W - 1), a = Math.min(f | 0, cloth.W - 2), w = f - a, k = (cloth.NV * cloth.W + a) * 3;
+      const x = lerp(hem[k], hem[k + 3], w), y = lerp(hem[k + 1], hem[k + 4], w) + 0.008, z = lerp(hem[k + 2], hem[k + 5], w);
+      for (let v = 0, o = i * nv * 3; v < nv * 3; v += 3, o += 3) { at.array[o] = b0[v] + x; at.array[o + 1] = b0[v + 1] + y; at.array[o + 2] = b0[v + 2] + z; }
+    }
+    at.needsUpdate = true;
+  };
 }
 
 // ---------- 頭と体に着せる ----------
