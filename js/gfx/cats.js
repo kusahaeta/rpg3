@@ -374,32 +374,33 @@ function buildCat(key, opt = {}) {
   // ---------- 衣装・小物 ----------
   const upd = [];   // 揺れ物の更新
   const neck = new THREE.Group(); neck.position.set(0, 0.32, 0); hips.add(neck);
+  let cape = null;
   // マント（外側と内側の2色、背中で揺れる）
   if (L.cape) {
     const cp = new THREE.Group(); cp.position.set(0, 0.0, -0.13); neck.add(cp);
-    const geo = capeGeo(0.26, 0.4, 0.34, 0.1);
+    const cloth = cape = capeCloth(0.26, 0.4, 0.34, 0.1), geo = cloth.geo;
     // 板の表（FrontSide）は体のほうを向くので、後ろから見えるのは capeIn の側。
     //   capeTex：おしゃれのマントの柄（js/gfx/outfit-models.js）は、後ろから見える側に貼り、体のほうは裏地の色 capeIn
     const tex = !!L.capeTex;
     const outer = new THREE.Mesh(geo, T(tex ? L.capeIn : L.cape, { side: THREE.FrontSide })); outer.castShadow = true; cp.add(outer);
     const inner = new THREE.Mesh(geo, T(tex ? '#ffffff' : L.capeIn || L.cape, { side: THREE.BackSide, ...(tex ? { map: outfitCapeTex(L) } : {}) })); cp.add(inner);
     const ol = new THREE.Mesh(geo, outlineMat(dark(tex ? L.capeTexCol[0] : L.cape), 0.0026)); ol.userData.outline = true; cp.add(ol);
-    if (tex) outfitCapeTrim(cp, L, 0.4, 0.34, 0.1, P, T);
+    const trim = tex && outfitCapeTrim(cp, L, cloth, P, T);
     for (const s of [-1, 1]) { const clasp = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), accM); clasp.position.set(s * 0.12, 0.0, 0.078); neck.add(clasp); }
     if (L.collar) {   // 立ち襟（マオウ）
       const cg = capeGeo(0.34, 0.26, 0.2, 0.12); cg.rotateX(Math.PI); cg.translate(0, 0.0, 0);
       const col = new THREE.Group(); col.position.set(0, 0.02, -0.1); col.rotation.x = -0.25; neck.add(col);
       col.add(new THREE.Mesh(cg, T(L.cape, { side: THREE.BackSide })), new THREE.Mesh(cg, T(L.capeIn || L.cape, { side: THREE.FrontSide })), olMesh(cg, dark(L.cape), 0.0026));
     }
-    upd.push((dt, t, P) => { cp.rotation.x = 0.16 + Math.sin(t * 2.2) * 0.05 - P.lean * 0.7 + Math.max(0, -P.legLx, -P.legRx) * 0.3; });
+    upd.push((dt, t, P, mv) => { cloth.update(dt, P, mv); if (trim) trim(); });
   }
-  // マフラー・首巻き（しっぽが背中で揺れる）
+  // マフラー・首巻き（しっぽが背中で揺れる。マントの子は、布をつきぬけるので、しっぽを出さない）
   if (L.scarf) {
     const scM = T(L.scarf);
     const ring = P(new THREE.TorusGeometry(0.13, 0.04, 8, 24), scM); ring.rotation.x = Math.PI / 2; ring.position.y = 0.0; ring.scale.y = 0.9; neck.add(ring);
     const tailG = new THREE.Group(); tailG.position.set(0.06, -0.01, -0.12); neck.add(tailG);
     let par = tailG; const segs = [];
-    for (let i = 0; i < 3; i++) { const g2 = new THREE.Group(); g2.position.y = i ? -0.07 : 0; par.add(g2); const m = P(new THREE.BoxGeometry(0.07, 0.08, 0.02), scM); m.position.y = -0.035; g2.add(m); segs.push(g2); par = g2; }
+    for (let i = 0; i < (L.cape ? 0 : 3); i++) { const g2 = new THREE.Group(); g2.position.y = i ? -0.07 : 0; par.add(g2); const m = P(new THREE.BoxGeometry(0.07, 0.08, 0.02), scM); m.position.y = -0.035; g2.add(m); segs.push(g2); par = g2; }
     upd.push((dt, t, P) => segs.forEach((g2, i) => { g2.rotation.x = 0.5 + (i ? 0.1 : 0.4) + Math.sin(t * 3 - i) * 0.12 - P.lean * 0.4; g2.rotation.z = Math.sin(t * 2 - i) * 0.1; }));
   }
   // 首輪と鈴
@@ -551,6 +552,7 @@ function buildCat(key, opt = {}) {
   let mood = 0, earT = 2 + Math.random() * 4, earFlick = 0, earSide = 1;
   // しっぽ・耳のおくれ（体の動きについていく、ばね）。lx〜ly：前のコマの位置と向き、tz・tz2：横ゆれ（根もと・先）、tx：上下、eb：耳のはずみ
   const dyn = { has: false, lx: 0, ly: 0, lz: 0, lr: 0, tz: 0, vz: 0, tz2: 0, vz2: 0, tx: 0, vx: 0, eb: 0, ve: 0, wag: Math.random() * 6, flickT: 3 + Math.random() * 5, flick: 0, hy: 0 };
+  const mv = { vf: 0, vs: 0, vy: 0, wr: 0, dt: 0 };   // 揺れ物へ渡す体の動き（前・横・上の速さ、向きを変える速さ、凍結中は 0 の dt）
   const spring = (x, v, to, k, c, dt) => { v += ((to - x) * k - v * c) * dt; return [x + v * dt, v]; };
   // しっぽの線（節ごとの曲げ。0 で前の節からまっすぐ、負で後ろへ倒れる）：ふだんは後ろへ出てから上へ反り、先だけ軽く後ろへ返す。
   //   up：うれしい（根もとから立てて、先を「？」の形に）、low：しょんぼり（垂らして、先は地面につかないよう少し上げる）、
@@ -561,7 +563,7 @@ function buildCat(key, opt = {}) {
     : { rest: [-1.2, 0.28, 0.3, 0.24, 0.1, -0.2], up: [-0.55, 0.12, 0.1, 0, -0.2, -0.45], low: [-2.0, 0.05, 0.1, 0.15, 0.2, 0.25] };
   const model = {
     group: root, hips, headPivot, armR, armL, legR, legL, mats, pose, height: CAT.H * (c.scale || 1), radius: 0.4 * (c.scale || 1), key,
-    style: G.style || 'melee', charCol, idleAmp: 1, flashAmt: 0, flashCol: new THREE.Color(1, 1, 1), extras, face, cat: true, tail, ears,
+    style: G.style || 'melee', charCol, idleAmp: 1, flashAmt: 0, flashCol: new THREE.Color(1, 1, 1), extras, face, cat: true, tail, ears, cape,
     setPose(p) { POSE_KEYS.forEach(k => pose[k] = p[k] || 0); },
     update(dt, t) {
       // still：凍結中。まばたきもしない（目を閉じたまま止まると眠って見えるので、開けておく）
@@ -634,7 +636,8 @@ function buildCat(key, opt = {}) {
       if (!this.still && (earT -= dt) <= 0) { earT = 2 + Math.random() * 5; earFlick = 1; earSide = Math.random() < 0.5 ? 0 : 1; }
       earFlick = Math.max(0, earFlick - dt * 6);
       ears.forEach((e, i) => { const s = i ? 1 : -1, b = e.userData.base; e.rotation.set(b.x - (mood < 0 ? -mood * 0.5 : 0) + D.eb, b.y, b.z - s * (mood < 0 ? -mood * 0.45 : 0) + (i === earSide ? s * earFlick * 0.25 : 0) - s * D.eb * 0.5); });
-      for (const f of upd) f(dt, t, pose);
+      mv.vf = vf; mv.vs = vs; mv.vy = vy + hv; mv.wr = wr; mv.dt = adt;
+      for (const f of upd) f(dt, t, pose, mv);
       if (extras.update) extras.update(dt, t);
       if (this.flashAmt > 0.001) {
         this.flashAmt *= Math.pow(0.004, dt);
@@ -719,6 +722,61 @@ function capeGeo(wt, wb, h, curve) {
   }
   g.computeVertexNormals();
   return g;
+}
+
+// ひらひらするマント：形は capeGeo と同じ（上辺 wt・下辺 wb・丈 h・丸み curve）。毎コマ、布の点を首もとから順に置きなおす。
+//   布は、列ごとに「どれだけ後ろへなびくか」の角度を首もとからすそへつなげた線。長さが変わらないので、のび縮みして見えない。
+//   なびく角度（a）と横の流れ（b）は、根もとと先の二つのばねで、先のほうがおくれてついてくる。その上に、首もとからすそへ流れる波をのせる。
+//   止まっているときはそよ風でゆれ、進む・まわる・落ちるほど、大きく速くはためく。体より前へは出さない
+const CAPE_BACK = [0.155, 0.17, 0.176, 0.178, 0.175, 0.17, 0.158, 0.145, 0.11];   // 背中の丸み（腰から 0.04m ごとの、体の奥行きの半分。buildCat の bodyGeo に合わせる）
+function capeCloth(wt, wb, h, curve) {
+  const NU = 12, NV = 10, W = NU + 1, geo = new THREE.PlaneGeometry(1, 1, NU, NV), pos = geo.attributes.position, nor = geo.attributes.normal, p = pos.array, n = nor.array;
+  pos.setUsage(THREE.DynamicDrawUsage); nor.setUsage(THREE.DynamicDrawUsage);
+  geo.boundingSphere = new THREE.Sphere(V3(0, -h * 0.4, -0.1), h * 1.5);   // どうなびいても入る大きさ（毎コマは測りなおさない）
+  const S = { a: 0, va: 0, a2: 0, va2: 0, b: 0, vb: 0, b2: 0, vb2: 0, w: 0.1, ph: Math.random() * 6, br: Math.random() * 20 };
+  const sp = (x, v, to, k, c, dt) => { S[v] += ((to - S[x]) * k - S[v] * c) * dt; S[x] += S[v] * dt; };
+  const back = (x, y) => {   // 体の背中の面（布はこれより後ろ）。x・y：布の座標（首もとが原点、体の中心は z = 0.13）
+    const f = clamp((y + 0.32) / 0.04, 0, 7.999), i = f | 0, d = lerp(CAPE_BACK[i], CAPE_BACK[i + 1], f - i), q = 1 - (x * 0.86 / d) ** 2;
+    return q > 0 ? 0.118 - d * Math.sqrt(q) : 1;
+  };
+  return {
+    geo, W, NV, h, state: S,
+    update(_, P, mv) {
+      const dt = Math.min(mv.dt, 0.034), sp2 = Math.hypot(mv.vf, mv.vs), fall = clamp(-mv.vy, -1.5, 4);
+      if (dt > 0) {
+        S.br += dt;
+        const wind = 0.5 + 0.5 * Math.sin(S.br * 0.83) * Math.sin(S.br * 0.37 + 1);   // そよ風の強弱
+        const go = clamp(sp2 / 5, 0, 1.3) + clamp(Math.abs(mv.wr) / 9, 0, 0.5) + Math.max(0, fall) * 0.12;   // はためきの強さ
+        const up = clamp(Math.max(0, mv.vf) * 0.1 - Math.max(0, -mv.vf) * 0.05 + Math.abs(mv.wr) * 0.05 + fall * 0.14, -0.25, 0.95) + wind * 0.1;
+        const side = clamp(-mv.wr * 0.07 - mv.vs * 0.1, -0.6, 0.6);
+        sp('a', 'va', up * 0.55, 90, 13, dt); sp('a2', 'va2', up * 1.15 + S.a * 0.2, 48, 7.5, dt);
+        sp('b', 'vb', side * 0.5, 90, 12, dt); sp('b2', 'vb2', side + S.b * 0.5, 42, 6.5, dt);
+        S.w += (0.13 + wind * 0.11 + Math.min(1, go) * 0.17 - S.w) * Math.min(1, dt * 5);
+        S.ph += dt * (2.6 + wind * 0.8 + go * 9);
+      }
+      const base = 0.3 - P.lean * 0.7 + Math.max(0, -P.legLx, -P.legRx) * 0.3, ds = h / NV, wv = S.w;
+      for (let i = 0; i < W; i++) {
+        const u = i / NU - 0.5, cu = 1 - (2 * u) ** 2; let y = 0, z = 0, sx = 0;
+        for (let j = 0; j <= NV; j++) {
+          const s = j / NV;
+          const th = base + S.a + (S.a2 - S.a) * s + wv * Math.pow(s, 0.8) * 1.5 * Math.sin(S.ph - s * 3.6 + u * 2.4), c = Math.cos(th), sn = Math.sin(th);
+          if (j) { y -= c * ds; z -= sn * ds; sx += (S.b + (S.b2 - S.b) * s + wv * s * 0.5 * Math.sin(S.ph * 0.7 - s * 2.5)) * ds; }
+          // 背中にそう丸みと、すそへ行くほど深くなるたてのひだ。布の面の外へ向けて足す（なびいて横になっても、つぶれない）
+          const o = curve * cu * (0.6 + s * 0.6) + s * s * (0.01 + wv * 0.035) * Math.sin(u * 15 + 0.6 + Math.sin(S.ph * 0.5) * 0.7);
+          const k = (j * W + i) * 3, x = u * lerp(wt, wb, s) + sx, yy = y + sn * o;
+          p[k] = x; p[k + 1] = yy; p[k + 2] = Math.min(z - c * o, back(x, yy));
+        }
+      }
+      // 面の向き：となりの点との差から（右へ × 上へ）
+      for (let j = 0; j <= NV; j++) for (let i = 0; i < W; i++) {
+        const k = (j * W + i) * 3, r = i < NU ? k + 3 : k, l = i ? k - 3 : k, t = j ? k - W * 3 : k, b = j < NV ? k + W * 3 : k;
+        const ax = p[r] - p[l], ay = p[r + 1] - p[l + 1], az = p[r + 2] - p[l + 2], bx = p[t] - p[b], by = p[t + 1] - p[b + 1], bz = p[t + 2] - p[b + 2];
+        const nx = ay * bz - az * by, ny = az * bx - ax * bz, nz = ax * by - ay * bx, q = 1 / (Math.sqrt(nx * nx + ny * ny + nz * nz) || 1);
+        n[k] = nx * q; n[k + 1] = ny * q; n[k + 2] = nz * q;
+      }
+      pos.needsUpdate = nor.needsUpdate = true;
+    },
+  };
 }
 
 // ---------- 武器（右手。持ち方は人型と同じ：腕を下ろすと先が前下を向く） ----------

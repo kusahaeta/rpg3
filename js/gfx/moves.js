@@ -3937,6 +3937,7 @@ Object.assign(BattleView.prototype, {
       cl.group.position.sub(this.camPos).multiplyScalar(s).add(this.camPos); cl.group.scale.multiplyScalar(s);
     }
     if (order) cl.group.traverse(o => { if (o.isMesh) o.renderOrder = order; });
+    if (m.cape && cl.cape) Object.assign(cl.cape.state, m.cape.state);   // マントのなびきも、その瞬間の形で
     cl.setPose(m.pose); cl.update(0, GFX.time);
     if (m.extras && m.extras.hold && cl.extras && cl.extras.hold) cl.extras.hold.quaternion.copy(m.extras.hold.quaternion);   // swordAim で向けた刀も、そのまま
     return this.fx.add(cl.group, life, (k, o, dt) => {
